@@ -1,0 +1,18 @@
+export const VEHICLE_CHECKIN_MODULE_NAME = 'vehicle-checkin';
+
+export enum CheckinStatus {
+  CHECKED_IN = 'checked_in',
+  CHECKED_OUT = 'checked_out',
+}
+
+export enum VehicleCheckinErrorMessage {
+  VEHICLE_NOT_FOUND = 'Vehicle not found',
+  VEHICLE_ALREADY_CHECKED_IN = 'Vehicle is already checked in',
+  SESSION_NOT_FOUND = 'Checkin session not found',
+}
+
+export const VEHICLE_CHECKIN_MQTT_TOPICS = {
+  GATE_RFID: 'gate/rfid',
+  GATE_BARRIER: 'gate/barrier',
+  GATE_CAMERA: 'gate/camera',
+} as const;

@@ -1,0 +1,39 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { envValidationSchema } from './config/env.validation';
+import { PostgresModule } from './database/postgres.module';
+import { MongoModule } from './database/mongo.module';
+import { RedisModule } from './database/redis.module';
+import { MqttModule } from './mqtt/mqtt.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { VehicleCheckinModule } from './modules/vehicle-checkin/vehicle-checkin.module';
+import { PaymentModule } from './modules/payment/payment.module';
+import { ReputationModule } from './modules/reputation/reputation.module';
+import { GuestModule } from './modules/guest/guest.module';
+import { NotificationModule } from './modules/notification/notification.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+      validationSchema: envValidationSchema,
+      validationOptions: { abortEarly: false },
+    }),
+    PostgresModule,
+    MongoModule,
+    RedisModule,
+    MqttModule,
+    AuthModule,
+    VehicleCheckinModule,
+    PaymentModule,
+    ReputationModule,
+    GuestModule,
+    NotificationModule,
+  ],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule {}
