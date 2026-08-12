@@ -6,5 +6,9 @@ export function toUserResponseDto(user: User): UserResponseDto {
     id: user.id,
     email: user.email,
     role: user.role,
+    hoTen: user.hoTen,
+    soDienThoai: user.soDienThoai,
+    diemUyTin: user.diemUyTin,
+    createdAt: user.createdAt,
   };
 }

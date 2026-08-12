@@ -12,13 +12,14 @@ export class NotificationLog {
   @Prop({ required: true })
   recipientId!: string;
 
-  @Prop({ required: true, enum: NotificationChannel })
+  @Prop({ type: String, required: true, enum: NotificationChannel })
   channel!: NotificationChannel;
 
   @Prop({ required: true })
   message!: string;
 
   @Prop({
+    type: String,
     required: true,
     enum: NotificationStatus,
     default: NotificationStatus.PENDING,

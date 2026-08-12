@@ -1,6 +1,12 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
+import { RequestUser } from '../decorators/current-user.decorator';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -16,7 +22,13 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    // TODO: implement role verification against the authenticated user
+    const request = context.switchToHttp().getRequest<{ user?: RequestUser }>();
+    const user = request.user;
+
+    if (!user?.role || !requiredRoles.includes(user.role)) {
+      throw new ForbiddenException('Insufficient role');
+    }
+
     return true;
   }
 }

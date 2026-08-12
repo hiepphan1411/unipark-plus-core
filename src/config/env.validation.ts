@@ -17,8 +17,18 @@ export const envValidationSchema = Joi.object({
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().port().default(6379),
 
-  JWT_SECRET: Joi.string().required(),
-  JWT_EXPIRES_IN: Joi.string().default('1d'),
+  JWT_ACCESS_SECRET: Joi.string().required(),
+  JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
+  JWT_REFRESH_SECRET: Joi.string().required(),
+  JWT_REFRESH_EXPIRES_IN: Joi.string().default('30d'),
+
+  BCRYPT_SALT_ROUNDS: Joi.number().default(10),
+
+  ACCESS_TOKEN_COOKIE_NAME: Joi.string().default('access_token'),
+  REFRESH_TOKEN_COOKIE_NAME: Joi.string().default('refresh_token'),
+  COOKIE_DOMAIN: Joi.string().allow('').optional(),
+
+  CORS_ORIGIN: Joi.string().required(),
 
   MQTT_BROKER_URL: Joi.string().uri().required(),
 });
