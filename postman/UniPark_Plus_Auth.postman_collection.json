@@ -1,0 +1,248 @@
+{
+	"info": {
+		"_postman_id": "8f2a64c1-7d12-4e93-b715-998811223344",
+		"name": "UniPark+ Core - Auth APIs",
+		"description": "Bộ API kiểm thử Auth Module (Register, Login, Me, Refresh, Logout, Logout All) cho hệ thống UniPark+ Core.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:3000",
+			"type": "string"
+		},
+		{
+			"key": "accessToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "refreshToken",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Health Check (Ping Auth)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/auth/ping",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"ping"
+					]
+				},
+				"description": "Kiểm tra xem Auth Module"
+			},
+			"response": []
+		},
+		{
+			"name": "2. Register (Đăng ký tài khoản)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"email\": \"student@unipark.edu.vn\",\n  \"password\": \"Password123!\",\n  \"hoTen\": \"Nguyễn Văn A\",\n  \"soDienThoai\": \"0987654321\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/auth/register",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"register"
+					]
+				},
+				"description": "Đăng ký tài khoản người dùng mới (Role mặc định: student)."
+			},
+			"response": []
+		},
+		{
+			"name": "3. Login (Đăng nhập)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"if (pm.response.code === 200 || pm.response.code === 201) {",
+							"    var jsonData = pm.response.json();",
+							"    if (jsonData.accessToken) {",
+							"        pm.collectionVariables.set(\"accessToken\", jsonData.accessToken);",
+							"    }",
+							"    if (jsonData.refreshToken) {",
+							"        pm.collectionVariables.set(\"refreshToken\", jsonData.refreshToken);",
+							"    }",
+							"}"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"email\": \"student@unipark.edu.vn\",\n  \"password\": \"Password123!\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/auth/login",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"login"
+					]
+				},
+				"description": "Đăng nhập bằng Email và Password. Tự động lưu `accessToken` và `refreshToken` vào biến Collection trong Postman."
+			},
+			"response": []
+		},
+		{
+			"name": "4. Get Profile (Lấy thông tin tài khoản - /auth/me)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{accessToken}}"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/auth/me",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"me"
+					]
+				},
+				"description": "Lấy thông tin tài khoản đang đăng nhập. Yêu cầu truyền Header Authorization: Bearer {{accessToken}}."
+			},
+			"response": []
+		},
+		{
+			"name": "5. Refresh Token (Làm mới Token)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"if (pm.response.code === 200 || pm.response.code === 201) {",
+							"    var jsonData = pm.response.json();",
+							"    if (jsonData.accessToken) {",
+							"        pm.collectionVariables.set(\"accessToken\", jsonData.accessToken);",
+							"    }",
+							"    if (jsonData.refreshToken) {",
+							"        pm.collectionVariables.set(\"refreshToken\", jsonData.refreshToken);",
+							"    }",
+							"}"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/auth/refresh",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"refresh"
+					]
+				},
+				"description": "Sử dụng refreshToken để cấp lại cặp token mới. Tự động cập nhật lại biến accessToken và refreshToken."
+			},
+			"response": []
+		},
+		{
+			"name": "6. Logout (Đăng xuất phiên hiện tại)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{accessToken}}"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/auth/logout",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"logout"
+					]
+				},
+				"description": "Đăng xuất và đưa `refreshToken` hiện tại vào denylist trong Redis."
+			},
+			"response": []
+		},
+		{
+			"name": "7. Logout All (Đăng xuất tất cả thiết bị)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{accessToken}}"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/auth/logout-all",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"auth",
+						"logout-all"
+					]
+				},
+				"description": "Tăng tokenVersion của tài khoản, vô hiệu hóa tất cả access token và refresh token cũ trên mọi thiết bị."
+			},
+			"response": []
+		}
+	]
+}
