@@ -15,6 +15,7 @@ export class AuthSeederService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap() {
+    this.logger.log('Checking default master accounts...');
     await this.seedDefaultMasterUser();
   }
 
@@ -27,12 +28,12 @@ export class AuthSeederService implements OnApplicationBootstrap {
     const passwordRaw = '@Master123';
     const saltRounds =
       Number(this.configService.get<number>('BCRYPT_SALT_ROUNDS')) || 10;
-    const passwordHash = await bcrypt.hash(passwordRaw, saltRounds);
 
     for (const account of defaultAccounts) {
       try {
         const existing = await this.userRepository.findByEmail(account.email);
         if (!existing) {
+          const passwordHash = await bcrypt.hash(passwordRaw, saltRounds);
           const user = new User();
           user.email = account.email;
           user.passwordHash = passwordHash;
@@ -43,7 +44,11 @@ export class AuthSeederService implements OnApplicationBootstrap {
 
           await this.userRepository.save(user);
           this.logger.log(
-            `Default user [${account.email}] seeded successfully (Role: ADMIN, Pass: ${passwordRaw})`,
+            `>>> Default user [${account.email}] SEEDED SUCCESSFULLY! (Role: ADMIN, Pass: ${passwordRaw})`,
+          );
+        } else {
+          this.logger.log(
+            `Default user [${account.email}] already exists in DB (ID: ${existing.id}).`,
           );
         }
       } catch (error) {
