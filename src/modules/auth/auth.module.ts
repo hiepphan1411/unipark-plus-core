@@ -6,6 +6,7 @@ import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './feature/auth.controller';
 import { AuthService } from './feature/auth.service';
 import { TokenService } from './feature/token.service';
+import { AuthSeederService } from './feature/auth-seeder.service';
 import { LocalStrategy } from './feature/local.strategy';
 import { JwtStrategy } from './feature/jwt.strategy';
 import { JwtRefreshStrategy } from './feature/jwt-refresh.strategy';
@@ -25,6 +26,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
   providers: [
     AuthService,
     TokenService,
+    AuthSeederService,
     UserRepository,
     TokenDenylistRepository,
     LocalStrategy,

@@ -1,0 +1,56 @@
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcrypt';
+import { UserRepository } from '../data-access/user.repository';
+import { User } from '../data-access/user.entity';
+import { UserRole } from '../util/auth.constants';
+
+@Injectable()
+export class AuthSeederService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(AuthSeederService.name);
+
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly configService: ConfigService,
+  ) {}
+
+  async onApplicationBootstrap() {
+    await this.seedDefaultMasterUser();
+  }
+
+  private async seedDefaultMasterUser() {
+    const defaultAccounts = [
+      { email: 'master', hoTen: 'Master Admin' },
+      { email: 'master@unipark.edu.vn', hoTen: 'Master Admin' },
+    ];
+
+    const passwordRaw = '@Master123';
+    const saltRounds =
+      Number(this.configService.get<number>('BCRYPT_SALT_ROUNDS')) || 10;
+    const passwordHash = await bcrypt.hash(passwordRaw, saltRounds);
+
+    for (const account of defaultAccounts) {
+      try {
+        const existing = await this.userRepository.findByEmail(account.email);
+        if (!existing) {
+          const user = new User();
+          user.email = account.email;
+          user.passwordHash = passwordHash;
+          user.role = UserRole.ADMIN;
+          user.hoTen = account.hoTen;
+          user.soDienThoai = '0900000000';
+          user.diemUyTin = 100;
+
+          await this.userRepository.save(user);
+          this.logger.log(
+            `Default user [${account.email}] seeded successfully (Role: ADMIN, Pass: ${passwordRaw})`,
+          );
+        }
+      } catch (error) {
+        this.logger.error(
+          `Failed to seed default user [${account.email}]: ${(error as Error).message}`,
+        );
+      }
+    }
+  }
+}
