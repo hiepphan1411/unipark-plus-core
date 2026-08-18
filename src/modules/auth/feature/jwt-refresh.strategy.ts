@@ -18,7 +18,7 @@ export function refreshTokenExtractor(req: Request): string | null {
 }
 
 export interface RefreshRequestUser {
-  userId: string;
+  userId: number;
   tokenVersion: number;
   jti: string;
   raw: string;

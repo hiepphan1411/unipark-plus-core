@@ -5,7 +5,7 @@ import { TokenService } from './token.service';
 import { User } from '../data-access/user.entity';
 import { UserRepository } from '../data-access/user.repository';
 import { TokenDenylistRepository } from '../data-access/token-denylist.repository';
-import { UserRole } from '../util/auth.constants';
+import { UserRole, UserStatus } from '../util/auth.constants';
 
 const TEST_ENV: Record<string, string> = {
   JWT_ACCESS_SECRET: 'test-access-secret',
@@ -16,7 +16,7 @@ const TEST_ENV: Record<string, string> = {
 
 class InMemoryTokenDenylistRepository {
   private readonly denylist = new Set<string>();
-  private readonly tokenVersions = new Map<string, number>();
+  private readonly tokenVersions = new Map<number, number>();
 
   async denylistRefreshToken(jti: string, ttlSeconds: number): Promise<void> {
     if (ttlSeconds <= 0) return;
@@ -28,12 +28,12 @@ class InMemoryTokenDenylistRepository {
     return Promise.resolve(this.denylist.has(jti));
   }
 
-  async getCachedTokenVersion(userId: string): Promise<number | null> {
+  async getCachedTokenVersion(userId: number): Promise<number | null> {
     return Promise.resolve(this.tokenVersions.get(userId) ?? null);
   }
 
   async setCachedTokenVersion(
-    userId: string,
+    userId: number,
     tokenVersion: number,
   ): Promise<void> {
     this.tokenVersions.set(userId, tokenVersion);
@@ -43,14 +43,17 @@ class InMemoryTokenDenylistRepository {
 
 function buildTestUser(overrides: Partial<User> = {}): User {
   const user = new User();
-  user.id = 'user-1';
+  user.id = 1;
+  user.userIdNumber = null;
   user.email = 'student@test.com';
-  user.passwordHash = 'hashed';
+  user.pwdHash = 'hashed';
   user.role = UserRole.STUDENT;
-  user.hoTen = null;
-  user.soDienThoai = null;
+  user.status = UserStatus.ACTIVE;
+  user.fullName = null;
+  user.phoneNumber = null;
   user.tokenVersion = 0;
-  user.diemUyTin = 0;
+  user.reputationPoint = 0;
+  user.isDelete = false;
   user.createdAt = new Date();
   user.updatedAt = new Date();
   return Object.assign(user, overrides);
@@ -59,18 +62,18 @@ function buildTestUser(overrides: Partial<User> = {}): User {
 describe('TokenService', () => {
   let tokenService: TokenService;
   let denylistRepository: InMemoryTokenDenylistRepository;
-  let users: Map<string, User>;
+  let users: Map<number, User>;
   let userRepository: jest.Mocked<
     Pick<UserRepository, 'findById' | 'bumpTokenVersion'>
   >;
 
   beforeEach(() => {
     users = new Map();
-    users.set('user-1', buildTestUser());
+    users.set(1, buildTestUser());
 
     userRepository = {
-      findById: jest.fn((id: string) => Promise.resolve(users.get(id) ?? null)),
-      bumpTokenVersion: jest.fn((id: string) => {
+      findById: jest.fn((id: number) => Promise.resolve(users.get(id) ?? null)),
+      bumpTokenVersion: jest.fn((id: number) => {
         const user = users.get(id);
         if (!user) return Promise.resolve(null);
         user.tokenVersion += 1;
@@ -93,7 +96,7 @@ describe('TokenService', () => {
   });
 
   it('issues an access/refresh pair with distinct tokens', async () => {
-    const user = users.get('user-1')!;
+    const user = users.get(1)!;
     const tokens = await tokenService.issueTokenPair(user);
 
     expect(tokens.accessToken).toEqual(expect.any(String));
@@ -102,7 +105,7 @@ describe('TokenService', () => {
   });
 
   it('rotates a valid refresh token and issues a new pair', async () => {
-    const user = users.get('user-1')!;
+    const user = users.get(1)!;
     const first = await tokenService.issueTokenPair(user);
 
     const rotated = await tokenService.rotateRefreshToken(first.refreshToken);
@@ -113,7 +116,7 @@ describe('TokenService', () => {
   });
 
   it('rejects reuse of an already-rotated refresh token and bumps tokenVersion', async () => {
-    const user = users.get('user-1')!;
+    const user = users.get(1)!;
     const first = await tokenService.issueTokenPair(user);
 
     await tokenService.rotateRefreshToken(first.refreshToken);
@@ -127,7 +130,7 @@ describe('TokenService', () => {
   });
 
   it('rejects a refresh token whose tokenVersion no longer matches', async () => {
-    const user = users.get('user-1')!;
+    const user = users.get(1)!;
     const tokens = await tokenService.issueTokenPair(user);
 
     await tokenService.invalidateAllSessions(user.id);
@@ -138,7 +141,7 @@ describe('TokenService', () => {
   });
 
   it('denylists the refresh token on revoke so it can no longer be rotated', async () => {
-    const user = users.get('user-1')!;
+    const user = users.get(1)!;
     const tokens = await tokenService.issueTokenPair(user);
 
     await tokenService.revokeRefreshToken(tokens.refreshToken);
@@ -149,7 +152,7 @@ describe('TokenService', () => {
   });
 
   it('validates access token version against the current version', async () => {
-    const user = users.get('user-1')!;
+    const user = users.get(1)!;
 
     await expect(
       tokenService.isAccessTokenVersionValid(user.id, 0),

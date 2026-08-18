@@ -10,9 +10,9 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
-  hoTen?: string;
+  fullName?: string;
 
   @IsOptional()
   @IsString()
-  soDienThoai?: string;
+  phoneNumber?: string;
 }

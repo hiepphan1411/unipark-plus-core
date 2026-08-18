@@ -5,18 +5,21 @@ import { AuthService } from './auth.service';
 import { TokenService } from './token.service';
 import { UserRepository } from '../data-access/user.repository';
 import { User } from '../data-access/user.entity';
-import { UserRole } from '../util/auth.constants';
+import { UserRole, UserStatus } from '../util/auth.constants';
 
 function buildTestUser(overrides: Partial<User> = {}): User {
   const user = new User();
-  user.id = 'user-1';
+  user.id = 1;
+  user.userIdNumber = null;
   user.email = 'student@test.com';
-  user.passwordHash = 'hashed';
+  user.pwdHash = 'hashed';
   user.role = UserRole.STUDENT;
-  user.hoTen = null;
-  user.soDienThoai = null;
+  user.status = UserStatus.ACTIVE;
+  user.fullName = null;
+  user.phoneNumber = null;
   user.tokenVersion = 0;
-  user.diemUyTin = 0;
+  user.reputationPoint = 0;
+  user.isDelete = false;
   user.createdAt = new Date();
   user.updatedAt = new Date();
   return Object.assign(user, overrides);
@@ -66,7 +69,7 @@ describe('AuthService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('creates a STUDENT with a hashed password and never leaks passwordHash', async () => {
+    it('creates a STUDENT with a hashed password and never leaks pwdHash', async () => {
       userRepository.findByEmail.mockResolvedValue(null);
       userRepository.save.mockImplementation((user) =>
         Promise.resolve(Object.assign(buildTestUser(), user)),
@@ -78,11 +81,11 @@ describe('AuthService', () => {
       });
 
       expect(result.role).toBe(UserRole.STUDENT);
-      expect(result).not.toHaveProperty('passwordHash');
+      expect(result).not.toHaveProperty('pwdHash');
 
       const savedUser = userRepository.save.mock.calls[0][0];
-      expect(savedUser.passwordHash).not.toBe('password1');
-      const matches = await bcrypt.compare('password1', savedUser.passwordHash);
+      expect(savedUser.pwdHash).not.toBe('password1');
+      const matches = await bcrypt.compare('password1', savedUser.pwdHash);
       expect(matches).toBe(true);
     });
   });
@@ -99,7 +102,7 @@ describe('AuthService', () => {
 
     it('returns null when the password does not match', async () => {
       const user = buildTestUser({
-        passwordHash: await bcrypt.hash('correct-password', 4),
+        pwdHash: await bcrypt.hash('correct-password', 4),
       });
       userRepository.findByEmail.mockResolvedValue(user);
 
@@ -112,7 +115,7 @@ describe('AuthService', () => {
 
     it('returns the user when the password matches', async () => {
       const user = buildTestUser({
-        passwordHash: await bcrypt.hash('correct-password', 4),
+        pwdHash: await bcrypt.hash('correct-password', 4),
       });
       userRepository.findByEmail.mockResolvedValue(user);
 
@@ -127,9 +130,7 @@ describe('AuthService', () => {
   describe('getMe', () => {
     it('throws NotFoundException when the user no longer exists', async () => {
       userRepository.findById.mockResolvedValue(null);
-      await expect(authService.getMe('missing-id')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(authService.getMe(999)).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -156,7 +157,7 @@ describe('AuthService', () => {
     it('throws NotFoundException for a non-existent user', async () => {
       userRepository.updateRoleAndBumpVersion.mockResolvedValue(null);
       await expect(
-        authService.updateUserRole('missing-id', UserRole.ADMIN),
+        authService.updateUserRole(999, UserRole.ADMIN),
       ).rejects.toThrow(NotFoundException);
     });
   });

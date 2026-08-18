@@ -5,33 +5,42 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { UserRole } from '../util/auth.constants';
+import { UserRole, UserStatus } from '../util/auth.constants';
 
 @Entity('users')
 export class User {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column({ type: 'varchar', nullable: true })
+  userIdNumber!: string | null;
 
   @Column({ unique: true })
   email!: string;
 
   @Column()
-  passwordHash!: string;
+  pwdHash!: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  fullName!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  phoneNumber!: string | null;
 
   @Column({ type: 'varchar', default: UserRole.STUDENT })
   role!: UserRole;
 
-  @Column({ type: 'varchar', nullable: true })
-  hoTen!: string | null;
+  @Column({ type: 'varchar', default: UserStatus.ACTIVE })
+  status!: UserStatus;
 
-  @Column({ type: 'varchar', nullable: true })
-  soDienThoai!: string | null;
+  @Column({ type: 'int', default: 0 })
+  reputationPoint!: number;
+
+  @Column({ type: 'boolean', default: false })
+  isDelete!: boolean;
 
   @Column({ type: 'int', default: 0 })
   tokenVersion!: number;
-
-  @Column({ type: 'int', default: 0 })
-  diemUyTin!: number;
 
   @CreateDateColumn()
   createdAt!: Date;

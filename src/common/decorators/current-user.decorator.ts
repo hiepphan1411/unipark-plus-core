@@ -1,7 +1,7 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
 export interface RequestUser {
-  userId: string;
+  userId: number;
   role: string;
   tokenVersion: number;
   jti?: string;

@@ -15,7 +15,7 @@ export class UserRepository {
     return this.repository.findOne({ where: { email } });
   }
 
-  findById(id: string): Promise<User | null> {
+  findById(id: number): Promise<User | null> {
     return this.repository.findOne({ where: { id } });
   }
 
@@ -23,7 +23,7 @@ export class UserRepository {
     return this.repository.save(user);
   }
 
-  async bumpTokenVersion(userId: string): Promise<number | null> {
+  async bumpTokenVersion(userId: number): Promise<number | null> {
     const result = await this.repository
       .createQueryBuilder()
       .update(User)
@@ -37,7 +37,7 @@ export class UserRepository {
   }
 
   async updateRoleAndBumpVersion(
-    userId: string,
+    userId: number,
     role: UserRole,
   ): Promise<User | null> {
     return this.repository.manager.transaction(async (manager) => {

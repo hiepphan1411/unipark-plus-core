@@ -9,6 +9,9 @@ export enum VehicleCheckinErrorMessage {
   VEHICLE_NOT_FOUND = 'Vehicle not found',
   VEHICLE_ALREADY_CHECKED_IN = 'Vehicle is already checked in',
   SESSION_NOT_FOUND = 'Checkin session not found',
+  IMAGE_REQUIRED = 'Ảnh xe (field "image") là bắt buộc',
+  PLATE_CONFIDENCE_TOO_LOW = 'Không nhận diện được biển số với độ tin cậy đủ cao (>= 0.8)',
+  AI_SERVICE_UNAVAILABLE = 'Không gọi được AI service để nhận diện biển số',
 }
 
 export const VEHICLE_CHECKIN_MQTT_TOPICS = {
