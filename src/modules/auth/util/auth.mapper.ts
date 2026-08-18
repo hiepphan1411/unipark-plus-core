@@ -4,11 +4,13 @@ import { UserResponseDto } from '../dto/user-response.dto';
 export function toUserResponseDto(user: User): UserResponseDto {
   return {
     id: user.id,
+    userIdNumber: user.userIdNumber,
     email: user.email,
     role: user.role,
-    hoTen: user.hoTen,
-    soDienThoai: user.soDienThoai,
-    diemUyTin: user.diemUyTin,
+    status: user.status,
+    fullName: user.fullName,
+    phoneNumber: user.phoneNumber,
+    reputationPoint: user.reputationPoint,
     createdAt: user.createdAt,
   };
 }

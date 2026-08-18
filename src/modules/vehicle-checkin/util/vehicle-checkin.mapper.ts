@@ -1,14 +1,20 @@
-import { CheckinSession } from '../data-access/checkin-session.entity';
-import { CheckinSessionResponseDto } from '../dto/checkin.dto';
+import { ParkingSession } from '../data-access/parking-session.entity';
+import { ParkingSessionResponseDto } from '../dto/create-parking-session.dto';
 
-export function toCheckinSessionResponseDto(
-  session: CheckinSession,
-): CheckinSessionResponseDto {
+export function toParkingSessionResponseDto(
+  session: ParkingSession,
+): ParkingSessionResponseDto {
   return {
     id: session.id,
+    userId: session.userId,
     vehicleId: session.vehicleId,
+    entryTime: session.entryTime,
+    exitTime: session.exitTime,
+    entryPlate: session.entryPlate,
+    exitPlate: session.exitPlate,
+    entryImage: session.entryImage,
+    exitImage: session.exitImage,
     status: session.status,
-    checkedInAt: session.checkedInAt,
-    checkedOutAt: session.checkedOutAt,
+    feeToBePaid: session.feeToBePaid,
   };
 }

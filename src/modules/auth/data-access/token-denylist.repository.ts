@@ -30,7 +30,7 @@ export class TokenDenylistRepository {
     return exists === 1;
   }
 
-  async getCachedTokenVersion(userId: string): Promise<number | null> {
+  async getCachedTokenVersion(userId: number): Promise<number | null> {
     const value = await this.redis.get(
       `${USER_TOKEN_VERSION_KEY_PREFIX}${userId}`,
     );
@@ -38,7 +38,7 @@ export class TokenDenylistRepository {
   }
 
   async setCachedTokenVersion(
-    userId: string,
+    userId: number,
     tokenVersion: number,
   ): Promise<void> {
     await this.redis.set(

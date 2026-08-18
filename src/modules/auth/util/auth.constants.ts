@@ -7,6 +7,11 @@ export enum UserRole {
   ADMIN = 'admin',
 }
 
+export enum UserStatus {
+  ACTIVE = 'active',
+  LOCKED = 'locked',
+}
+
 export enum AuthErrorMessage {
   INVALID_CREDENTIALS = 'Invalid email or password',
   EMAIL_ALREADY_REGISTERED = 'Email is already registered',

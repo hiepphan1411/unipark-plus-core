@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Req,
@@ -106,7 +107,10 @@ export class AuthController {
 
   @Roles(UserRole.ADMIN)
   @Patch('users/:id/role')
-  updateRole(@Param('id') id: string, @Body() dto: UpdateRoleDto) {
+  updateRole(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateRoleDto,
+  ) {
     return this.authService.updateUserRole(id, dto.role);
   }
 

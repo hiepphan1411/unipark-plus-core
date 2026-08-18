@@ -3,19 +3,26 @@ import {
   CreateDateColumn,
   Entity,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 
 @Entity('vehicles')
 export class Vehicle {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ unique: true })
-  plateNumber!: string;
+  plate!: string;
 
-  @Column({ nullable: true })
-  ownerId?: string;
+  @Column({ type: 'int', nullable: true })
+  ownerId?: number;
+
+  @Column({ type: 'boolean', default: false })
+  isDelete!: boolean;
 
   @CreateDateColumn()
   createdAt!: Date;
+
+  @UpdateDateColumn()
+  updatedAt!: Date;
 }

@@ -12,7 +12,7 @@ import {
 } from '../util/auth.constants';
 
 export interface AccessTokenPayload {
-  sub: string;
+  sub: number;
   role: UserRole;
   tokenVersion: number;
   jti: string;
@@ -21,7 +21,7 @@ export interface AccessTokenPayload {
 }
 
 export interface RefreshTokenPayload {
-  sub: string;
+  sub: number;
   tokenVersion: number;
   jti: string;
   iat?: number;
@@ -69,7 +69,7 @@ export class TokenService {
     return { accessToken, refreshToken };
   }
 
-  async getCurrentTokenVersion(userId: string): Promise<number> {
+  async getCurrentTokenVersion(userId: number): Promise<number> {
     const cached =
       await this.tokenDenylistRepository.getCachedTokenVersion(userId);
     if (cached !== null) {
@@ -89,7 +89,7 @@ export class TokenService {
   }
 
   async isAccessTokenVersionValid(
-    userId: string,
+    userId: number,
     tokenVersion: number,
   ): Promise<boolean> {
     const currentVersion = await this.getCurrentTokenVersion(userId);
@@ -97,7 +97,7 @@ export class TokenService {
   }
 
   async syncTokenVersionCache(
-    userId: string,
+    userId: number,
     tokenVersion: number,
   ): Promise<void> {
     await this.tokenDenylistRepository.setCachedTokenVersion(
@@ -106,7 +106,7 @@ export class TokenService {
     );
   }
 
-  async invalidateAllSessions(userId: string): Promise<void> {
+  async invalidateAllSessions(userId: number): Promise<void> {
     const newVersion = await this.userRepository.bumpTokenVersion(userId);
     if (newVersion === null) {
       return;

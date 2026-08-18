@@ -31,4 +31,6 @@ export const envValidationSchema = Joi.object({
   CORS_ORIGIN: Joi.string().required(),
 
   MQTT_BROKER_URL: Joi.string().uri().required(),
+
+  AI_SERVICE_URL: Joi.string().uri().required(),
 });

@@ -36,14 +36,14 @@ export class AuthService {
     }
 
     const saltRounds = this.configService.get<number>('BCRYPT_SALT_ROUNDS')!;
-    const passwordHash = await bcrypt.hash(dto.password, saltRounds);
+    const pwdHash = await bcrypt.hash(dto.password, saltRounds);
 
     const user = new User();
     user.email = dto.email;
-    user.passwordHash = passwordHash;
+    user.pwdHash = pwdHash;
     user.role = UserRole.STUDENT;
-    user.hoTen = dto.hoTen ?? null;
-    user.soDienThoai = dto.soDienThoai ?? null;
+    user.fullName = dto.fullName ?? null;
+    user.phoneNumber = dto.phoneNumber ?? null;
 
     const saved = await this.userRepository.save(user);
     return toUserResponseDto(saved);
@@ -57,11 +57,11 @@ export class AuthService {
     if (!user) {
       return null;
     }
-    const matches = await bcrypt.compare(password, user.passwordHash);
+    const matches = await bcrypt.compare(password, user.pwdHash);
     return matches ? user : null;
   }
 
-  async getMe(userId: string): Promise<UserResponseDto> {
+  async getMe(userId: number): Promise<UserResponseDto> {
     const user = await this.userRepository.findById(userId);
     if (!user) {
       throw new NotFoundException(AuthErrorMessage.USER_NOT_FOUND);
@@ -70,7 +70,7 @@ export class AuthService {
   }
 
   async updateUserRole(
-    userId: string,
+    userId: number,
     role: UserRole,
   ): Promise<UserResponseDto> {
     const updated = await this.userRepository.updateRoleAndBumpVersion(
