@@ -36,11 +36,11 @@ export class AuthSeederService implements OnApplicationBootstrap {
           const passwordHash = await bcrypt.hash(passwordRaw, saltRounds);
           const user = new User();
           user.email = account.email;
-          user.passwordHash = passwordHash;
+          user.pwdHash = passwordHash;
           user.role = UserRole.ADMIN;
-          user.hoTen = account.hoTen;
-          user.soDienThoai = '0900000000';
-          user.diemUyTin = 100;
+          user.fullName = account.hoTen;
+          user.phoneNumber = '0900000000';
+          user.reputationPoint = 100;
 
           await this.userRepository.save(user);
           this.logger.log(

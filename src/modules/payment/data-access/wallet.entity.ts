@@ -8,25 +8,36 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import {
+  WALLET_MONEY_COLUMN_PRECISION,
+  WALLET_MONEY_COLUMN_SCALE,
+} from '../util/payment.constants';
 import { User } from '../../auth/data-access/user.entity';
 import { Transaction } from './transaction.entity';
 
 @Entity('wallets')
 export class Wallet {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
   @Column({ name: 'user_id', type: 'int', unique: true })
   userId!: number;
 
-  @Column({
+  @Column('decimal', {
     name: 'balance',
-    type: 'decimal',
-    precision: 12,
-    scale: 2,
+    precision: WALLET_MONEY_COLUMN_PRECISION,
+    scale: WALLET_MONEY_COLUMN_SCALE,
     default: '0.00',
   })
   balance!: string;
+
+  // Alias tiếng Việt theo Class Diagram
+  get soDu(): string {
+    return this.balance;
+  }
+  set soDu(val: string) {
+    this.balance = val;
+  }
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

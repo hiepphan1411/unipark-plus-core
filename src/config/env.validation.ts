@@ -35,4 +35,11 @@ export const envValidationSchema = Joi.object({
   AI_SERVICE_URL: Joi.string().uri().required(),
 
   TYPEORM_SYNC: Joi.boolean().truthy('true').falsy('false').default(false),
+
+  // SePay — xem sepay-setup-guide.md để biết cách lấy các giá trị bên dưới.
+  SEPAY_WEBHOOK_API_KEY: Joi.string().required(),
+  SEPAY_BANK_ACCOUNT_NUMBER: Joi.string().required(),
+  SEPAY_BANK_ACCOUNT_NAME: Joi.string().default('UNIPARK PLUS'),
+  SEPAY_BANK_BIN: Joi.string().required(),
+  SEPAY_SANDBOX_MODE: Joi.boolean().default(true),
 });

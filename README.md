@@ -47,6 +47,27 @@ npm run start:dev
 
 Server lắng nghe tại `http://localhost:3000` (đọc từ biến `PORT` trong `.env`).
 
+#### Setup nhanh bằng script npm
+
+```bash
+npm run initProject     # tạo .env (nếu chưa có), npm install, bật docker infra, tạo DB sạch
+npm run start:dev
+```
+
+Các script hỗ trợ khác:
+
+| Script | Tác dụng |
+| --- | --- |
+| `npm run env:setup` | Tạo `.env` từ `.env.example` nếu chưa tồn tại |
+| `npm run setupDocker` | `docker compose up -d` cho postgres/mongo/redis/mosquitto + chờ Postgres sẵn sàng |
+| `npm run docker:up` | Bật toàn bộ stack (kể cả `core`, `nginx`) |
+| `npm run docker:down` | Tắt container, giữ lại volume (giữ data) |
+| `npm run docker:down:clean` | Tắt container **và xóa volume** (mất sạch data Postgres/Mongo/Mosquitto) |
+| `npm run db:reset` | Drop & tạo lại database Postgres (dùng khi TypeORM báo lỗi `synchronize` do đổi schema không tương thích với data cũ, ví dụ lỗi `column ... contains null values`) |
+| `npm run resetProject` | `docker:down:clean` + `setupDocker` — làm sạch toàn bộ hạ tầng local, dùng khi môi trường dev bị hỏng nặng |
+
+> Vì dev đang chạy TypeORM với `synchronize: true` (xem `src/database/postgres.module.ts`), mỗi khi entity thêm cột `NOT NULL` mới mà DB cũ đã có data, TypeORM sẽ báo lỗi tương tự lỗi trên. Chạy `npm run db:reset` rồi khởi động lại app là cách nhanh nhất để đồng bộ lại schema trên môi trường dev.
+
 ### 2.3. Test & lint
 
 ```bash
@@ -115,6 +136,25 @@ Quy tắc phụ thuộc trong mỗi module: `feature/` được import `data-acc
 | GET    | `/guest/ping`            | `{ status: "ok", module: "guest" }`                     |
 | GET    | `/notification/ping`     | `{ status: "ok", module: "notification" }`              |
 
+### PaymentModule (ví điện tử + nạp tiền qua SePay)
+
+| Method | Endpoint                                | Auth        | Mô tả                                                          |
+| ------ | ---------------------------------------- | ----------- | ---------------------------------------------------------------- |
+| POST   | `/payment/topup`                         | JWT (user)  | Tạo yêu cầu nạp tiền, trả về mã VietQR + `referenceCode`          |
+| POST   | `/payment/sepay-webhook`                 | API Key     | Nhận xác nhận giao dịch chuyển khoản từ SePay                    |
+| POST   | `/payment/packages/:packageId/purchase`  | JWT (user)  | Mua gói tháng bằng số dư ví                                      |
+| GET    | `/payment/wallet`                        | JWT (user)  | Xem số dư ví hiện tại                                            |
+| GET    | `/payment/transactions?page=&limit=`     | JWT (user)  | Lịch sử giao dịch, phân trang, mới nhất trước                    |
+| POST   | `/payment/dev/simulate-topup`            | JWT (user)  | **Dev-only** (403 nếu `NODE_ENV=production`): giả lập webhook SePay để test nạp tiền không cần chuyển khoản thật — xem `sepay-setup-guide.md` |
+| WS     | `/ws/wallet` (namespace)                 | JWT qua `auth.token`/`?token=`/header | Đẩy event `wallet:update` (số dư mới + giao dịch) ngay sau khi ví thay đổi |
+
+`PaymentService.deductFromWallet(userId, amount, sessionId)` được `VehicleCheckinModule` gọi
+**nội bộ** (function call trong cùng process) lúc xe checkout — không qua SePay, vì tiền đã nằm
+sẵn trong ví UniPark+ từ bước nạp tiền.
+
+Hướng dẫn tạo tài khoản SePay, liên kết ngân hàng, tạo webhook, và luồng test không cần SePay
+thật: xem [`sepay-setup-guide.md`](./sepay-setup-guide.md).
+
 Ví dụ response `GET /health`:
 
 ```json
@@ -135,6 +175,11 @@ Xem đầy đủ trong [`.env.example`](./.env.example). File `.env` thật **kh
 
 ## 6. Ghi chú
 
-- `synchronize: false` cho TypeORM ở mọi môi trường — thay đổi schema phải qua migration (chưa triển khai ở bước này).
-- `JwtAuthGuard` / `RolesGuard` hiện là stub pass-through, chưa xác thực thật — xem `// TODO:` trong `src/common/guards/`.
+- `synchronize: false` cho TypeORM ở mọi môi trường — thay đổi schema phải qua migration.
+  Chạy `npm run migration:run` sau khi pull code có migration mới (vd `wallets`,
+  `transactions`, `service_packages` cho PaymentModule).
 - `MqttModule` chỉ được import trực tiếp bởi `VehicleCheckinModule` (giao tiếp thiết bị cổng: RFID/camera/barrier) và bởi `AppModule` (phục vụ health check).
+- PaymentModule dùng `decimal.js` cho mọi phép cộng/trừ tiền tệ và `SELECT ... FOR UPDATE`
+  (qua `QueryRunner` của TypeORM) khi trừ ví, để tránh sai số làm tròn và race condition.
+- Webhook SePay xác thực bằng API Key so sánh hằng thời gian (`crypto.timingSafeEqual`), không
+  cần JWT — xem `sepay-setup-guide.md` để cấu hình.

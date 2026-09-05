@@ -41,10 +41,10 @@ describe('Auth (e2e)', () => {
     const repository = dataSource.getRepository(User);
     const user = new User();
     user.email = email;
-    user.passwordHash = await bcrypt.hash(password, 4);
+    user.pwdHash = await bcrypt.hash(password, 4);
     user.role = role;
-    user.hoTen = null;
-    user.soDienThoai = null;
+    user.fullName = null;
+    user.phoneNumber = null;
     return repository.save(user);
   }
 

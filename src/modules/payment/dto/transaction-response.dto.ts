@@ -5,15 +5,22 @@ import {
 } from '../util/payment.constants';
 
 export class TransactionResponseDto {
-  id!: string;
-  walletId!: string;
+  id!: number;
+  walletId!: number;
   amount!: string;
   type!: TransactionType;
   status!: TransactionStatus;
-  referenceCode?: string | null;
+  referenceCode!: string | null;
   sepayTransactionId?: number | null;
-  sepayRawPayload?: string | null;
+  sepayRawPayload?: Record<string, unknown> | null;
   userId?: number | null;
   method?: PaymentMethod | null;
   createdAt!: Date;
+}
+
+export interface PaginatedTransactionsResponseDto {
+  items: TransactionResponseDto[];
+  total: number;
+  page: number;
+  limit: number;
 }

@@ -6,21 +6,63 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import {
+  WALLET_MONEY_COLUMN_PRECISION,
+  WALLET_MONEY_COLUMN_SCALE,
+} from '../util/payment.constants';
 import { CheckinSession } from '../../vehicle-checkin/data-access/checkin-session.entity';
 
 @Entity('service_packages')
 export class ServicePackage {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn()
+  id!: number;
 
-  @Column({ name: 'package_name', type: 'varchar' })
-  packageName!: string;
+  @Column({ name: 'name', type: 'varchar' })
+  name!: string;
 
-  @Column({ name: 'price', type: 'decimal', precision: 12, scale: 2 })
+  // Alias tương thích với Class Diagram (packageName, tenGoi)
+  get packageName(): string {
+    return this.name;
+  }
+  set packageName(val: string) {
+    this.name = val;
+  }
+
+  get tenGoi(): string {
+    return this.name;
+  }
+  set tenGoi(val: string) {
+    this.name = val;
+  }
+
+  @Column('decimal', {
+    name: 'price',
+    precision: WALLET_MONEY_COLUMN_PRECISION,
+    scale: WALLET_MONEY_COLUMN_SCALE,
+  })
   price!: string;
+
+  // Alias tiếng Việt theo Class Diagram
+  get gia(): string {
+    return this.price;
+  }
+  set gia(val: string) {
+    this.price = val;
+  }
 
   @Column({ name: 'duration_days', type: 'int' })
   durationDays!: number;
+
+  // Alias tiếng Việt theo Class Diagram
+  get soNgay(): number {
+    return this.durationDays;
+  }
+  set soNgay(val: number) {
+    this.durationDays = val;
+  }
+
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive!: boolean;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
