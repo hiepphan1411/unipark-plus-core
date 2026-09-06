@@ -1,10 +1,17 @@
-import { BadRequestException, Injectable, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { MqttService } from '../../../mqtt/mqtt.service';
 import { AiRecognitionService } from './ai-recognition.service';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
 import { Vehicle } from '../data-access/vehicle.entity';
 import { ParkingSession } from '../data-access/parking-session.entity';
-import { CreateParkingSessionDto, ParkingSessionResponseDto } from '../dto/create-parking-session.dto';
+import {
+  CreateParkingSessionDto,
+  ParkingSessionResponseDto,
+} from '../dto/create-parking-session.dto';
 import { toParkingSessionResponseDto } from '../util/vehicle-checkin.mapper';
 import {
   CheckinStatus,

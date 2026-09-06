@@ -15,8 +15,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         password: configService.get<string>('POSTGRES_PASSWORD'),
         database: configService.get<string>('POSTGRES_DB'),
         autoLoadEntities: true,
-        // Schema changes go through migrations, never automatic sync.
-        synchronize: false,
+        // Khi start source ở môi trường development hoặc có TYPEORM_SYNC=true, TypeORM tự động mapping schema xuống DB
+        synchronize:
+          configService.get<string>('NODE_ENV') !== 'production' ||
+          configService.get<boolean>('TYPEORM_SYNC') === true,
       }),
     }),
   ],

@@ -1,19 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ReputationEntry } from './reputation-entry.entity';
+import { ReputationEvent, ReputationEntry } from './reputation-event.entity';
 
 @Injectable()
 export class ReputationRepository {
   constructor(
-    @InjectRepository(ReputationEntry)
-    private readonly repository: Repository<ReputationEntry>,
+    @InjectRepository(ReputationEvent)
+    private readonly repository: Repository<ReputationEvent>,
   ) {}
 
-  findByUserId(userId: string): Promise<ReputationEntry[]> {
+  findByUserId(userId: number | string): Promise<ReputationEvent[]> {
     return this.repository.find({
-      where: { userId },
-      order: { createdAt: 'ASC' },
+      where: { userId: Number(userId) },
+      order: { timestamp: 'ASC' },
     });
   }
 

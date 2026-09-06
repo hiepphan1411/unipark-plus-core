@@ -6,12 +6,13 @@ import { VehicleCheckinController } from './feature/vehicle-checkin.controller';
 import { VehicleCheckinService } from './feature/vehicle-checkin.service';
 import { AiRecognitionService } from './feature/ai-recognition.service';
 import { Vehicle } from './data-access/vehicle.entity';
-import { ParkingSession } from './data-access/parking-session.entity';
+import { CheckinSession } from './data-access/checkin-session.entity';
+import { CameraConfig } from './data-access/camera-config.entity';
 import { VehicleCheckinRepository } from './data-access/vehicle-checkin.repository';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Vehicle, ParkingSession]),
+    TypeOrmModule.forFeature([Vehicle, CheckinSession, CameraConfig]),
     MqttModule,
     HttpModule.register({ timeout: 15000 }),
   ],

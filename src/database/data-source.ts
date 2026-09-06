@@ -3,12 +3,14 @@ import { DataSource } from 'typeorm';
 
 export default new DataSource({
   type: 'postgres',
-  host: process.env.POSTGRES_HOST,
+  host: process.env.POSTGRES_HOST ?? 'localhost',
   port: Number(process.env.POSTGRES_PORT ?? 5432),
-  username: process.env.POSTGRES_USER,
-  password: process.env.POSTGRES_PASSWORD,
-  database: process.env.POSTGRES_DB,
+  username: process.env.POSTGRES_USER ?? 'postgres',
+  password: String(process.env.POSTGRES_PASSWORD ?? ''),
+  database: process.env.POSTGRES_DB ?? 'unipark_core',
   entities: ['src/**/*.entity.ts'],
   migrations: ['src/database/migrations/*.ts'],
-  synchronize: false,
+  synchronize:
+    process.env.TYPEORM_SYNC === 'true' ||
+    process.env.NODE_ENV !== 'production',
 });

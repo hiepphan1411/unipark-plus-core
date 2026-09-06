@@ -1,9 +1,11 @@
 export const REPUTATION_MODULE_NAME = 'reputation';
 
 export enum ReputationEventType {
-  VIOLATION = 'violation',
-  GOOD_BEHAVIOR = 'good_behavior',
-  MANUAL_ADJUSTMENT = 'manual_adjustment',
+  VIOLATION_MINOR = 'violation_minor',
+  VIOLATION_MODERATE = 'violation_moderate',
+  VIOLATION_SEVERE = 'violation_severe',
+  FRAUD_SUSPECTED = 'fraud_suspected',
+  GREEN_COMMUTE = 'green_commute',
 }
 
 export enum ReputationErrorMessage {

@@ -33,4 +33,6 @@ export const envValidationSchema = Joi.object({
   MQTT_BROKER_URL: Joi.string().uri().required(),
 
   AI_SERVICE_URL: Joi.string().uri().required(),
+
+  TYPEORM_SYNC: Joi.boolean().truthy('true').falsy('false').default(false),
 });

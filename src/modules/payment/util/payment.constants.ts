@@ -1,10 +1,19 @@
 export const PAYMENT_MODULE_NAME = 'payment';
 
-export enum PaymentStatus {
+export enum TransactionType {
+  TOPUP = 'topup',
+  PARKING_FEE = 'parking_fee',
+  PACKAGE_PURCHASE = 'package_purchase',
+  REFUND = 'refund',
+}
+
+export enum TransactionStatus {
   PENDING = 'pending',
   SUCCESS = 'success',
   FAILED = 'failed',
 }
+
+export { TransactionStatus as PaymentStatus };
 
 export enum PaymentMethod {
   WALLET = 'wallet',

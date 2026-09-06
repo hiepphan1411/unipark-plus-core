@@ -14,8 +14,15 @@ export class TransactionRepository {
     return this.repository.findOne({ where: { id } });
   }
 
-  findByUserId(userId: string): Promise<Transaction[]> {
-    return this.repository.find({ where: { userId } });
+  findByWalletId(walletId: string): Promise<Transaction[]> {
+    return this.repository.find({
+      where: { walletId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  findByUserId(userId: number | string): Promise<Transaction[]> {
+    return this.repository.find({ where: { userId: Number(userId) } });
   }
 
   save(transaction: Transaction): Promise<Transaction> {

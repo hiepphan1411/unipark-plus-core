@@ -1,10 +1,19 @@
-import { PaymentMethod, PaymentStatus } from '../util/payment.constants';
+import {
+  PaymentMethod,
+  TransactionStatus,
+  TransactionType,
+} from '../util/payment.constants';
 
 export class TransactionResponseDto {
   id!: string;
-  userId!: string;
+  walletId!: string;
   amount!: string;
-  method!: PaymentMethod;
-  status!: PaymentStatus;
+  type!: TransactionType;
+  status!: TransactionStatus;
+  referenceCode?: string | null;
+  sepayTransactionId?: number | null;
+  sepayRawPayload?: string | null;
+  userId?: number | null;
+  method?: PaymentMethod | null;
   createdAt!: Date;
 }

@@ -5,6 +5,12 @@ export enum CheckinStatus {
   CHECKED_OUT = 'checked_out',
 }
 
+export enum CameraType {
+  ENTRY_GATE = 'entry_gate',
+  EXIT_GATE = 'exit_gate',
+  SURVEILLANCE = 'surveillance',
+}
+
 export enum VehicleCheckinErrorMessage {
   VEHICLE_NOT_FOUND = 'Vehicle not found',
   VEHICLE_ALREADY_CHECKED_IN = 'Vehicle is already checked in',

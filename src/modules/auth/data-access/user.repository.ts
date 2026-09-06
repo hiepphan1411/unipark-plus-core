@@ -27,13 +27,18 @@ export class UserRepository {
     const result = await this.repository
       .createQueryBuilder()
       .update(User)
-      .set({ tokenVersion: () => '"tokenVersion" + 1' })
+      .set({ tokenVersion: () => 'token_version + 1' })
       .where('id = :id', { id: userId })
-      .returning(['tokenVersion'])
+      .returning(['token_version', 'tokenVersion'])
       .execute();
 
-    const rows = result.raw as { tokenVersion: number }[];
-    return rows.length > 0 ? rows[0].tokenVersion : null;
+    const rows = result.raw as {
+      token_version?: number;
+      tokenVersion?: number;
+    }[];
+    return rows.length > 0
+      ? (rows[0].token_version ?? rows[0].tokenVersion ?? null)
+      : null;
   }
 
   async updateRoleAndBumpVersion(
