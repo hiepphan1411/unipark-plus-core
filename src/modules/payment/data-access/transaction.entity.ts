@@ -48,7 +48,7 @@ export class Transaction {
   @Column({ name: 'reference_code', type: 'varchar', nullable: true, unique: true })
   referenceCode!: string | null;
 
-  // Trường "id" trong payload webhook SePay — dùng để chống xử lý trùng lặp.
+  // Trường "id" trong payload webhook SePay - dùng để chống xử lý trùng lặp.
   // bigint được TypeORM/pg trả về dạng string để tránh mất độ chính xác.
   @Column({ name: 'sepay_transaction_id', type: 'bigint', nullable: true, unique: true })
   sepayTransactionId!: string | null;

@@ -59,7 +59,7 @@ export class PaymentService {
   }
 
   /**
-   * 4.1 — Tạo yêu cầu nạp tiền: sinh reference_code duy nhất, tạo transaction PENDING,
+   * 4.1 - Tạo yêu cầu nạp tiền: sinh reference_code duy nhất, tạo transaction PENDING,
    * trả về mã VietQR để client hiển thị cho user quét chuyển khoản.
    */
   async createTopupRequest(
@@ -99,9 +99,9 @@ export class PaymentService {
   }
 
   /**
-   * 4.3 — Xử lý webhook SePay: chống trùng lặp qua sepay_transaction_id, đối soát
+   * 4.3 - Xử lý webhook SePay: chống trùng lặp qua sepay_transaction_id, đối soát
    * reference_code + số tiền, cộng tiền vào ví trong 1 DB transaction có khóa dòng.
-   * Guard xác thực API Key chạy trước ở tầng route — hàm này chỉ xử lý nghiệp vụ.
+   * Guard xác thực API Key chạy trước ở tầng route - hàm này chỉ xử lý nghiệp vụ.
    */
   async handleSepayWebhook(payload: SepayWebhookPayloadDto): Promise<void> {
     if (payload.transferType !== 'in') {
@@ -231,7 +231,7 @@ export class PaymentService {
   }
 
   /**
-   * 4.2 — Trừ tiền khi checkout. Được VehicleCheckinModule gọi nội bộ (function call trong
+   * 4.2 - Trừ tiền khi checkout. Được VehicleCheckinModule gọi nội bộ (function call trong
    * cùng process), KHÔNG qua SePay: tiền đã nằm sẵn trong ví UniPark+ từ bước nạp tiền.
    */
   async deductFromWallet(
@@ -247,7 +247,7 @@ export class PaymentService {
     this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
   }
 
-  /** 4.4 — Mua gói tháng bằng số dư ví (tương tự deductFromWallet, gọi qua endpoint công khai). */
+  /** 4.4 - Mua gói tháng bằng số dư ví (tương tự deductFromWallet, gọi qua endpoint công khai). */
   async purchasePackage(
     userId: number,
     packageId: number,
@@ -288,7 +288,7 @@ export class PaymentService {
   }
 
   // Logic dùng chung cho trừ ví checkout (4.2) và mua gói (4.4): khóa dòng ví bằng
-  // SELECT ... FOR UPDATE trong 1 DB transaction, kiểm tra đủ số dư rồi mới trừ — không
+  // SELECT ... FOR UPDATE trong 1 DB transaction, kiểm tra đủ số dư rồi mới trừ - không
   // tách rời bước kiểm tra và bước trừ để tránh race condition.
   private async debitWallet(
     userId: number,
@@ -351,7 +351,7 @@ export class PaymentService {
         if (attempt === REFERENCE_CODE_GENERATION_MAX_ATTEMPTS) {
           throw error;
         }
-        // Trùng reference_code (vi phạm unique constraint) — cực hiếm, thử lại với mã mới.
+        // Trùng reference_code (vi phạm unique constraint) - cực hiếm, thử lại với mã mới.
       }
     }
     throw new Error('Failed to generate a unique reference code');

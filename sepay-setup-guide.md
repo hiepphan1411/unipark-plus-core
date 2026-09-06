@@ -3,18 +3,18 @@
 File này hướng dẫn các bước **thao tác tay trên dashboard SePay** (không phải code) để
 `POST /payment/sepay-webhook` nhận được thông báo chuyển khoản thật. Nếu chỉ muốn chạy
 demo/test hệ thống mà chưa có tài khoản ngân hàng doanh nghiệp/cá nhân sẵn sàng, xem thẳng
-mục **5. Test không cần tài khoản SePay** — bạn có thể bỏ qua toàn bộ phần đăng ký bên dưới.
+mục **5. Test không cần tài khoản SePay** - bạn có thể bỏ qua toàn bộ phần đăng ký bên dưới.
 
 ## 1. Tạo tài khoản SePay
 
 1. Vào https://sepay.vn → **Đăng ký**. SePay miễn phí 500 giao dịch/tháng trong năm đầu, đủ
    dùng cho phạm vi khóa luận.
 2. SePay có 2 môi trường tách biệt hoàn toàn (tài khoản, API key, webhook đều riêng):
-   - **Production**: `my.sepay.vn` — theo dõi tài khoản ngân hàng thật, chuyển khoản thật.
-   - **Sandbox**: `my.dev.sepay.vn` — mô phỏng giao dịch, không cần chuyển khoản thật, dùng để
+   - **Production**: `my.sepay.vn` - theo dõi tài khoản ngân hàng thật, chuyển khoản thật.
+   - **Sandbox**: `my.dev.sepay.vn` - mô phỏng giao dịch, không cần chuyển khoản thật, dùng để
      test luồng nạp tiền mà không tốn tiền/không cần tài khoản ngân hàng thật đứng tên bạn.
-   Khuyến nghị: dùng **Sandbox** cho suốt quá trình phát triển, chỉ chuyển sang Production khi
-   demo/bảo vệ khóa luận với giao dịch thật.
+     Khuyến nghị: dùng **Sandbox** cho suốt quá trình phát triển, chỉ chuyển sang Production khi
+     demo/bảo vệ khóa luận với giao dịch thật.
 
 ## 2. Liên kết tài khoản ngân hàng
 
@@ -28,15 +28,15 @@ mục **5. Test không cần tài khoản SePay** — bạn có thể bỏ qua t
    - **Tên chủ tài khoản** (không dấu, in hoa) → biến `SEPAY_BANK_ACCOUNT_NAME`
    - **Mã BIN ngân hàng** (chuẩn NAPAS) → biến `SEPAY_BANK_BIN`. Một số mã BIN phổ biến:
 
-     | Ngân hàng | BIN |
-     |---|---|
+     | Ngân hàng   | BIN    |
+     | ----------- | ------ |
      | Vietcombank | 970436 |
-     | MB Bank | 970422 |
+     | MB Bank     | 970422 |
      | Techcombank | 970407 |
-     | ACB | 970416 |
-     | VietinBank | 970415 |
-     | BIDV | 970418 |
-     | TPBank | 970423 |
+     | ACB         | 970416 |
+     | VietinBank  | 970415 |
+     | BIDV        | 970418 |
+     | TPBank      | 970423 |
 
      Danh sách đầy đủ: https://api.vietqr.io/v2/banks
 
@@ -45,7 +45,7 @@ mục **5. Test không cần tài khoản SePay** — bạn có thể bỏ qua t
 1. Dashboard SePay → **Cấu hình** → **Webhooks** → **Thêm Webhook**.
 2. Điền:
    - **URL nhận thông báo**: `https://<domain-public-của-bạn>/payment/sepay-webhook`.
-     Khi chạy dev trên máy cá nhân (`localhost`), SePay không gọi được vào máy bạn — cần một
+     Khi chạy dev trên máy cá nhân (`localhost`), SePay không gọi được vào máy bạn - cần một
      tunnel công khai, ví dụ:
      ```bash
      ngrok http 3000
@@ -53,7 +53,7 @@ mục **5. Test không cần tài khoản SePay** — bạn có thể bỏ qua t
      cloudflared tunnel --url http://localhost:3000
      ```
      rồi dùng URL public đó (`https://xxxx.ngrok-free.app/payment/sepay-webhook`).
-   - **Phương thức xác thực**: chọn **API Key** (KHÔNG chọn "Không xác thực" — endpoint sẽ từ
+   - **Phương thức xác thực**: chọn **API Key** (KHÔNG chọn "Không xác thực" - endpoint sẽ từ
      chối webhook không có API Key hợp lệ).
    - **Giá trị API Key**: tự sinh một chuỗi ngẫu nhiên đủ dài (vd `openssl rand -hex 32`), điền
      vào đây và copy lại giá trị này → biến `SEPAY_WEBHOOK_API_KEY`.
@@ -114,7 +114,7 @@ Luồng đầy đủ:
 2. `POST /payment/dev/simulate-topup { "referenceCode": "UP7K9QXZ2B" }` → server tự tạo một
    payload webhook giả lập với đúng `referenceCode` và số tiền của giao dịch PENDING đó, rồi
    chạy qua **đúng** hàm `PaymentService.handleSepayWebhook` mà webhook thật cũng dùng (không
-   phải code giả lập riêng) — đảm bảo hành vi giống hệt production, kể cả cơ chế chống trùng lặp.
+   phải code giả lập riêng) - đảm bảo hành vi giống hệt production, kể cả cơ chế chống trùng lặp.
 3. `GET /payment/wallet` → số dư đã được cộng.
 
 Endpoint này tự chặn (trả `403`) khi `NODE_ENV=production`, nên không lo bị lạm dụng ở môi
@@ -122,7 +122,7 @@ trường thật.
 
 Nếu muốn test cụ thể luồng webhook thật (headers, format payload) mà vẫn không cần SePay, có
 thể tự gọi thẳng `POST /payment/sepay-webhook` bằng Postman/curl với `Authorization: Apikey
-<SEPAY_WEBHOOK_API_KEY>` và payload theo đúng cấu trúc ở mục 3 — endpoint không phân biệt
+<SEPAY_WEBHOOK_API_KEY>` và payload theo đúng cấu trúc ở mục 3 - endpoint không phân biệt
 webhook này đến từ SePay thật hay được gọi thủ công, miễn API Key đúng.
 
 ## 6. Test với giao dịch sandbox/thật của SePay
@@ -139,7 +139,7 @@ webhook này đến từ SePay thật hay được gọi thủ công, miễn API
 
 - **Webhook trả 401**: sai `SEPAY_WEBHOOK_API_KEY` giữa `.env` và dashboard SePay, hoặc thiếu
   header `Authorization`.
-- **Webhook trả 200 nhưng số dư không đổi**: kiểm tra log `warn` của `PaymentService` — thường
+- **Webhook trả 200 nhưng số dư không đổi**: kiểm tra log `warn` của `PaymentService` - thường
   do nội dung chuyển khoản không chứa đúng `referenceCode`, hoặc số tiền chuyển khoản không khớp
   chính xác với số tiền đã yêu cầu nạp ở bước `POST /payment/topup`.
 - **SePay không gọi được webhook**: URL chưa public (đang chạy `localhost` mà chưa mở tunnel),

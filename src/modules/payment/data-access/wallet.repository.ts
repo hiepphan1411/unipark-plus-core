@@ -25,7 +25,7 @@ export class WalletRepository {
       return await this.repository.save(wallet);
     } catch {
       // Race: một request khác đã tạo ví cho user này giữa lúc kiểm tra và lúc insert
-      // (chặn bởi unique constraint trên userId) — đọc lại thay vì để lỗi văng ra ngoài.
+      // (chặn bởi unique constraint trên userId) - đọc lại thay vì để lỗi văng ra ngoài.
       const winner = await this.findByUserId(userId);
       if (winner) {
         return winner;

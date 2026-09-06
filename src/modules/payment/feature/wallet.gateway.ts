@@ -26,7 +26,7 @@ export interface WalletUpdateEvent {
 export class WalletGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(WalletGateway.name);
   private readonly socketsByUserId = new Map<number, Set<Socket>>();
-  // Tránh phải ép kiểu `any` trên Socket.data — theo dõi userId của mỗi socket riêng.
+  // Tránh phải ép kiểu `any` trên Socket.data - theo dõi userId của mỗi socket riêng.
   private readonly userIdBySocket = new WeakMap<Socket, number>();
 
   constructor(

@@ -17,7 +17,7 @@ import { ServicePackageRepository } from './data-access/service-package.reposito
 @Module({
   imports: [
     TypeOrmModule.forFeature([Wallet, Transaction, ServicePackage]),
-    // register({}) — không cấu hình secret mặc định, mỗi lần sign/verify tự truyền secret
+    // register({}) - không cấu hình secret mặc định, mỗi lần sign/verify tự truyền secret
     // tương ứng (giống cách AuthModule dùng JwtService), tránh phải export JwtModule từ AuthModule.
     JwtModule.register({}),
   ],

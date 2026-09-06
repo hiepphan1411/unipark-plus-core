@@ -18,12 +18,37 @@ export enum AuthErrorMessage {
   USER_NOT_FOUND = 'User not found',
   INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token',
   SESSION_REVOKED = 'Session has been revoked',
+  // Giá trị là mã lỗi (không phải câu văn) để client phân biệt được với các lỗi 403 khác
+  // và tự hiển thị luồng "gửi lại OTP xác thực email" - theo đúng yêu cầu đặc tả.
+  EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED',
+  INVALID_OTP = 'Mã OTP không đúng hoặc đã hết hạn',
+  OTP_LOCKED = 'Mã OTP đã bị khóa do nhập sai quá nhiều lần, vui lòng yêu cầu gửi lại',
+  INVALID_LOGIN_SESSION = 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ, vui lòng đăng nhập lại',
+  CURRENT_PASSWORD_INCORRECT = 'Mật khẩu hiện tại không đúng',
+  DEVICE_NOT_FOUND = 'Không tìm thấy thiết bị tin cậy',
+}
+
+export enum OtpPurpose {
+  EMAIL_VERIFICATION = 'EMAIL_VERIFICATION',
+  PASSWORD_RESET = 'PASSWORD_RESET',
+  NEW_DEVICE_LOGIN = 'NEW_DEVICE_LOGIN',
+}
+
+export enum LoginStatus {
+  SUCCESS = 'SUCCESS',
+  NEW_DEVICE_OTP_REQUIRED = 'NEW_DEVICE_OTP_REQUIRED',
 }
 
 export const REFRESH_DENYLIST_KEY_PREFIX = 'refresh_denylist:';
 export const USER_TOKEN_VERSION_KEY_PREFIX = 'user_token_version:';
+export const LOGIN_SESSION_KEY_PREFIX = 'login_session:';
 
 export const USER_TOKEN_VERSION_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+export const DEFAULT_OTP_EXPIRES_MINUTES = 10;
+export const DEFAULT_OTP_MAX_ATTEMPTS = 5;
+export const OTP_LENGTH = 6;
+export const OTP_PATTERN = /^\d{6}$/;
 
 const DURATION_UNIT_MS: Record<string, number> = {
   ms: 1,

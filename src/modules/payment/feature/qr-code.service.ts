@@ -18,12 +18,12 @@ const COUNTRY_CODE_VN = 'VN';
 const DEFAULT_MERCHANT_CITY = 'Ho Chi Minh';
 
 // U+0300-U+036F: dải ký tự dấu tổ hợp (combining diacritical marks) sinh ra sau khi
-// normalize('NFD') một chuỗi tiếng Việt có dấu — dùng để loại bỏ dấu trước khi đưa vào QR.
+// normalize('NFD') một chuỗi tiếng Việt có dấu - dùng để loại bỏ dấu trước khi đưa vào QR.
 const COMBINING_DIACRITICS_PATTERN = /[̀-ͯ]/g;
 
 /**
  * Sinh mã VietQR (chuẩn EMVCo QR Code for Payment Systems, mở rộng bởi NAPAS/VietQR
- * cho chuyển khoản nhanh 24/7). Tự dựng chuỗi TLV theo đúng đặc tả — không gọi API
+ * cho chuyển khoản nhanh 24/7). Tự dựng chuỗi TLV theo đúng đặc tả - không gọi API
  * tạo QR của SePay để giảm phụ thuộc dịch vụ ngoài cho một thao tác không bắt buộc.
  *
  * Tham khảo cấu trúc field: https://vietqr.net (VietQR - NAPAS), EMVCo QR Code Specification.
@@ -76,7 +76,7 @@ export class QrCodeService {
         this.truncate(this.stripDiacritics(DEFAULT_MERCHANT_CITY), 15),
       ) +
       this.tlv('62', additionalData) +
-      '6304'; // ID 63, length 04 — placeholder cho CRC sắp tính
+      '6304'; // ID 63, length 04 - placeholder cho CRC sắp tính
 
     const crc = this.crc16Ccitt(fieldsWithoutCrc);
     return fieldsWithoutCrc + crc;
@@ -99,7 +99,7 @@ export class QrCodeService {
       .replace(/Đ/g, 'D');
   }
 
-  // CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) — thuật toán CRC bắt buộc theo đặc tả EMVCo.
+  // CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) - thuật toán CRC bắt buộc theo đặc tả EMVCo.
   private crc16Ccitt(payload: string): string {
     let crc = 0xffff;
     for (let i = 0; i < payload.length; i++) {

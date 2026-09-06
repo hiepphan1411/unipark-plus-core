@@ -163,7 +163,7 @@ describe('PaymentService', () => {
     });
   });
 
-  describe('deductFromWallet (4.2 — trừ tiền checkout)', () => {
+  describe('deductFromWallet (4.2 - trừ tiền checkout)', () => {
     it('deducts the amount and records a SUCCESS PARKING_FEE transaction when balance is sufficient', async () => {
       const wallet = buildWallet({ balance: '100000.00' });
       walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);

@@ -79,6 +79,9 @@ export class User {
   @Column({ name: 'token_version', type: 'int', default: 0 })
   tokenVersion!: number;
 
+  @Column({ name: 'email_verified', type: 'boolean', default: false })
+  emailVerified!: boolean;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

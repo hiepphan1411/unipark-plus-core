@@ -122,7 +122,7 @@ describe('Payment (e2e)', () => {
       new ValidationPipe({ whitelist: true, transform: true }),
     );
     // listen(0) thay vì chỉ init(): cần server thật đang lắng nghe để test WebSocket
-    // kết nối qua socket.io-client — supertest vẫn hoạt động bình thường với server đã listen.
+    // kết nối qua socket.io-client - supertest vẫn hoạt động bình thường với server đã listen.
     await app.listen(0);
 
     dataSource = moduleFixture.get(getDataSourceToken());
@@ -268,7 +268,7 @@ describe('Payment (e2e)', () => {
     });
   });
 
-  describe('PaymentService.deductFromWallet (4.2 — trừ tiền checkout, gọi nội bộ)', () => {
+  describe('PaymentService.deductFromWallet (4.2 - trừ tiền checkout, gọi nội bộ)', () => {
     it('throws when the balance is insufficient and leaves the wallet/transactions untouched', async () => {
       const { userId } = await registerAndLogin('deduct-insufficient');
 
@@ -352,7 +352,7 @@ describe('Payment (e2e)', () => {
     });
   });
 
-  describe('WebSocket /ws/wallet — cập nhật số dư theo thời gian thực', () => {
+  describe('WebSocket /ws/wallet - cập nhật số dư theo thời gian thực', () => {
     it('pushes a wallet:update event right after a deduction succeeds', async () => {
       const { accessToken, userId } = await registerAndLogin('ws-update');
       const topup = await paymentService.createTopupRequest(userId, {

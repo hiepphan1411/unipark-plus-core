@@ -41,6 +41,8 @@ export class AuthSeederService implements OnApplicationBootstrap {
           user.fullName = account.hoTen;
           user.phoneNumber = '0900000000';
           user.reputationPoint = 100;
+          // Tài khoản bootstrap: bỏ qua bước xác thực email OTP, không thì không ai đăng nhập được lần đầu.
+          user.emailVerified = true;
 
           await this.userRepository.save(user);
           this.logger.log(

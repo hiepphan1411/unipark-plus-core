@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -12,6 +13,19 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthGuard } from '@nestjs/passport';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import {
+  ApiBearerAuth,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { TokenService } from './token.service';
@@ -20,14 +34,29 @@ import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
+import { UserResponseDto } from '../dto/user-response.dto';
+import { ForgotPasswordDto } from '../dto/forgot-password.dto';
+import { ResetPasswordDto } from '../dto/reset-password.dto';
+import { ChangePasswordDto } from '../dto/change-password.dto';
+import { VerifyEmailDto } from '../dto/verify-email.dto';
+import { ResendVerificationOtpDto } from '../dto/resend-verification-otp.dto';
+import { VerifyDeviceOtpDto } from '../dto/verify-device-otp.dto';
+import { TrustedDeviceResponseDto } from '../dto/trusted-device-response.dto';
 import { toUserResponseDto } from '../util/auth.mapper';
-import { UserRole, parseDurationToMs } from '../util/auth.constants';
+import {
+  LoginStatus,
+  UserRole,
+  parseDurationToMs,
+} from '../util/auth.constants';
 import { refreshTokenExtractor } from './jwt-refresh.strategy';
 import { Public } from '../../../common/decorators/public.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
 
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -38,36 +67,320 @@ export class AuthController {
 
   @Public()
   @Get('ping')
+  @ApiOperation({
+    summary: 'Ping AuthModule',
+    description:
+      '{ status: "ok", module: "auth" } - xác nhận routing hoạt động.',
+  })
+  @ApiOkResponse({ description: 'Module đang hoạt động.' })
   ping(): { status: string; module: string } {
     return this.authService.ping();
   }
 
   @Public()
   @Post('register')
+  @ApiOperation({
+    summary: 'Đăng ký tài khoản',
+    description:
+      'Tạo tài khoản với vai trò STUDENT, emailVerified=false, và gửi OTP xác thực email. ' +
+      'Tài khoản chưa đăng nhập được cho tới khi xác thực email qua POST /auth/verify-email.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo tài khoản thành công.',
+    type: UserResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu không hợp lệ (vd: mật khẩu < 8 ký tự).',
+  })
+  @ApiResponse({ status: 409, description: 'Email đã được đăng ký.' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Public()
+  @Post('verify-email')
+  @ApiOperation({
+    summary: 'Xác thực email bằng OTP',
+    description:
+      'Đối chiếu OTP đã gửi lúc đăng ký; đúng thì đánh dấu emailVerified=true.',
+  })
+  @ApiOkResponse({ description: 'Xác thực thành công.' })
+  @ApiUnauthorizedResponse({
+    description:
+      'OTP sai/hết hạn, đã bị khóa do nhập sai quá nhiều lần, hoặc email không tồn tại.',
+  })
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    await this.authService.verifyEmail(dto);
+    return { message: 'Xác thực email thành công.' };
+  }
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 3, ttl: FIFTEEN_MINUTES_MS } })
+  @Post('resend-verification-otp')
+  @ApiOperation({
+    summary: 'Gửi lại OTP xác thực email',
+    description:
+      'Vô hiệu OTP xác thực email cũ (nếu có) và gửi mã mới. Luôn trả về cùng 1 thông báo ' +
+      'thành công dù email có tồn tại/đã xác thực hay không. Giới hạn 3 lần / 15 phút / IP.',
+  })
+  @ApiOkResponse({
+    description:
+      'Yêu cầu đã được ghi nhận (không tiết lộ email có tồn tại hay không).',
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Vượt quá giới hạn 3 lần / 15 phút.',
+  })
+  async resendVerificationOtp(@Body() dto: ResendVerificationOtpDto) {
+    await this.authService.resendVerificationOtp(dto.email);
+    return {
+      message: 'Nếu email tồn tại và chưa xác thực, OTP mới đã được gửi.',
+    };
+  }
+
+  @Public()
   @UseGuards(AuthGuard('local'))
   @Post('login')
+  @ApiOperation({
+    summary: 'Đăng nhập',
+    description:
+      'Xác thực email/password. Nếu emailVerified=false → 403. Nếu deviceFingerprint đã là ' +
+      'thiết bị tin cậy → cấp token ngay (status=SUCCESS). Nếu là thiết bị mới → không cấp ' +
+      'token, trả status=NEW_DEVICE_OTP_REQUIRED kèm loginSessionId để hoàn tất qua ' +
+      'POST /auth/login/verify-device-otp.',
+  })
+  @ApiResponse({
+    status: 201,
+    description:
+      'Đăng nhập thành công (thiết bị quen) hoặc yêu cầu OTP (thiết bị mới).',
+    schema: {
+      oneOf: [
+        {
+          example: {
+            status: 'SUCCESS',
+            user: { id: 1, email: 'student@iuh.edu.vn', role: 'student' },
+            accessToken: 'eyJhbGciOiJIUzI1NiIs...',
+            refreshToken: 'eyJhbGciOiJIUzI1NiIs...',
+          },
+        },
+        {
+          example: {
+            status: 'NEW_DEVICE_OTP_REQUIRED',
+            loginSessionId: 'c3b1a2f0-1234-4a5b-8c6d-abcdef123456',
+          },
+        },
+      ],
+    },
+  })
+  @ApiUnauthorizedResponse({ description: 'Sai email hoặc mật khẩu.' })
+  @ApiForbiddenResponse({
+    description: 'Email chưa được xác thực (EMAIL_NOT_VERIFIED).',
+  })
   async login(
-    @Body() _dto: LoginDto,
+    @Body() dto: LoginDto,
     @CurrentUser() user: User,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const tokens = await this.tokenService.issueTokenPair(user);
+    const result = await this.authService.login(
+      user,
+      dto.deviceFingerprint,
+      dto.deviceName,
+    );
+
+    if (result.status === LoginStatus.NEW_DEVICE_OTP_REQUIRED) {
+      return {
+        status: result.status,
+        loginSessionId: result.loginSessionId,
+      };
+    }
+
+    this.setAuthCookies(res, result.tokens!);
+    return {
+      status: result.status,
+      user: toUserResponseDto(user),
+      accessToken: result.tokens!.accessToken,
+      refreshToken: result.tokens!.refreshToken,
+    };
+  }
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
+  @Post('login/verify-device-otp')
+  @ApiOperation({
+    summary: 'Xác thực OTP thiết bị mới, hoàn tất đăng nhập',
+    description:
+      'Đối chiếu OTP với loginSessionId từ bước login. Đúng thì lưu thiết bị vào danh sách ' +
+      'tin cậy, cấp token, và gửi email cảnh báo đăng nhập từ thiết bị mới. Giới hạn 5 lần / 15 phút / IP.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Xác thực thành công, trả về token.',
+    schema: {
+      example: {
+        status: 'SUCCESS',
+        accessToken: 'eyJhbGciOiJIUzI1NiIs...',
+        refreshToken: 'eyJhbGciOiJIUzI1NiIs...',
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({
+    description:
+      'loginSessionId không tồn tại/hết hạn, hoặc OTP sai/hết hạn/bị khóa.',
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Vượt quá giới hạn 5 lần / 15 phút.',
+  })
+  async verifyLoginDeviceOtp(
+    @Body() dto: VerifyDeviceOtpDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const tokens = await this.authService.verifyDeviceLoginOtp(
+      dto.loginSessionId,
+      dto.otp,
+    );
     this.setAuthCookies(res, tokens);
     return {
-      user: toUserResponseDto(user),
+      status: LoginStatus.SUCCESS,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
     };
   }
 
   @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
+  @Post('forgot-password')
+  @ApiOperation({
+    summary: 'Gửi OTP quên mật khẩu',
+    description:
+      'Luôn trả về cùng 1 thông báo thành công dù email có tồn tại trong hệ thống hay không, ' +
+      'để không lộ thông tin email nào đã đăng ký. Giới hạn 5 lần / 15 phút / IP.',
+  })
+  @ApiOkResponse({ description: 'Yêu cầu đã được ghi nhận.' })
+  @ApiTooManyRequestsResponse({
+    description: 'Vượt quá giới hạn 5 lần / 15 phút.',
+  })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.authService.forgotPassword(dto.email);
+    return { message: 'Nếu email tồn tại trong hệ thống, OTP đã được gửi.' };
+  }
+
+  @Public()
+  @Post('reset-password')
+  @ApiOperation({
+    summary: 'Đặt lại mật khẩu bằng OTP',
+    description:
+      'Đối chiếu OTP quên mật khẩu, cập nhật mật khẩu mới, và thu hồi TOÀN BỘ phiên đăng ' +
+      'nhập cũ trên mọi thiết bị (bump tokenVersion) vì mật khẩu cũ có thể đã bị lộ.',
+  })
+  @ApiOkResponse({ description: 'Đặt lại mật khẩu thành công.' })
+  @ApiUnauthorizedResponse({
+    description: 'Email không tồn tại, hoặc OTP sai/hết hạn/bị khóa.',
+  })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.authService.resetPassword(dto);
+    return { message: 'Đặt lại mật khẩu thành công.' };
+  }
+
+  @ApiBearerAuth('access-token')
+  @Post('change-password')
+  @ApiOperation({
+    summary: 'Đổi mật khẩu khi đã đăng nhập',
+    description:
+      'Xác thực lại currentPassword, cập nhật mật khẩu mới, thu hồi các phiên khác (bump ' +
+      'tokenVersion) rồi cấp token mới ngay cho phiên hiện tại.',
+  })
+  @ApiResponse({
+    status: 201,
+    description:
+      'Đổi mật khẩu thành công, trả về token mới cho phiên hiện tại.',
+    schema: {
+      example: {
+        message: 'Đổi mật khẩu thành công.',
+        accessToken: 'eyJhbGciOiJIUzI1NiIs...',
+        refreshToken: 'eyJhbGciOiJIUzI1NiIs...',
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({
+    description: 'currentPassword không đúng, hoặc chưa đăng nhập.',
+  })
+  async changePassword(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const tokens = await this.authService.changePassword(user.userId, dto);
+    this.setAuthCookies(res, tokens);
+    return {
+      message: 'Đổi mật khẩu thành công.',
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get('trusted-devices')
+  @ApiOperation({
+    summary: 'Danh sách thiết bị tin cậy của tôi',
+    description:
+      'Trả về mọi thiết bị đã được ghi nhận tin cậy cho user đang đăng nhập.',
+  })
+  @ApiOkResponse({
+    description: 'Danh sách thiết bị.',
+    type: [TrustedDeviceResponseDto],
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Chưa đăng nhập / token không hợp lệ.',
+  })
+  listTrustedDevices(@CurrentUser() user: RequestUser) {
+    return this.authService.listTrustedDevices(user.userId);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Delete('trusted-devices/:deviceId')
+  @ApiOperation({
+    summary: 'Thu hồi 1 thiết bị tin cậy',
+    description:
+      'Xóa thiết bị khỏi danh sách tin cậy - lần đăng nhập kế tiếp từ thiết bị đó sẽ lại cần OTP.',
+  })
+  @ApiParam({
+    name: 'deviceId',
+    example: 1,
+    description: 'ID thiết bị tin cậy.',
+  })
+  @ApiOkResponse({ description: 'Thu hồi thành công.' })
+  @ApiUnauthorizedResponse({
+    description: 'Chưa đăng nhập / token không hợp lệ.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Không tìm thấy thiết bị (hoặc không thuộc về user này).',
+  })
+  async revokeTrustedDevice(
+    @CurrentUser() user: RequestUser,
+    @Param('deviceId', ParseIntPipe) deviceId: number,
+  ) {
+    await this.authService.revokeTrustedDevice(user.userId, deviceId);
+    return { status: 'ok' };
+  }
+
+  @Public()
   @UseGuards(AuthGuard('jwt-refresh'))
   @Post('refresh')
+  @ApiOperation({
+    summary: 'Xoay vòng refresh token',
+    description:
+      'Nhận refresh token qua cookie httpOnly hoặc body, phát hành cặp access/refresh token ' +
+      'mới, đưa token cũ vào denylist. Dùng lại token cũ sau khi đã xoay vòng sẽ bị từ chối ' +
+      'và thu hồi toàn bộ phiên (chống replay).',
+  })
+  @ApiOkResponse({ description: 'Cặp token mới.' })
+  @ApiUnauthorizedResponse({
+    description: 'Refresh token không hợp lệ, hết hạn, hoặc đã bị dùng lại.',
+  })
   async refresh(
     @Body() _dto: RefreshTokenDto,
     @Req() req: Request,
@@ -80,7 +393,13 @@ export class AuthController {
     return { accessToken, refreshToken };
   }
 
+  @ApiBearerAuth('access-token')
   @Post('logout')
+  @ApiOperation({
+    summary: 'Đăng xuất phiên hiện tại',
+    description: 'Đưa refresh token hiện tại vào denylist và xóa cookie.',
+  })
+  @ApiOkResponse({ description: 'Đăng xuất thành công.' })
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const rawToken = refreshTokenExtractor(req);
     if (rawToken) {
@@ -90,7 +409,17 @@ export class AuthController {
     return { status: 'ok' };
   }
 
+  @ApiBearerAuth('access-token')
   @Post('logout-all')
+  @ApiOperation({
+    summary: 'Đăng xuất toàn bộ phiên',
+    description:
+      'Bump tokenVersion - mọi access/refresh token đã phát hành trước đó (mọi thiết bị) đều bị vô hiệu ngay.',
+  })
+  @ApiOkResponse({ description: 'Đăng xuất toàn bộ phiên thành công.' })
+  @ApiUnauthorizedResponse({
+    description: 'Chưa đăng nhập / token không hợp lệ.',
+  })
   async logoutAll(
     @CurrentUser() user: RequestUser,
     @Res({ passthrough: true }) res: Response,
@@ -100,13 +429,36 @@ export class AuthController {
     return { status: 'ok' };
   }
 
+  @ApiBearerAuth('access-token')
   @Get('me')
+  @ApiOperation({
+    summary: 'Thông tin cá nhân',
+    description: 'Trả về hồ sơ của user đang đăng nhập (theo access token).',
+  })
+  @ApiOkResponse({ description: 'Hồ sơ người dùng.', type: UserResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Chưa đăng nhập / token không hợp lệ.',
+  })
+  @ApiNotFoundResponse({ description: 'User trong token không còn tồn tại.' })
   me(@CurrentUser() user: RequestUser) {
     return this.authService.getMe(user.userId);
   }
 
+  @ApiBearerAuth('access-token')
   @Roles(UserRole.ADMIN)
   @Patch('users/:id/role')
+  @ApiOperation({
+    summary: 'Đổi vai trò user (Admin)',
+    description:
+      'Chỉ ADMIN được gọi. Bump tokenVersion của user bị đổi vai trò - mọi phiên cũ của họ bị vô hiệu ngay.',
+  })
+  @ApiParam({ name: 'id', example: 1, description: 'ID user cần đổi vai trò.' })
+  @ApiOkResponse({
+    description: 'Cập nhật vai trò thành công.',
+    type: UserResponseDto,
+  })
+  @ApiForbiddenResponse({ description: 'Người gọi không có vai trò ADMIN.' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy user.' })
   updateRole(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateRoleDto,
