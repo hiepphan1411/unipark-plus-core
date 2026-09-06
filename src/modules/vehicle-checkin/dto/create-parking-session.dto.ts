@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional } from 'class-validator';
+import { IsInt, IsOptional, IsString } from 'class-validator';
 import { CheckinStatus } from '../util/vehicle-checkin.constants';
 
 export class CreateParkingSessionDto {
@@ -7,12 +7,17 @@ export class CreateParkingSessionDto {
   @Type(() => Number)
   @IsInt()
   userId?: number;
+
+  @IsOptional()
+  @IsString()
+  packageId?: string;
 }
 
 export class ParkingSessionResponseDto {
-  id!: number;
+  id!: string | number;
   userId!: number | null;
   vehicleId!: number;
+  packageId?: string | null;
   entryTime!: Date;
   exitTime!: Date | null;
   entryPlate!: string;
@@ -21,4 +26,7 @@ export class ParkingSessionResponseDto {
   exitImage!: string | null;
   status!: CheckinStatus;
   feeToBePaid!: number | null;
+  feeCharged?: string | null;
 }
+
+export { ParkingSessionResponseDto as CheckinSessionResponseDto };

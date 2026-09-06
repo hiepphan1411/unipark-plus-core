@@ -6,10 +6,15 @@ export function toTransactionResponseDto(
 ): TransactionResponseDto {
   return {
     id: transaction.id,
-    userId: transaction.userId,
+    walletId: transaction.walletId,
     amount: transaction.amount,
-    method: transaction.method,
+    type: transaction.type,
     status: transaction.status,
+    referenceCode: transaction.referenceCode ?? null,
+    sepayTransactionId: transaction.sepayTransactionId ?? null,
+    sepayRawPayload: transaction.sepayRawPayload ?? null,
+    userId: transaction.userId ?? null,
+    method: transaction.method ?? null,
     createdAt: transaction.createdAt,
   };
 }

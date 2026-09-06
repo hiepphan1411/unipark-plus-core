@@ -1,15 +1,17 @@
-import { ReputationEntry } from '../data-access/reputation-entry.entity';
+import { ReputationEvent } from '../data-access/reputation-event.entity';
 import { ReputationEntryResponseDto } from '../dto/reputation-entry-response.dto';
 
 export function toReputationEntryResponseDto(
-  entry: ReputationEntry,
+  entry: ReputationEvent,
 ): ReputationEntryResponseDto {
   return {
     id: entry.id,
     userId: entry.userId,
-    points: entry.points,
+    cameraId: entry.cameraId ?? null,
+    points: entry.impactPoints ?? entry.points,
     eventType: entry.eventType,
-    reason: entry.reason,
-    createdAt: entry.createdAt,
+    evidenceUrl: entry.evidenceUrl ?? null,
+    reason: entry.reason ?? null,
+    createdAt: entry.timestamp ?? entry.createdAt,
   };
 }
