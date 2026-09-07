@@ -39,6 +39,9 @@ import { RolesGuard } from '../../common/guards/roles.guard';
           host: configService.getOrThrow<string>('SMTP_HOST'),
           port: configService.getOrThrow<number>('SMTP_PORT'),
           secure: configService.get<number>('SMTP_PORT') === 465,
+          connectionTimeout: 3000,
+          greetingTimeout: 3000,
+          socketTimeout: 3000,
           auth: {
             user: configService.getOrThrow<string>('SMTP_USER'),
             pass: configService.getOrThrow<string>('SMTP_APP_PASSWORD'),

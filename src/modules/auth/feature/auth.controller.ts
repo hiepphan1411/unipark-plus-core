@@ -185,7 +185,7 @@ export class AuthController {
   ) {
     const result = await this.authService.login(
       user,
-      dto.deviceFingerprint,
+      dto.deviceFingerprint || 'default-device',
       dto.deviceName,
     );
 

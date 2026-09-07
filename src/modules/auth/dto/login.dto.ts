@@ -15,16 +15,14 @@ export class LoginDto {
   @IsNotEmpty()
   password!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'e4b1c2a0-6f3a-4c1a-9e3a-1a2b3c4d5e6f',
     description:
-      'UUID định danh thiết bị, client tự sinh 1 lần duy nhất và lưu lại ' +
-      '(SecureStore/localStorage) - KHÔNG sinh mới mỗi lần đăng nhập, nếu không thiết bị sẽ ' +
-      'luôn bị coi là "thiết bị mới".',
+      'UUID định danh thiết bị. Tùy chọn - nếu bỏ trống sẽ dùng định danh mặc định ("default-device").',
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  deviceFingerprint!: string;
+  deviceFingerprint?: string;
 
   @ApiPropertyOptional({
     example: 'Chrome trên Windows',

@@ -49,9 +49,17 @@ export class AuthSeederService implements OnApplicationBootstrap {
             `>>> Default user [${account.email}] SEEDED SUCCESSFULLY! (Role: ADMIN, Pass: ${passwordRaw})`,
           );
         } else {
-          this.logger.log(
-            `Default user [${account.email}] already exists in DB (ID: ${existing.id}).`,
-          );
+          if (!existing.emailVerified) {
+            existing.emailVerified = true;
+            await this.userRepository.save(existing);
+            this.logger.log(
+              `Default user [${account.email}] emailVerified updated to true.`,
+            );
+          } else {
+            this.logger.log(
+              `Default user [${account.email}] already exists in DB (ID: ${existing.id}).`,
+            );
+          }
         }
       } catch (error) {
         this.logger.error(

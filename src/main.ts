@@ -13,11 +13,26 @@ async function bootstrap() {
 
   app.use(cookieParser());
 
+  const rawOrigins = configService.get<string>('CORS_ORIGIN') ?? '*';
+  const allowedOrigins = rawOrigins.split(',').map((o) => o.trim());
+
   app.enableCors({
-    origin: configService
-      .get<string>('CORS_ORIGIN')!
-      .split(',')
-      .map((origin) => origin.trim()),
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (
+        !origin ||
+        allowedOrigins.includes('*') ||
+        allowedOrigins.includes(origin) ||
+        origin.startsWith('http://localhost:') ||
+        origin.startsWith('http://127.0.0.1:')
+      ) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS error: Origin ${origin} not allowed`));
+      }
+    },
     credentials: true,
   });
 
@@ -42,8 +57,8 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, swaggerDocument);
 
   const port = process.env.PORT ?? 3000;
-  await app.listen(port);
-  Logger.log(`UniPark+ Core is listening on port ${port}`, 'Bootstrap');
+  await app.listen(port, '0.0.0.0');
+  Logger.log(`UniPark+ Core is listening on 0.0.0.0:${port}`, 'Bootstrap');
   Logger.log(`Swagger UI available at /api`, 'Bootstrap');
 }
 void bootstrap();

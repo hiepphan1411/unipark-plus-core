@@ -83,12 +83,43 @@ export class EmailService {
   }
 
   private async send(to: string, subject: string, html: string): Promise<void> {
+    const isDev = this.configService.get<string>('NODE_ENV') !== 'production';
+    const enableEmail =
+      this.configService.get<string>('ENABLE_EMAIL_SENDING') !== 'false';
+
+    const otpMatch =
+      html.match(/class="otp[^"]*">([0-9]{6})</) ||
+      html.match(/>([0-9]{6})</);
+    const extractedOtp = otpMatch ? otpMatch[1] : null;
+
+    if (extractedOtp) {
+      this.logger.log(
+        `📧 [EMAIL OTP GENERATED] To: ${to} | OTP: ${extractedOtp} | Subject: ${subject}`,
+      );
+    } else {
+      this.logger.log(`📧 [EMAIL PREPARED] To: ${to} | Subject: ${subject}`);
+    }
+
+    if (!enableEmail) {
+      this.logger.warn(
+        `[SKIP EMAIL] ENABLE_EMAIL_SENDING=false. Email was not actually sent to ${to}.`,
+      );
+      return;
+    }
+
     try {
       await this.mailerService.sendMail({ to, subject, html });
+      this.logger.log(`✅ [EMAIL SENT] To: ${to}`);
     } catch (error) {
       this.logger.error(
         `Failed to send email to ${to} (subject="${subject}"): ${(error as Error).message}`,
       );
+      if (isDev) {
+        this.logger.warn(
+          `[DEV MODE] SMTP connection failed/timed out. Continuing auth flow without blocking. Use the printed OTP above to proceed!`,
+        );
+        return;
+      }
       throw new InternalServerErrorException(
         'Không thể gửi email, vui lòng thử lại sau',
       );

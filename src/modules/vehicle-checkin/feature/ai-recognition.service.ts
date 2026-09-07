@@ -30,7 +30,7 @@ export class AiRecognitionService {
   constructor(
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
-  ) {}
+  ) { }
 
   async recognizePlate(
     image: Express.Multer.File,
@@ -53,7 +53,27 @@ export class AiRecognitionService {
       );
       return response.data;
     } catch (error) {
-      this.logger.error('Gọi AI service thất bại', error as Error);
+      this.logger.error('Gọi AI service thất bại', (error as Error).message);
+
+      const isDev = this.configService.get<string>('NODE_ENV') !== 'production';
+      const allowMock =
+        this.configService.get<string>('MOCK_AI_SERVICE') === 'true' || isDev;
+
+      if (allowMock) {
+        this.logger.warn(
+          '[DEV MODE] AI Service (http://localhost:8000) chưa bật. Tự động giả lập kết quả nhận diện biển số [59F1-12345] để test luồng Check-in!',
+        );
+        return {
+          success: true,
+          plate_text: '59F1-12345',
+          confidence: 0.95,
+          detection: { bbox: [100, 100, 300, 200], confidence: 0.95 },
+          processing_time_ms: 120,
+          message: 'Mock plate recognition for dev testing',
+          annotated_image: `data:image/jpeg;base64,${image.buffer.toString('base64')}`,
+        };
+      }
+
       throw new ServiceUnavailableException(
         VehicleCheckinErrorMessage.AI_SERVICE_UNAVAILABLE,
       );

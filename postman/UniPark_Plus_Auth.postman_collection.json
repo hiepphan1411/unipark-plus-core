@@ -101,7 +101,7 @@
 				],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n  \"email\": \"student@unipark.edu.vn\",\n  \"password\": \"Password123!\"\n}"
+					"raw": "{\n  \"email\": \"student@unipark.edu.vn\",\n  \"password\": \"Password123!\",\n  \"deviceFingerprint\": \"postman-dev-device-001\",\n  \"deviceName\": \"Postman Client\"\n}"
 				},
 				"url": {
 					"raw": "{{baseUrl}}/auth/login",
