@@ -33,6 +33,13 @@ export class Vehicle {
   @Column({ name: 'vehicle_type', type: 'varchar', nullable: true })
   vehicleType?: string | null;
 
+  @Column({ name: 'brand_name', type: 'varchar', nullable: true })
+  brandName?: string | null;
+
+  // Xe mặc định của chủ xe - hiển thị đầu danh sách và dùng cho phiên đỗ gợi ý.
+  @Column({ name: 'is_default', type: 'boolean', default: false })
+  isDefault!: boolean;
+
   @Column({ name: 'is_delete', type: 'boolean', default: false })
   isDelete!: boolean;
 

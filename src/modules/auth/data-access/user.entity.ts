@@ -7,7 +7,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { UserRole, UserStatus } from '../util/auth.constants';
+import { Gender, UserRole, UserStatus } from '../util/auth.constants';
 import { Wallet } from '../../payment/data-access/wallet.entity';
 import { Vehicle } from '../../vehicle-checkin/data-access/vehicle.entity';
 import { ReputationEvent } from '../../reputation/data-access/reputation-event.entity';
@@ -54,6 +54,30 @@ export class User {
   }
   set soDienThoai(val: string | null) {
     this.phoneNumber = val;
+  }
+
+  @Column({ name: 'gender', type: 'varchar', nullable: true })
+  gender!: Gender | null;
+
+  // Alias tiếng Việt theo Class Diagram
+  get gioiTinh(): Gender | null {
+    return this.gender;
+  }
+  set gioiTinh(val: Gender | null) {
+    this.gender = val;
+  }
+
+  // Lưu dạng chuỗi 'YYYY-MM-DD' (cột date của Postgres) - không kèm giờ/múi giờ để
+  // ngày sinh không bị lệch 1 ngày khi client ở múi giờ khác.
+  @Column({ name: 'date_of_birth', type: 'date', nullable: true })
+  dateOfBirth!: string | null;
+
+  // Alias tiếng Việt theo Class Diagram
+  get ngaySinh(): string | null {
+    return this.dateOfBirth;
+  }
+  set ngaySinh(val: string | null) {
+    this.dateOfBirth = val;
   }
 
   @Column({ name: 'role', type: 'varchar', default: UserRole.STUDENT })

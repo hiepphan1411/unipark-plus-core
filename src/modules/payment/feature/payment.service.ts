@@ -24,12 +24,14 @@ import {
   generateReferenceCode,
 } from '../util/reference-code.util';
 import {
+  toServicePackageResponseDto,
   toTransactionResponseDto,
   toWalletResponseDto,
 } from '../util/payment.mapper';
 import { TopupDto, TopupResponseDto } from '../dto/topup.dto';
 import { SepayWebhookPayloadDto } from '../dto/sepay-webhook-payload.dto';
 import { WalletResponseDto } from '../dto/wallet-response.dto';
+import { ServicePackageResponseDto } from '../dto/service-package-response.dto';
 import {
   PaginatedTransactionsResponseDto,
   TransactionResponseDto,
@@ -265,6 +267,12 @@ export class PaymentService {
     );
     this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
     return toTransactionResponseDto(transaction);
+  }
+
+  /** Danh mục gói dịch vụ đang mở bán - dùng ở bước mời mua gói khi đăng ký và màn Ví. */
+  async listActivePackages(): Promise<ServicePackageResponseDto[]> {
+    const packages = await this.servicePackageRepository.findAllActive();
+    return packages.map(toServicePackageResponseDto);
   }
 
   async getWallet(userId: number): Promise<WalletResponseDto> {

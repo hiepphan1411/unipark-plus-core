@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole, UserStatus } from '../util/auth.constants';
+import { Gender, UserRole, UserStatus } from '../util/auth.constants';
 
 // Lưu ý: KHÔNG có pwdHash/tokenVersion - đây là DTO trả về client, không phải entity thật.
 export class UserResponseDto {
@@ -27,6 +27,21 @@ export class UserResponseDto {
 
   @ApiPropertyOptional({ example: '0912345678', nullable: true })
   phoneNumber!: string | null;
+
+  @ApiPropertyOptional({
+    enum: Gender,
+    example: Gender.MALE,
+    nullable: true,
+    description: 'Giới tính khai báo lúc đăng ký.',
+  })
+  gender!: Gender | null;
+
+  @ApiPropertyOptional({
+    example: '2004-05-17',
+    nullable: true,
+    description: 'Ngày sinh dạng YYYY-MM-DD.',
+  })
+  dateOfBirth!: string | null;
 
   @ApiProperty({ example: 0, description: 'Điểm uy tín hiện tại.' })
   reputationPoint!: number;

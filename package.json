@@ -22,6 +22,7 @@
     "migration:run": "npm run typeorm -- migration:run",
     "migration:revert": "npm run typeorm -- migration:revert",
     "env:setup": "node scripts/setup-env.js",
+    "mail:test": "node scripts/test-email.js",
     "docker:up": "docker compose up -d",
     "docker:up:infra": "docker compose up -d postgres mongo redis mosquitto",
     "docker:down": "docker compose down",

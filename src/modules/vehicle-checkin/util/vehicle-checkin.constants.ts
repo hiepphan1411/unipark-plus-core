@@ -5,6 +5,14 @@ export enum CheckinStatus {
   CHECKED_OUT = 'checked_out',
 }
 
+// Danh mục loại phương tiện được nhận gửi trong bãi.
+export enum VehicleType {
+  MOTORBIKE = 'motorbike',
+  ELECTRIC_MOTORBIKE = 'electric_motorbike',
+  ELECTRIC_BIKE = 'electric_bike',
+  CAR = 'car',
+}
+
 export enum CameraType {
   ENTRY_GATE = 'entry_gate',
   EXIT_GATE = 'exit_gate',
@@ -18,6 +26,8 @@ export enum VehicleCheckinErrorMessage {
   IMAGE_REQUIRED = 'Ảnh xe (field "image") là bắt buộc',
   PLATE_CONFIDENCE_TOO_LOW = 'Không nhận diện được biển số với độ tin cậy đủ cao (>= 0.8)',
   AI_SERVICE_UNAVAILABLE = 'Không gọi được AI service để nhận diện biển số',
+  PLATE_ALREADY_REGISTERED = 'Biển số này đã được đăng ký cho một tài khoản khác',
+  VEHICLE_NOT_OWNED = 'Phương tiện không thuộc về tài khoản này',
 }
 
 export const VEHICLE_CHECKIN_MQTT_TOPICS = {

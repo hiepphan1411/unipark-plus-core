@@ -22,6 +22,25 @@ export class VehicleCheckinRepository {
     return this.vehicleRepository.save(vehicle);
   }
 
+  /** Xe của 1 chủ xe, xe mặc định lên đầu rồi tới xe khai báo gần nhất. */
+  findVehiclesByUserId(userId: number): Promise<Vehicle[]> {
+    return this.vehicleRepository.find({
+      where: { userId, isDelete: false },
+      order: { isDefault: 'DESC', createdAt: 'DESC' },
+    });
+  }
+
+  findVehicleByIdForUser(id: number, userId: number): Promise<Vehicle | null> {
+    return this.vehicleRepository.findOne({
+      where: { id, userId, isDelete: false },
+    });
+  }
+
+  /** Bỏ cờ mặc định ở mọi xe của chủ xe - gọi trước khi đặt xe mặc định mới. */
+  async clearDefaultVehicles(userId: number): Promise<void> {
+    await this.vehicleRepository.update({ userId }, { isDefault: false });
+  }
+
   findActiveSessionByVehicleId(
     vehicleId: number,
   ): Promise<ParkingSession | null> {

@@ -7,9 +7,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
 import { UserRepository } from '../data-access/user.repository';
 import { TrustedDeviceRepository } from '../data-access/trusted-device.repository';
 import { LoginSessionRepository } from '../data-access/login-session.repository';
+import { AuthFlowSessionRepository } from '../data-access/auth-flow-session.repository';
 import { TokenService, TokenPair } from './token.service';
 import { OtpService } from './otp.service';
 import { EmailService } from './email.service';
@@ -20,7 +22,21 @@ import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { VerifyEmailDto } from '../dto/verify-email.dto';
 import { TrustedDeviceResponseDto } from '../dto/trusted-device-response.dto';
+import { AccountLookupResponseDto } from '../dto/account-lookup.dto';
 import {
+  CompletePasswordResetDto,
+  OtpSentResponseDto,
+} from '../dto/password-reset-flow.dto';
+import {
+  AuthSessionResponseDto,
+  CompleteRegistrationDto,
+  StartRegistrationDto,
+  StartRegistrationResponseDto,
+  VerifyRegistrationOtpDto,
+  VerifyRegistrationOtpResponseDto,
+} from '../dto/registration-flow.dto';
+import {
+  maskEmail,
   toTrustedDeviceResponseDto,
   toUserResponseDto,
 } from '../util/auth.mapper';
@@ -44,6 +60,7 @@ export class AuthService {
     private readonly userRepository: UserRepository,
     private readonly trustedDeviceRepository: TrustedDeviceRepository,
     private readonly loginSessionRepository: LoginSessionRepository,
+    private readonly authFlowSessionRepository: AuthFlowSessionRepository,
     private readonly tokenService: TokenService,
     private readonly otpService: OtpService,
     private readonly emailService: EmailService,
@@ -105,6 +122,12 @@ export class AuthService {
   ): Promise<LoginResult> {
     if (!user.emailVerified) {
       throw new ForbiddenException(AuthErrorMessage.EMAIL_NOT_VERIFIED);
+    }
+
+    // Tài khoản master (admin) không cần xác nhận thiết bị — cấp token luôn.
+    if (user.role === UserRole.ADMIN) {
+      const tokens = await this.tokenService.issueTokenPair(user);
+      return { status: LoginStatus.SUCCESS, tokens };
     }
 
     const trustedDevice =
@@ -227,6 +250,266 @@ export class AuthService {
     // không viết logic thu hồi token mới.
     await this.tokenService.invalidateAllSessions(user.id);
     await this.emailService.sendPasswordChangedConfirmation(user.email);
+  }
+
+  // ============================================================
+  // Luồng quên mật khẩu trên mobile
+  // tìm tài khoản -> chọn tài khoản -> nhận OTP -> đổi mật khẩu -> đăng nhập luôn
+  // ============================================================
+
+  /**
+   * Tìm tài khoản theo email và trả về danh sách thẻ chọn tài khoản.
+   *
+   * Khác với POST /auth/forgot-password (luôn im lặng thành công), endpoint này CÓ tiết lộ
+   * email đó có tài khoản hay không - đó là cái giá bắt buộc của màn "chọn tài khoản" theo
+   * đặc tả. Bù lại: email trả về đã được che, client chỉ nhận accountRef ngẫu nhiên thay cho
+   * userId, và controller giới hạn 5 lần / 15 phút / IP để không thể quét hàng loạt.
+   */
+  async lookupAccounts(email: string): Promise<AccountLookupResponseDto> {
+    const user = await this.userRepository.findByEmailInsensitive(email.trim());
+    if (!user || user.isDelete) {
+      return { accounts: [] };
+    }
+
+    const accountRef = await this.authFlowSessionRepository.createAccountRef(
+      user.id,
+    );
+    return {
+      accounts: [
+        {
+          accountRef,
+          fullName: user.fullName,
+          maskedEmail: maskEmail(user.email),
+          role: user.role,
+          createdAt: user.createdAt,
+        },
+      ],
+    };
+  }
+
+  /** Gửi OTP đặt lại mật khẩu cho tài khoản vừa được chọn. */
+  async requestPasswordResetOtp(
+    accountRef: string,
+  ): Promise<OtpSentResponseDto> {
+    const user = await this.requireUserByAccountRef(accountRef);
+
+    const otp = await this.otpService.generate(
+      user.id,
+      OtpPurpose.PASSWORD_RESET,
+    );
+    await this.emailService.sendPasswordResetOtp(user.email, otp);
+
+    return {
+      maskedEmail: maskEmail(user.email),
+      expiresInMinutes: this.otpExpiresMinutes(),
+    };
+  }
+
+  /**
+   * Xác thực OTP, đặt mật khẩu mới rồi cấp token luôn để người dùng vào thẳng app.
+   * Thiết bị hiện tại được ghi nhận tin cậy vì vừa chứng minh quyền sở hữu email qua OTP -
+   * nếu không sẽ bị hỏi OTP lần hai ngay lập tức ở bước đăng nhập.
+   */
+  async completePasswordReset(
+    dto: CompletePasswordResetDto,
+  ): Promise<AuthSessionResponseDto> {
+    const user = await this.requireUserByAccountRef(dto.accountRef);
+
+    await this.otpService.verify(user.id, OtpPurpose.PASSWORD_RESET, dto.otp);
+
+    const saltRounds = this.configService.get<number>('BCRYPT_SALT_ROUNDS')!;
+    user.pwdHash = await bcrypt.hash(dto.newPassword, saltRounds);
+    // Nhận được OTP trong hộp thư tức là email có thật và thuộc về người này.
+    user.emailVerified = true;
+    await this.userRepository.save(user);
+
+    // Mật khẩu cũ có thể đã bị lộ - thu hồi toàn bộ phiên cũ trước khi cấp phiên mới.
+    await this.tokenService.invalidateAllSessions(user.id);
+    await this.rememberTrustedDevice(
+      user.id,
+      dto.deviceFingerprint,
+      dto.deviceName,
+    );
+    await this.authFlowSessionRepository.deleteAccountRef(dto.accountRef);
+    await this.emailService.sendPasswordChangedConfirmation(user.email);
+
+    const refreshed = (await this.userRepository.findById(user.id))!;
+    const tokens = await this.tokenService.issueTokenPair(refreshed);
+    return {
+      status: LoginStatus.SUCCESS,
+      user: toUserResponseDto(refreshed),
+      ...tokens,
+    };
+  }
+
+  // ============================================================
+  // Luồng đăng ký nhiều bước trên mobile
+  // thông tin cá nhân -> OTP email -> đặt mật khẩu (-> khai xe, mua gói ở client)
+  // ============================================================
+
+  /**
+   * Bước 1: lưu hồ sơ ở trạng thái chưa xác thực và gửi OTP tạo tài khoản.
+   *
+   * Hồ sơ được ghi ngay vào bảng users (chưa có mật khẩu dùng được) thay vì giữ tạm trong
+   * Redis, để dùng lại nguyên cơ chế OTP hiện có (otp_codes gắn theo userId) - không phải
+   * viết nhánh sinh/xác thực OTP thứ hai.
+   */
+  async startRegistration(
+    dto: StartRegistrationDto,
+  ): Promise<StartRegistrationResponseDto> {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.userRepository.findByEmailInsensitive(email);
+
+    if (existing && existing.emailVerified) {
+      throw new ConflictException(AuthErrorMessage.EMAIL_ALREADY_REGISTERED);
+    }
+
+    // Hồ sơ cũ chưa xác thực email thì cho khai lại từ đầu (bỏ dở giữa chừng, gõ nhầm...)
+    // thay vì báo "email đã tồn tại" - người dùng không có cách nào tự gỡ được tình huống đó.
+    const user = existing ?? new User();
+    if (!existing) {
+      user.email = email;
+      user.role = UserRole.STUDENT;
+      user.pwdHash = await this.hashUnusablePassword();
+    }
+    user.fullName = dto.fullName.trim();
+    user.gender = dto.gender;
+    user.dateOfBirth = dto.dateOfBirth;
+    user.phoneNumber = dto.phoneNumber ?? user.phoneNumber ?? null;
+    user.emailVerified = false;
+
+    const saved = await this.userRepository.save(user);
+
+    const otp = await this.otpService.generate(
+      saved.id,
+      OtpPurpose.EMAIL_VERIFICATION,
+    );
+    await this.emailService.sendEmailVerificationOtp(saved.email, otp);
+
+    return {
+      maskedEmail: maskEmail(saved.email),
+      expiresInMinutes: this.otpExpiresMinutes(),
+    };
+  }
+
+  /** Bước 2: xác thực OTP và cấp vé tạm để đặt mật khẩu. */
+  async verifyRegistrationOtp(
+    dto: VerifyRegistrationOtpDto,
+  ): Promise<VerifyRegistrationOtpResponseDto> {
+    const user = await this.userRepository.findByEmailInsensitive(
+      dto.email.trim(),
+    );
+    if (!user) {
+      // Cùng loại lỗi với OTP sai để không lộ email nào đang trong quá trình đăng ký.
+      throw new UnauthorizedException(AuthErrorMessage.INVALID_OTP);
+    }
+    if (user.emailVerified) {
+      throw new ConflictException(
+        AuthErrorMessage.REGISTRATION_ALREADY_COMPLETED,
+      );
+    }
+
+    await this.otpService.verify(
+      user.id,
+      OtpPurpose.EMAIL_VERIFICATION,
+      dto.otp,
+    );
+    user.emailVerified = true;
+    await this.userRepository.save(user);
+
+    const registrationToken =
+      await this.authFlowSessionRepository.createRegistrationToken(user.id);
+    return { registrationToken };
+  }
+
+  /** Bước 3: đặt mật khẩu, hoàn tất đăng ký và cấp token luôn. */
+  async completeRegistration(
+    dto: CompleteRegistrationDto,
+  ): Promise<AuthSessionResponseDto> {
+    const userId = await this.authFlowSessionRepository.getRegistrationToken(
+      dto.registrationToken,
+    );
+    if (!userId) {
+      throw new UnauthorizedException(
+        AuthErrorMessage.REGISTRATION_SESSION_EXPIRED,
+      );
+    }
+
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundException(AuthErrorMessage.USER_NOT_FOUND);
+    }
+
+    const saltRounds = this.configService.get<number>('BCRYPT_SALT_ROUNDS')!;
+    user.pwdHash = await bcrypt.hash(dto.password, saltRounds);
+    user.emailVerified = true;
+    const saved = await this.userRepository.save(user);
+
+    await this.rememberTrustedDevice(
+      saved.id,
+      dto.deviceFingerprint,
+      dto.deviceName,
+    );
+    await this.authFlowSessionRepository.deleteRegistrationToken(
+      dto.registrationToken,
+    );
+
+    const tokens = await this.tokenService.issueTokenPair(saved);
+    return {
+      status: LoginStatus.SUCCESS,
+      user: toUserResponseDto(saved),
+      ...tokens,
+    };
+  }
+
+  /** Đổi accountRef tạm thành user thật, ném lỗi nếu vé đã hết hạn. */
+  private async requireUserByAccountRef(accountRef: string): Promise<User> {
+    const userId =
+      await this.authFlowSessionRepository.getAccountRef(accountRef);
+    if (!userId) {
+      throw new UnauthorizedException(AuthErrorMessage.ACCOUNT_REF_EXPIRED);
+    }
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundException(AuthErrorMessage.USER_NOT_FOUND);
+    }
+    return user;
+  }
+
+  /** Ghi nhận thiết bị vào danh sách tin cậy (hoặc chỉ cập nhật lần dùng cuối nếu đã có). */
+  private async rememberTrustedDevice(
+    userId: number,
+    deviceFingerprint: string,
+    deviceName?: string,
+  ): Promise<void> {
+    const existing =
+      await this.trustedDeviceRepository.findByUserAndFingerprint(
+        userId,
+        deviceFingerprint,
+      );
+    if (existing) {
+      await this.trustedDeviceRepository.touchLastUsedAt(existing.id);
+      return;
+    }
+    await this.trustedDeviceRepository.create({
+      userId,
+      deviceFingerprint,
+      deviceName: deviceName ?? null,
+      lastUsedAt: new Date(),
+    });
+  }
+
+  /**
+   * Mật khẩu ngẫu nhiên không ai biết, dùng tạm cho hồ sơ vừa tạo ở bước 1 - cột pwd_hash
+   * là NOT NULL nhưng tài khoản chưa được phép đăng nhập cho tới khi đặt mật khẩu thật.
+   */
+  private hashUnusablePassword(): Promise<string> {
+    const saltRounds = this.configService.get<number>('BCRYPT_SALT_ROUNDS')!;
+    return bcrypt.hash(randomBytes(32).toString('hex'), saltRounds);
+  }
+
+  private otpExpiresMinutes(): number {
+    return Math.round(this.otpService.expiresSeconds() / 60);
   }
 
   async changePassword(

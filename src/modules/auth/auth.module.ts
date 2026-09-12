@@ -23,6 +23,7 @@ import { TokenDenylistRepository } from './data-access/token-denylist.repository
 import { OtpCodeRepository } from './data-access/otp-code.repository';
 import { TrustedDeviceRepository } from './data-access/trusted-device.repository';
 import { LoginSessionRepository } from './data-access/login-session.repository';
+import { AuthFlowSessionRepository } from './data-access/auth-flow-session.repository';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 
@@ -66,6 +67,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
     OtpCodeRepository,
     TrustedDeviceRepository,
     LoginSessionRepository,
+    AuthFlowSessionRepository,
     LocalStrategy,
     JwtStrategy,
     JwtRefreshStrategy,

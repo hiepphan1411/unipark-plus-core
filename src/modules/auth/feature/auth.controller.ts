@@ -42,6 +42,23 @@ import { VerifyEmailDto } from '../dto/verify-email.dto';
 import { ResendVerificationOtpDto } from '../dto/resend-verification-otp.dto';
 import { VerifyDeviceOtpDto } from '../dto/verify-device-otp.dto';
 import { TrustedDeviceResponseDto } from '../dto/trusted-device-response.dto';
+import {
+  AccountLookupDto,
+  AccountLookupResponseDto,
+} from '../dto/account-lookup.dto';
+import {
+  CompletePasswordResetDto,
+  OtpSentResponseDto,
+  RequestPasswordResetOtpDto,
+} from '../dto/password-reset-flow.dto';
+import {
+  AuthSessionResponseDto,
+  CompleteRegistrationDto,
+  StartRegistrationDto,
+  StartRegistrationResponseDto,
+  VerifyRegistrationOtpDto,
+  VerifyRegistrationOtpResponseDto,
+} from '../dto/registration-flow.dto';
 import { toUserResponseDto } from '../util/auth.mapper';
 import {
   LoginStatus,
@@ -283,6 +300,158 @@ export class AuthController {
   async resetPassword(@Body() dto: ResetPasswordDto) {
     await this.authService.resetPassword(dto);
     return { message: 'Đặt lại mật khẩu thành công.' };
+  }
+
+  // ============================================================
+  // Luồng quên mật khẩu của mobile (3 bước, có màn chọn tài khoản)
+  // ============================================================
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
+  @Post('account-lookup')
+  @ApiOperation({
+    summary: 'Tìm tài khoản theo email (bước 1 của quên mật khẩu)',
+    description:
+      'Trả về danh sách tài khoản gắn với email để người dùng chọn, kèm accountRef tạm ' +
+      '(15 phút) dùng cho 2 bước sau. Email trả về đã được che bớt và không có userId thật ' +
+      'trong response. Khác với POST /auth/forgot-password, endpoint này cho biết email có ' +
+      'tài khoản hay không (yêu cầu của màn chọn tài khoản) nên bị giới hạn 5 lần / 15 phút / IP.',
+  })
+  @ApiOkResponse({
+    description: 'Danh sách tài khoản (rỗng nếu email chưa đăng ký).',
+    type: AccountLookupResponseDto,
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Vượt quá giới hạn 5 lần / 15 phút.',
+  })
+  lookupAccounts(@Body() dto: AccountLookupDto) {
+    return this.authService.lookupAccounts(dto.email);
+  }
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
+  @Post('password-reset/send-otp')
+  @ApiOperation({
+    summary: 'Gửi OTP cho tài khoản đã chọn (bước 2 của quên mật khẩu)',
+    description:
+      'Gửi mã OTP đặt lại mật khẩu tới email của tài khoản ứng với accountRef. ' +
+      'Giới hạn 5 lần / 15 phút / IP.',
+  })
+  @ApiOkResponse({ description: 'Đã gửi OTP.', type: OtpSentResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'accountRef không tồn tại hoặc đã hết hạn.',
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Vượt quá giới hạn 5 lần / 15 phút.',
+  })
+  requestPasswordResetOtp(@Body() dto: RequestPasswordResetOtpDto) {
+    return this.authService.requestPasswordResetOtp(dto.accountRef);
+  }
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
+  @Post('password-reset/complete')
+  @ApiOperation({
+    summary: 'Đổi mật khẩu bằng OTP và đăng nhập luôn (bước 3)',
+    description:
+      'Xác thực OTP, đặt mật khẩu mới, thu hồi toàn bộ phiên cũ, ghi nhận thiết bị hiện tại ' +
+      'là tin cậy rồi cấp token mới - client vào thẳng app mà không phải đăng nhập lại.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Đổi mật khẩu thành công, trả về phiên đăng nhập mới.',
+    type: AuthSessionResponseDto,
+  })
+  @ApiUnauthorizedResponse({
+    description: 'accountRef hết hạn, hoặc OTP sai/hết hạn/bị khóa.',
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Vượt quá giới hạn 5 lần / 15 phút.',
+  })
+  async completePasswordReset(
+    @Body() dto: CompletePasswordResetDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.completePasswordReset(dto);
+    this.setAuthCookies(res, result);
+    return result;
+  }
+
+  // ============================================================
+  // Luồng đăng ký nhiều bước của mobile
+  // ============================================================
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
+  @Post('registration/start')
+  @ApiOperation({
+    summary: 'Bắt đầu đăng ký: lưu thông tin cá nhân và gửi OTP (bước 1)',
+    description:
+      'Tạo hồ sơ ở trạng thái chưa xác thực email (chưa có mật khẩu dùng được) và gửi OTP ' +
+      'tạo tài khoản. Nếu email đã có hồ sơ CHƯA xác thực thì thông tin cũ bị ghi đè và OTP ' +
+      'mới được gửi; chỉ email đã xác thực mới báo 409. Giới hạn 5 lần / 15 phút / IP.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Đã gửi OTP tới email đăng ký.',
+    type: StartRegistrationResponseDto,
+  })
+  @ApiResponse({ status: 409, description: 'Email đã được đăng ký và xác thực.' })
+  @ApiTooManyRequestsResponse({
+    description: 'Vượt quá giới hạn 5 lần / 15 phút.',
+  })
+  startRegistration(@Body() dto: StartRegistrationDto) {
+    return this.authService.startRegistration(dto);
+  }
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
+  @Post('registration/verify-otp')
+  @ApiOperation({
+    summary: 'Xác thực OTP đăng ký (bước 2)',
+    description:
+      'OTP đúng thì đánh dấu emailVerified=true và trả về registrationToken (15 phút) để ' +
+      'đặt mật khẩu ở bước kế tiếp. Giới hạn 5 lần / 15 phút / IP.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Xác thực thành công.',
+    type: VerifyRegistrationOtpResponseDto,
+  })
+  @ApiUnauthorizedResponse({ description: 'OTP sai/hết hạn/bị khóa.' })
+  @ApiResponse({ status: 409, description: 'Tài khoản đã hoàn tất đăng ký.' })
+  verifyRegistrationOtp(@Body() dto: VerifyRegistrationOtpDto) {
+    return this.authService.verifyRegistrationOtp(dto);
+  }
+
+  @Public()
+  @Post('registration/complete')
+  @ApiOperation({
+    summary: 'Đặt mật khẩu, hoàn tất đăng ký và đăng nhập luôn (bước 3)',
+    description:
+      'Đặt mật khẩu thật cho hồ sơ, ghi nhận thiết bị hiện tại là tin cậy và cấp token - ' +
+      'client đi thẳng vào các bước khai báo xe / mua gói mà không phải đăng nhập lại.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Đăng ký thành công, trả về phiên đăng nhập.',
+    type: AuthSessionResponseDto,
+  })
+  @ApiUnauthorizedResponse({
+    description: 'registrationToken không tồn tại hoặc đã hết hạn.',
+  })
+  async completeRegistration(
+    @Body() dto: CompleteRegistrationDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.completeRegistration(dto);
+    this.setAuthCookies(res, result);
+    return result;
   }
 
   @ApiBearerAuth('access-token')

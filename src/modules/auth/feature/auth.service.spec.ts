@@ -13,9 +13,11 @@ import { EmailService } from './email.service';
 import { UserRepository } from '../data-access/user.repository';
 import { TrustedDeviceRepository } from '../data-access/trusted-device.repository';
 import { LoginSessionRepository } from '../data-access/login-session.repository';
+import { AuthFlowSessionRepository } from '../data-access/auth-flow-session.repository';
 import { User } from '../data-access/user.entity';
 import { TrustedDevice } from '../data-access/trusted-device.entity';
 import {
+  Gender,
   LoginStatus,
   OtpPurpose,
   UserRole,
@@ -32,6 +34,8 @@ function buildTestUser(overrides: Partial<User> = {}): User {
   user.status = UserStatus.ACTIVE;
   user.fullName = null;
   user.phoneNumber = null;
+  user.gender = null;
+  user.dateOfBirth = null;
   user.tokenVersion = 0;
   user.reputationPoint = 0;
   user.isDelete = false;
@@ -60,7 +64,11 @@ describe('AuthService', () => {
   let userRepository: jest.Mocked<
     Pick<
       UserRepository,
-      'findByEmail' | 'save' | 'findById' | 'updateRoleAndBumpVersion'
+      | 'findByEmail'
+      | 'findByEmailInsensitive'
+      | 'save'
+      | 'findById'
+      | 'updateRoleAndBumpVersion'
     >
   >;
   let trustedDeviceRepository: jest.Mocked<
@@ -75,6 +83,17 @@ describe('AuthService', () => {
   >;
   let loginSessionRepository: jest.Mocked<
     Pick<LoginSessionRepository, 'create' | 'get' | 'delete'>
+  >;
+  let authFlowSessionRepository: jest.Mocked<
+    Pick<
+      AuthFlowSessionRepository,
+      | 'createAccountRef'
+      | 'getAccountRef'
+      | 'deleteAccountRef'
+      | 'createRegistrationToken'
+      | 'getRegistrationToken'
+      | 'deleteRegistrationToken'
+    >
   >;
   let tokenService: jest.Mocked<
     Pick<
@@ -99,6 +118,7 @@ describe('AuthService', () => {
   beforeEach(() => {
     userRepository = {
       findByEmail: jest.fn(),
+      findByEmailInsensitive: jest.fn(),
       save: jest.fn(),
       findById: jest.fn(),
       updateRoleAndBumpVersion: jest.fn(),
@@ -114,6 +134,14 @@ describe('AuthService', () => {
       create: jest.fn(),
       get: jest.fn(),
       delete: jest.fn(),
+    };
+    authFlowSessionRepository = {
+      createAccountRef: jest.fn().mockResolvedValue('account-ref-1'),
+      getAccountRef: jest.fn(),
+      deleteAccountRef: jest.fn(),
+      createRegistrationToken: jest.fn().mockResolvedValue('registration-token-1'),
+      getRegistrationToken: jest.fn(),
+      deleteRegistrationToken: jest.fn(),
     };
     tokenService = {
       syncTokenVersionCache: jest.fn(),
@@ -141,6 +169,7 @@ describe('AuthService', () => {
       userRepository as unknown as UserRepository,
       trustedDeviceRepository as unknown as TrustedDeviceRepository,
       loginSessionRepository as unknown as LoginSessionRepository,
+      authFlowSessionRepository as unknown as AuthFlowSessionRepository,
       tokenService as unknown as TokenService,
       otpService as unknown as OtpService,
       emailService as unknown as EmailService,
@@ -527,6 +556,264 @@ describe('AuthService', () => {
       await expect(
         authService.updateUserRole(999, UserRole.ADMIN),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+  // ============================================================
+  // Luồng quên mật khẩu và đăng ký nhiều bước của mobile
+  // ============================================================
+
+  describe('lookupAccounts', () => {
+    it('returns an empty list without leaking anything for an unknown email', async () => {
+      userRepository.findByEmailInsensitive.mockResolvedValue(null);
+
+      const result = await authService.lookupAccounts('unknown@test.com');
+
+      expect(result.accounts).toEqual([]);
+      expect(authFlowSessionRepository.createAccountRef).not.toHaveBeenCalled();
+    });
+
+    it('masks the email and returns an opaque ref instead of the user id', async () => {
+      userRepository.findByEmailInsensitive.mockResolvedValue(
+        buildTestUser({ email: 'an.nguyen@student.iuh.edu.vn' }),
+      );
+
+      const result = await authService.lookupAccounts(
+        'AN.NGUYEN@student.iuh.edu.vn',
+      );
+
+      expect(result.accounts).toHaveLength(1);
+      expect(result.accounts[0].maskedEmail).toBe('an***en@student.iuh.edu.vn');
+      expect(result.accounts[0].accountRef).toBe('account-ref-1');
+      expect(result.accounts[0]).not.toHaveProperty('id');
+    });
+
+    it('skips soft-deleted accounts', async () => {
+      userRepository.findByEmailInsensitive.mockResolvedValue(
+        buildTestUser({ isDelete: true }),
+      );
+
+      const result = await authService.lookupAccounts('student@test.com');
+
+      expect(result.accounts).toEqual([]);
+    });
+  });
+
+  describe('completePasswordReset', () => {
+    const resetDto = {
+      accountRef: 'account-ref-1',
+      otp: '123456',
+      newPassword: 'NewPassw0rd!23',
+      deviceFingerprint: 'device-fp-1',
+      deviceName: 'iPhone của An',
+    };
+
+    it('rejects an expired accountRef before touching the password', async () => {
+      authFlowSessionRepository.getAccountRef.mockResolvedValue(null);
+
+      await expect(authService.completePasswordReset(resetDto)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(otpService.verify).not.toHaveBeenCalled();
+      expect(userRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('revokes every old session and trusts the current device', async () => {
+      const user = buildTestUser();
+      authFlowSessionRepository.getAccountRef.mockResolvedValue(user.id);
+      userRepository.findById.mockResolvedValue(user);
+      userRepository.save.mockImplementation((value: User) =>
+        Promise.resolve(value),
+      );
+      trustedDeviceRepository.findByUserAndFingerprint.mockResolvedValue(null);
+      tokenService.issueTokenPair.mockResolvedValue({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      });
+
+      const result = await authService.completePasswordReset(resetDto);
+
+      expect(otpService.verify).toHaveBeenCalledWith(
+        user.id,
+        OtpPurpose.PASSWORD_RESET,
+        resetDto.otp,
+      );
+      expect(tokenService.invalidateAllSessions).toHaveBeenCalledWith(user.id);
+      expect(trustedDeviceRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ deviceFingerprint: 'device-fp-1' }),
+      );
+      expect(authFlowSessionRepository.deleteAccountRef).toHaveBeenCalledWith(
+        resetDto.accountRef,
+      );
+      expect(emailService.sendPasswordChangedConfirmation).toHaveBeenCalled();
+      expect(result.status).toBe(LoginStatus.SUCCESS);
+      expect(result.accessToken).toBe('access');
+    });
+
+    it('reuses an existing trusted device instead of creating a duplicate', async () => {
+      const user = buildTestUser();
+      authFlowSessionRepository.getAccountRef.mockResolvedValue(user.id);
+      userRepository.findById.mockResolvedValue(user);
+      userRepository.save.mockImplementation((value: User) =>
+        Promise.resolve(value),
+      );
+      trustedDeviceRepository.findByUserAndFingerprint.mockResolvedValue(
+        buildTrustedDevice(),
+      );
+      tokenService.issueTokenPair.mockResolvedValue({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      });
+
+      await authService.completePasswordReset(resetDto);
+
+      expect(trustedDeviceRepository.create).not.toHaveBeenCalled();
+      expect(trustedDeviceRepository.touchLastUsedAt).toHaveBeenCalledWith(1);
+    });
+  });
+
+  describe('startRegistration', () => {
+    const registrationDto = {
+      email: 'An.Nguyen@student.iuh.edu.vn',
+      fullName: '  Nguyễn Văn An  ',
+      gender: Gender.MALE,
+      dateOfBirth: '2004-05-17',
+    };
+
+    it('rejects an email that is already registered and verified', async () => {
+      userRepository.findByEmailInsensitive.mockResolvedValue(
+        buildTestUser({ emailVerified: true }),
+      );
+
+      await expect(
+        authService.startRegistration(registrationDto),
+      ).rejects.toThrow(ConflictException);
+      expect(emailService.sendEmailVerificationOtp).not.toHaveBeenCalled();
+    });
+
+    it('creates a profile with a lowercased email and sends the OTP', async () => {
+      userRepository.findByEmailInsensitive.mockResolvedValue(null);
+      userRepository.save.mockImplementation((value: User) =>
+        Promise.resolve(Object.assign(value, { id: 7 })),
+      );
+
+      const result = await authService.startRegistration(registrationDto);
+
+      const saved = userRepository.save.mock.calls[0][0] as User;
+      expect(saved.email).toBe('an.nguyen@student.iuh.edu.vn');
+      expect(saved.fullName).toBe('Nguyễn Văn An');
+      expect(saved.gender).toBe(Gender.MALE);
+      expect(saved.dateOfBirth).toBe('2004-05-17');
+      expect(saved.emailVerified).toBe(false);
+      expect(saved.pwdHash).toBeTruthy();
+      expect(emailService.sendEmailVerificationOtp).toHaveBeenCalledWith(
+        'an.nguyen@student.iuh.edu.vn',
+        '123456',
+      );
+      expect(result.maskedEmail).toBe('an***en@student.iuh.edu.vn');
+      expect(result.expiresInMinutes).toBe(10);
+    });
+
+    it('lets an unverified profile be filled in again instead of blocking the email', async () => {
+      const abandoned = buildTestUser({
+        id: 5,
+        emailVerified: false,
+        fullName: 'Tên gõ nhầm',
+      });
+      userRepository.findByEmailInsensitive.mockResolvedValue(abandoned);
+      userRepository.save.mockImplementation((value: User) =>
+        Promise.resolve(value),
+      );
+
+      await authService.startRegistration(registrationDto);
+
+      const saved = userRepository.save.mock.calls[0][0] as User;
+      expect(saved.id).toBe(5);
+      expect(saved.fullName).toBe('Nguyễn Văn An');
+    });
+  });
+
+  describe('verifyRegistrationOtp', () => {
+    it('hides whether the email exists behind the same OTP error', async () => {
+      userRepository.findByEmailInsensitive.mockResolvedValue(null);
+
+      await expect(
+        authService.verifyRegistrationOtp({
+          email: 'unknown@test.com',
+          otp: '123456',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('marks the email verified and hands back a registration token', async () => {
+      const user = buildTestUser({ emailVerified: false });
+      userRepository.findByEmailInsensitive.mockResolvedValue(user);
+      userRepository.save.mockImplementation((value: User) =>
+        Promise.resolve(value),
+      );
+
+      const result = await authService.verifyRegistrationOtp({
+        email: user.email,
+        otp: '123456',
+      });
+
+      expect(user.emailVerified).toBe(true);
+      expect(result.registrationToken).toBe('registration-token-1');
+    });
+
+    it('refuses to restart a registration that is already complete', async () => {
+      userRepository.findByEmailInsensitive.mockResolvedValue(
+        buildTestUser({ emailVerified: true }),
+      );
+
+      await expect(
+        authService.verifyRegistrationOtp({
+          email: 'student@test.com',
+          otp: '123456',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('completeRegistration', () => {
+    const completeDto = {
+      registrationToken: 'registration-token-1',
+      password: 'Passw0rd!23',
+      deviceFingerprint: 'device-fp-1',
+    };
+
+    it('rejects an expired registration token', async () => {
+      authFlowSessionRepository.getRegistrationToken.mockResolvedValue(null);
+
+      await expect(
+        authService.completeRegistration(completeDto),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('stores a hashed password, trusts the device and returns a session', async () => {
+      const user = buildTestUser({ emailVerified: true });
+      authFlowSessionRepository.getRegistrationToken.mockResolvedValue(user.id);
+      userRepository.findById.mockResolvedValue(user);
+      userRepository.save.mockImplementation((value: User) =>
+        Promise.resolve(value),
+      );
+      trustedDeviceRepository.findByUserAndFingerprint.mockResolvedValue(null);
+      tokenService.issueTokenPair.mockResolvedValue({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      });
+
+      const result = await authService.completeRegistration(completeDto);
+
+      expect(user.pwdHash).not.toBe(completeDto.password);
+      await expect(
+        bcrypt.compare(completeDto.password, user.pwdHash),
+      ).resolves.toBe(true);
+      expect(trustedDeviceRepository.create).toHaveBeenCalled();
+      expect(
+        authFlowSessionRepository.deleteRegistrationToken,
+      ).toHaveBeenCalledWith(completeDto.registrationToken);
+      expect(result.status).toBe(LoginStatus.SUCCESS);
+      expect(result.user.email).toBe(user.email);
     });
   });
 });

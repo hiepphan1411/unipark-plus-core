@@ -1,84 +1,147 @@
-# Hướng dẫn cấu hình SMTP cho AuthModule (OTP email)
+# Hướng dẫn cấu hình gửi email thật (SMTP) cho UniPark+
 
-AuthModule gửi 5 loại email (OTP xác thực đăng ký, OTP quên mật khẩu, OTP thiết bị mới, xác
-nhận đổi mật khẩu, cảnh báo đăng nhập thiết bị mới) qua SMTP thật (`@nestjs-modules/mailer` +
-`nodemailer`). File này hướng dẫn lấy thông tin SMTP - không phải code.
+AuthModule gửi 5 loại email qua SMTP thật (`@nestjs-modules/mailer` + `nodemailer`):
 
-## 1. Khuyến nghị cho dev hằng ngày: Mailtrap Sandbox (miễn phí, không gửi email thật)
+| Email | Khi nào gửi | Luồng mobile dùng nó |
+| --- | --- | --- |
+| OTP xác thực email | `POST /auth/registration/start` | Đăng ký – bước 2 |
+| OTP quên mật khẩu | `POST /auth/password-reset/send-otp` | Quên mật khẩu – bước 3 |
+| OTP thiết bị mới | `POST /auth/login` từ máy lạ | Đăng nhập trên máy mới |
+| Xác nhận đổi mật khẩu | sau khi đặt lại / đổi mật khẩu | Quên mật khẩu – bước 4 |
+| Cảnh báo đăng nhập thiết bị mới | sau khi xác thực OTP thiết bị | Đăng nhập trên máy mới |
 
-Không cần tài khoản Gmail thật, không sợ spam vào hộp thư thật của ai trong lúc code/test:
+**Không gửi được email = không đăng ký và không quên mật khẩu được.** Vì vậy hãy cấu hình
+xong phần này trước khi chạy thử app mobile.
 
-1. Vào https://mailtrap.io → đăng ký miễn phí.
-2. Vào **Email Testing → Inboxes → My Inbox** (inbox mặc định có sẵn).
-3. Tab **SMTP Settings** → chọn **Show Credentials** → copy `Host`, `Port`, `Username`,
-   `Password`.
-4. Điền vào `.env`:
-   ```
-   SMTP_HOST=sandbox.smtp.mailtrap.io
-   SMTP_PORT=2525
-   SMTP_USER=<username Mailtrap>
-   SMTP_APP_PASSWORD=<password Mailtrap>
-   SMTP_FROM_NAME=UniPark+
-   ```
-5. Mọi email hệ thống gửi ra sẽ "mắc kẹt" trong inbox Mailtrap (không đến hộp thư thật) - mở
-   trực tiếp trên web Mailtrap để đọc OTP, xem giao diện HTML render ra sao.
+---
 
-Đây là lựa chọn được khuyến nghị trong suốt quá trình phát triển - nhanh, không rủi ro, không
-cần tài khoản Google.
+## 1. Dùng Gmail thật (khuyến nghị cho demo / bảo vệ khoá luận)
 
-## 2. Dùng Gmail thật (cho demo/bảo vệ khóa luận)
+Gmail **không nhận mật khẩu đăng nhập thường** cho SMTP. Phải tạo **App Password** (mật khẩu
+ứng dụng 16 ký tự), và App Password chỉ xuất hiện sau khi đã bật xác minh 2 bước.
 
-Gmail yêu cầu **App Password** (mật khẩu ứng dụng riêng, không phải mật khẩu đăng nhập Gmail),
-chỉ khả dụng khi đã bật xác thực 2 bước:
+### Bước 1 – Bật xác minh 2 bước
 
-1. Bật xác thực 2 bước: https://myaccount.google.com/security → **Xác minh 2 bước** → làm theo
-   hướng dẫn (nếu chưa bật).
-2. Tạo App Password: https://myaccount.google.com/apppasswords → chọn ứng dụng "Mail" (hoặc
-   "Other" → đặt tên "UniPark+") → **Tạo**. Google hiển thị 1 mã 16 ký tự - copy lại (chỉ hiện
-   1 lần duy nhất).
-3. Điền vào `.env`:
-   ```
-   SMTP_HOST=smtp.gmail.com
-   SMTP_PORT=587
-   SMTP_USER=your-email@gmail.com
-   SMTP_APP_PASSWORD=<mã 16 ký tự vừa tạo, không có dấu cách>
-   SMTP_FROM_NAME=UniPark+
-   ```
+1. Mở <https://myaccount.google.com/security>
+2. Mục **Cách bạn đăng nhập vào Google → Xác minh 2 bước** → **Bắt đầu**
+3. Làm theo hướng dẫn (thêm số điện thoại hoặc Google Authenticator) cho tới khi trạng thái
+   hiển thị **Đang bật**
 
-**Lưu ý**: KHÔNG dùng mật khẩu Gmail thật cho `SMTP_APP_PASSWORD` - Google sẽ từ chối kết nối
-(`Application-specific password required`) nếu tài khoản đã bật 2FA.
+### Bước 2 – Tạo App Password
 
-## 3. Biến môi trường liên quan đến OTP
+1. Mở <https://myaccount.google.com/apppasswords>
+   (nếu trang báo không khả dụng nghĩa là bước 1 chưa xong)
+2. Ô **Tên ứng dụng** gõ `UniPark+` → **Tạo**
+3. Google hiện một mã 16 ký tự dạng `abcd efgh ijkl mnop` – **copy ngay**, mã chỉ hiện một
+   lần duy nhất
+4. **Bỏ hết dấu cách** khi dán vào `.env`: `abcdefghijklmnop`
 
-```
-OTP_HASH_SECRET=<chuỗi ngẫu nhiên bất kỳ, càng dài càng tốt>   # dùng để HMAC-SHA256 OTP trước khi lưu DB
-OTP_EXPIRES_MINUTES=10   # thời hạn hiệu lực 1 OTP
-OTP_MAX_ATTEMPTS=5       # số lần nhập sai tối đa trước khi OTP bị khóa
+### Bước 3 – Điền vào `.env`
+
+Mở file `.env` ở thư mục `unipark-plus-core`, sửa khối SMTP thành:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=email-that-cua-ban@gmail.com
+SMTP_APP_PASSWORD=abcdefghijklmnop
+SMTP_FROM_NAME=UniPark+
 ```
 
-`OTP_HASH_SECRET` có thể sinh nhanh bằng:
+Lưu ý:
+
+- `SMTP_USER` phải đúng tài khoản Gmail vừa tạo App Password. Người nhận sẽ thấy thư gửi từ
+  chính địa chỉ này (xem `defaults.from` trong `src/modules/auth/auth.module.ts`).
+- Không commit `.env` lên git (đã có trong `.gitignore`).
+- Gmail miễn phí giới hạn khoảng **500 email/ngày** – thừa sức cho demo và chạy thử.
+
+### Bước 4 – Kiểm tra ngay, không cần chạy server
 
 ```bash
-openssl rand -hex 32
+npm run mail:test
+# hoặc gửi tới địa chỉ khác để kiểm tra thư tới hộp thư người dùng thật:
+npm run mail:test -- ban-cua-toi@gmail.com
 ```
 
-## 4. Kiểm tra nhanh sau khi cấu hình
+Kết quả mong đợi:
+
+```
+[mail:test] Kết nối smtp.gmail.com:587 bằng tài khoản ...
+[mail:test] Xác thực SMTP thành công.
+[mail:test] Đã gửi tới ... (messageId: ...)
+```
+
+Nếu báo lỗi, xem mục 4 bên dưới.
+
+### Bước 5 – Kiểm tra bằng luồng thật
 
 ```bash
 npm run start:dev
 ```
 
-Gọi `POST /auth/register` với 1 email bất kỳ - nếu cấu hình đúng, log không báo lỗi
-`Failed to send email` và (nếu dùng Mailtrap) email xuất hiện gần như ngay lập tức trong inbox
-Mailtrap; nếu dùng Gmail thật, email tới hộp thư `SMTP_USER` đã cấu hình (email được gửi TỪ
-chính địa chỉ đó, xem `defaults.from` trong `auth.module.ts`).
+Trên app mobile: **Đăng ký → nhập thông tin → Gửi mã xác thực**. Email OTP phải tới trong vài
+giây. Log server không được có dòng `Failed to send email`.
 
-## 5. Xử lý sự cố thường gặp
+---
 
-- **`ECONNREFUSED` / timeout khi gọi register/login**: sai `SMTP_HOST`/`SMTP_PORT`, hoặc mạng
-  chặn cổng SMTP (một số mạng trường học/công ty chặn port 587/2525 ra ngoài - thử mạng khác
-  hoặc dùng Mailtrap qua port 2525 thay vì Gmail 587).
-- **Gmail báo `Invalid login`**: đang dùng mật khẩu Gmail thật thay vì App Password, hoặc chưa
-  bật xác thực 2 bước (App Password chỉ xuất hiện sau khi bật 2FA).
-- **Không thấy email nhưng API vẫn trả về thành công**: kiểm tra lại đúng inbox Mailtrap (mỗi
-  project Mailtrap có inbox riêng), hoặc kiểm tra thư mục Spam nếu dùng Gmail thật.
+## 2. Dùng Mailtrap sandbox (khi code hằng ngày, không muốn gửi thư thật)
+
+Mailtrap giữ toàn bộ email lại trong một hộp thư ảo – không email nào ra ngoài internet, rất
+hợp lúc test đi test lại luồng OTP.
+
+1. Đăng ký miễn phí tại <https://mailtrap.io>
+2. **Email Testing → Inboxes → My Inbox → SMTP Settings → Show Credentials**
+3. Điền vào `.env`:
+
+```env
+SMTP_HOST=sandbox.smtp.mailtrap.io
+SMTP_PORT=2525
+SMTP_USER=<username Mailtrap>
+SMTP_APP_PASSWORD=<password Mailtrap>
+SMTP_FROM_NAME=UniPark+
+```
+
+Mọi OTP sẽ nằm trong inbox trên web Mailtrap. **Người dùng thật không nhận được gì** – nên khi
+demo hoặc cho người khác dùng thử thì phải đổi lại sang Gmail ở mục 1.
+
+---
+
+## 3. Biến môi trường liên quan tới OTP
+
+```env
+OTP_HASH_SECRET=<chuỗi ngẫu nhiên dài>   # HMAC-SHA256 mã OTP trước khi lưu DB
+OTP_EXPIRES_MINUTES=10                   # thời hạn hiệu lực của 1 mã
+OTP_MAX_ATTEMPTS=5                       # nhập sai quá số này thì mã bị khoá
+```
+
+Sinh nhanh `OTP_HASH_SECRET`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Đổi `OTP_HASH_SECRET` sẽ làm **mọi OTP đang chờ trở thành không hợp lệ** (vì hash cũ không
+khớp) – tránh đổi khi đang demo.
+
+---
+
+## 4. Xử lý sự cố
+
+| Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |
+| --- | --- | --- |
+| `Invalid login: 535-5.7.8 Username and Password not accepted` | Đang dùng mật khẩu Gmail thật, hoặc App Password còn dấu cách | Tạo lại App Password, dán liền không dấu cách |
+| Trang App Passwords "không khả dụng" | Chưa bật xác minh 2 bước | Làm lại mục 1 bước 1 |
+| `ECONNREFUSED` / treo rồi timeout | Mạng chặn cổng 587 (hay gặp ở mạng trường/công ty) | Đổi mạng (4G điện thoại), hoặc dùng Mailtrap cổng 2525 |
+| `self signed certificate in certificate chain` | Phần mềm diệt virus chặn TLS | Tắt tính năng quét SSL/TLS của phần mềm đó |
+| API trả thành công nhưng không thấy thư | Thư vào Spam, hoặc đang trỏ Mailtrap chứ không phải Gmail | Kiểm tra Spam; kiểm tra lại `SMTP_HOST` trong `.env` |
+| `Không thể gửi email, vui lòng thử lại sau` (lỗi 500 từ API) | SMTP sai cấu hình | Chạy `npm run mail:test` để thấy lỗi gốc |
+
+---
+
+## 5. Ghi chú khi đưa lên môi trường thật
+
+- Gmail cá nhân phù hợp cho demo và khoá luận. Nếu triển khai thật cho toàn trường, nên đổi
+  sang dịch vụ gửi thư chuyên dụng (SendGrid, Amazon SES, Mailgun) để không bị giới hạn
+  500 thư/ngày và để email không bị đánh dấu spam.
+- Cấu hình trong `auth.module.ts` đã tách khỏi code nghiệp vụ: đổi nhà cung cấp chỉ cần sửa 5
+  biến `SMTP_*` trong `.env`, không phải sửa dòng code nào.

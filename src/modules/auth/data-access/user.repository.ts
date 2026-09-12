@@ -15,6 +15,17 @@ export class UserRepository {
     return this.repository.findOne({ where: { email } });
   }
 
+  /**
+   * Tìm theo email không phân biệt hoa thường - người dùng gõ email trên điện thoại rất hay
+   * bị viết hoa chữ đầu, không nên vì thế mà báo "không tìm thấy tài khoản".
+   */
+  findByEmailInsensitive(email: string): Promise<User | null> {
+    return this.repository
+      .createQueryBuilder('user')
+      .where('LOWER(user.email) = LOWER(:email)', { email: email.trim() })
+      .getOne();
+  }
+
   findById(id: number): Promise<User | null> {
     return this.repository.findOne({ where: { id } });
   }

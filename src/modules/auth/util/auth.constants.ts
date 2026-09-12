@@ -7,6 +7,12 @@ export enum UserRole {
   ADMIN = 'admin',
 }
 
+export enum Gender {
+  MALE = 'male',
+  FEMALE = 'female',
+  OTHER = 'other',
+}
+
 export enum UserStatus {
   ACTIVE = 'active',
   LOCKED = 'locked',
@@ -26,6 +32,9 @@ export enum AuthErrorMessage {
   INVALID_LOGIN_SESSION = 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ, vui lòng đăng nhập lại',
   CURRENT_PASSWORD_INCORRECT = 'Mật khẩu hiện tại không đúng',
   DEVICE_NOT_FOUND = 'Không tìm thấy thiết bị tin cậy',
+  ACCOUNT_REF_EXPIRED = 'Phiên chọn tài khoản đã hết hạn, vui lòng tìm lại tài khoản',
+  REGISTRATION_SESSION_EXPIRED = 'Phiên đăng ký đã hết hạn, vui lòng đăng ký lại',
+  REGISTRATION_ALREADY_COMPLETED = 'Tài khoản này đã hoàn tất đăng ký, vui lòng đăng nhập',
 }
 
 export enum OtpPurpose {
@@ -42,12 +51,21 @@ export enum LoginStatus {
 export const REFRESH_DENYLIST_KEY_PREFIX = 'refresh_denylist:';
 export const USER_TOKEN_VERSION_KEY_PREFIX = 'user_token_version:';
 export const LOGIN_SESSION_KEY_PREFIX = 'login_session:';
+// Tham chiếu tạm thời tới 1 tài khoản trong luồng quên mật khẩu - client chỉ cầm chuỗi
+// ngẫu nhiên này, không bao giờ thấy userId thật.
+export const ACCOUNT_REF_KEY_PREFIX = 'account_ref:';
+// Vé tạm sau khi xác thực OTP đăng ký, dùng để đặt mật khẩu ở bước kế tiếp.
+export const REGISTRATION_TOKEN_KEY_PREFIX = 'registration_token:';
 
 export const USER_TOKEN_VERSION_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export const DEFAULT_OTP_EXPIRES_MINUTES = 10;
 export const DEFAULT_OTP_MAX_ATTEMPTS = 5;
 export const OTP_LENGTH = 6;
+
+// Thời gian sống của account_ref và registration_token (giây).
+export const ACCOUNT_REF_TTL_SECONDS = 15 * 60;
+export const REGISTRATION_TOKEN_TTL_SECONDS = 15 * 60;
 export const OTP_PATTERN = /^\d{6}$/;
 
 const DURATION_UNIT_MS: Record<string, number> = {

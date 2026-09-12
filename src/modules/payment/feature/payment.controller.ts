@@ -16,6 +16,7 @@ import { PurchasePackageDto } from '../dto/purchase-package.dto';
 import { ListTransactionsQueryDto } from '../dto/list-transactions-query.dto';
 import { SimulateTopupDto } from '../dto/simulate-topup.dto';
 import { WalletResponseDto } from '../dto/wallet-response.dto';
+import { ServicePackageResponseDto } from '../dto/service-package-response.dto';
 import {
   PaginatedTransactionsResponseDto,
   TransactionResponseDto,
@@ -39,6 +40,22 @@ export class PaymentController {
   @ApiOkResponse({ description: 'Module đang hoạt động.' })
   ping(): { status: string; module: string } {
     return this.paymentService.ping();
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get('packages')
+  @ApiOperation({
+    summary: 'Danh sách gói dịch vụ đang mở bán',
+    description:
+      'Dùng cho bước mời mua gói tháng khi đăng ký trên mobile và màn Ví & Gói.',
+  })
+  @ApiOkResponse({
+    description: 'Danh sách gói đang hoạt động.',
+    type: [ServicePackageResponseDto],
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  listPackages() {
+    return this.paymentService.listActivePackages();
   }
 
   @ApiBearerAuth('access-token')
