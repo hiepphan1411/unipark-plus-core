@@ -37,6 +37,9 @@ export class CameraConfig {
   })
   angleThreshold?: number | null;
 
+  @Column({ name: 'ip_camera', type: 'varchar', nullable: true })
+  ipCamera?: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

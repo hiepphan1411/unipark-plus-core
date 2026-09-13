@@ -11,11 +11,17 @@ export const envValidationSchema = Joi.object({
   POSTGRES_USER: Joi.string().required(),
   POSTGRES_PASSWORD: Joi.string().required(),
   POSTGRES_DB: Joi.string().required(),
+  // Bat SSL khi Postgres la dich vu da deploy (vd Neon) - mac dinh false de khong anh huong
+  // Postgres local/docker cu.
+  POSTGRES_SSL: Joi.boolean().truthy('true').falsy('false').default(false),
 
   MONGO_URI: Joi.string().uri().required(),
 
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().port().default(6379),
+  // Chi can khi Redis yeu cau AUTH (vd Redis Cloud) - Redis local thuong khong can.
+  REDIS_USER: Joi.string().optional(),
+  REDIS_PASSWORD: Joi.string().optional(),
 
   JWT_ACCESS_SECRET: Joi.string().required(),
   JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
@@ -33,6 +39,14 @@ export const envValidationSchema = Joi.object({
   MQTT_BROKER_URL: Joi.string().uri().required(),
 
   AI_SERVICE_URL: Joi.string().uri().required(),
+  // Nguong tin cay toi thieu (0-1) de coi la nhan dien duoc bien so - xem log [AI] ... de tuning.
+  AI_MIN_PLATE_CONFIDENCE: Joi.number().min(0).max(1).default(0.8),
+
+  // Cau hinh gate cong vao (ESP32 fetch luc boot qua GET /vehicle-checkin/gate-config)
+  GATE_DISTANCE_THRESHOLD_CM: Joi.number().default(15),
+  GATE_BARRIER_SAFETY_TIMEOUT_MS: Joi.number().default(15000),
+  GATE_WAIT_BACKEND_TIMEOUT_MS: Joi.number().default(30000),
+  GATE_BARRIER_CLOSE_DELAY_MS: Joi.number().default(5000),
 
   TYPEORM_SYNC: Joi.boolean().truthy('true').falsy('false').default(false),
 

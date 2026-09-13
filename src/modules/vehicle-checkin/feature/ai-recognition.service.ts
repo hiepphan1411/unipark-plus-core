@@ -23,6 +23,11 @@ export interface PlateRecognitionResult {
   annotated_image: string | null;
 }
 
+export interface RecognizableImage {
+  buffer: Buffer;
+  originalname: string;
+}
+
 @Injectable()
 export class AiRecognitionService {
   private readonly logger = new Logger(AiRecognitionService.name);
@@ -33,7 +38,7 @@ export class AiRecognitionService {
   ) {}
 
   async recognizePlate(
-    image: Express.Multer.File,
+    image: RecognizableImage,
   ): Promise<PlateRecognitionResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
     const formData = new FormData();

@@ -66,6 +66,12 @@ export class CheckinSession {
   @Column({ name: 'exit_image', type: 'text', nullable: true })
   exitImage?: string | null;
 
+  @Column({ name: 'card_uid', type: 'varchar', nullable: true })
+  cardUid?: string | null;
+
+  @Column({ name: 'entry_confirmed_at', type: 'timestamp', nullable: true })
+  entryConfirmedAt?: Date | null;
+
   @ManyToOne(() => Vehicle, (vehicle) => vehicle.checkinSessions, {
     onDelete: 'CASCADE',
   })

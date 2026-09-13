@@ -28,10 +28,14 @@ export enum VehicleCheckinErrorMessage {
   AI_SERVICE_UNAVAILABLE = 'Không gọi được AI service để nhận diện biển số',
   PLATE_ALREADY_REGISTERED = 'Biển số này đã được đăng ký cho một tài khoản khác',
   VEHICLE_NOT_OWNED = 'Phương tiện không thuộc về tài khoản này',
+  CARD_NOT_FOUND = 'Thẻ RFID không tồn tại hoặc đã bị vô hiệu hoá',
+  NO_REGISTERED_VEHICLE = 'Chủ thẻ chưa đăng ký phương tiện nào',
+  PLATE_MISMATCH = 'Biển số nhận diện không khớp với phương tiện đã đăng ký',
 }
 
 export const VEHICLE_CHECKIN_MQTT_TOPICS = {
-  GATE_RFID: 'gate/rfid',
-  GATE_BARRIER: 'gate/barrier',
-  GATE_CAMERA: 'gate/camera',
+  ENTRY_RFID: 'unipark/gate/entry/rfid',
+  EXIT_RFID: 'unipark/gate/exit/rfid',
+  ENTRY_BARRIER_COMMAND: 'unipark/gate/entry/barrier/command',
+  ENTRY_BARRIER_STATUS: 'unipark/gate/entry/barrier/status',
 } as const;

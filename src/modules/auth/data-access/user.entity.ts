@@ -10,6 +10,7 @@ import {
 import { Gender, UserRole, UserStatus } from '../util/auth.constants';
 import { Wallet } from '../../payment/data-access/wallet.entity';
 import { Vehicle } from '../../vehicle-checkin/data-access/vehicle.entity';
+import { RfidCard } from '../../vehicle-checkin/data-access/rfid-card.entity';
 import { ReputationEvent } from '../../reputation/data-access/reputation-event.entity';
 
 @Entity('users')
@@ -117,6 +118,9 @@ export class User {
 
   @OneToMany(() => Vehicle, (vehicle) => vehicle.user)
   vehicles?: Vehicle[];
+
+  @OneToMany(() => RfidCard, (card) => card.user)
+  rfidCards?: RfidCard[];
 
   @OneToMany(() => ReputationEvent, (event) => event.user)
   reputationEvents?: ReputationEvent[];

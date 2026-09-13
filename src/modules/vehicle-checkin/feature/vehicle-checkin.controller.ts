@@ -32,6 +32,11 @@ import {
   RegisterMyVehicleDto,
   VehicleResponseDto,
 } from '../dto/my-vehicle.dto';
+import {
+  CardCheckinDto,
+  CardCheckinResponseDto,
+} from '../dto/card-checkin.dto';
+import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
 import { Public } from '../../../common/decorators/public.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
@@ -99,7 +104,10 @@ export class VehicleCheckinController {
     description: 'Chỉ 1 xe được là mặc định - các xe còn lại tự động bị bỏ cờ.',
   })
   @ApiParam({ name: 'vehicleId', example: 12 })
-  @ApiOkResponse({ description: 'Đã đặt xe mặc định.', type: VehicleResponseDto })
+  @ApiOkResponse({
+    description: 'Đã đặt xe mặc định.',
+    type: VehicleResponseDto,
+  })
   @ApiNotFoundResponse({ description: 'Xe không thuộc về tài khoản này.' })
   setDefaultVehicle(
     @CurrentUser() user: RequestUser,
@@ -171,5 +179,74 @@ export class VehicleCheckinController {
     @UploadedFile() image: Express.Multer.File,
   ) {
     return this.vehicleCheckinService.createParkingSession(dto, image);
+  }
+
+  @Public()
+  @Post('checkin')
+  @UseInterceptors(FileInterceptor('image'))
+  @ApiOperation({
+    summary: 'Check-in bằng thẻ RFID + ảnh xe (đối chiếu biển số đã đăng ký)',
+    description:
+      'Gọi bởi thiết bị cổng vào khi quẹt thẻ RFID (ảnh hiện upload thủ công cho đến khi nối ' +
+      'được CAM). Tra cứu chủ thẻ và các xe đã đăng ký, gọi AI service nhận diện biển số, đối ' +
+      'chiếu với các xe đã đăng ký; nếu khớp thì tạo ParkingSession và publish MQTT lệnh mở barrier.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        cardUid: {
+          type: 'string',
+          example: 'A1B2C3D4',
+          description: 'UID thẻ RFID quẹt tại cổng vào.',
+        },
+        image: {
+          type: 'string',
+          format: 'binary',
+          description:
+            'Ảnh chụp xe từ camera cổng vào (upload thủ công tạm thời).',
+        },
+      },
+      required: ['cardUid', 'image'],
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Biển số khớp - đã tạo phiên check-in và gửi lệnh mở barrier.',
+    type: CardCheckinResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Thiếu ảnh xe (field "image").' })
+  @ApiResponse({
+    status: 403,
+    description: 'Biển số không khớp phương tiện đã đăng ký.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Thẻ RFID không tồn tại hoặc đã bị vô hiệu hoá.',
+  })
+  @ApiResponse({
+    status: 422,
+    description:
+      'Chủ thẻ chưa đăng ký phương tiện nào, hoặc không nhận diện được biển số với độ tin cậy đủ cao.',
+  })
+  checkinByCard(
+    @Body() dto: CardCheckinDto,
+    @UploadedFile() image: Express.Multer.File,
+  ) {
+    return this.vehicleCheckinService.checkinByCard(dto, image);
+  }
+
+  @Public()
+  @Get('gate-config')
+  @ApiOperation({
+    summary: 'Cấu hình ngưỡng/timeout cho ESP32 cổng vào',
+    description:
+      'ESP32 điều khiển chính gọi endpoint này lúc boot để lấy ngưỡng cảm biến HC-SR04 và các ' +
+      'timeout liên quan đến barrier thay vì hardcode trong firmware.',
+  })
+  @ApiOkResponse({ type: GateConfigResponseDto })
+  getGateConfig(): GateConfigResponseDto {
+    return this.vehicleCheckinService.getGateConfig();
   }
 }

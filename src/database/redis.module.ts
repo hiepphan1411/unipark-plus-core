@@ -16,6 +16,8 @@ export const REDIS_CLIENT = 'REDIS_CLIENT';
         const client = new Redis({
           host: configService.get<string>('REDIS_HOST'),
           port: configService.get<number>('REDIS_PORT'),
+          username: configService.get<string>('REDIS_USER'),
+          password: configService.get<string>('REDIS_PASSWORD'),
           lazyConnect: false,
         });
 
