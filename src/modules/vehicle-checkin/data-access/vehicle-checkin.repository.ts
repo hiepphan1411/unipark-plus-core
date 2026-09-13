@@ -3,7 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Vehicle } from './vehicle.entity';
 import { ParkingSession } from './parking-session.entity';
-import { CheckinStatus } from '../util/vehicle-checkin.constants';
+import { RfidCard } from './rfid-card.entity';
+import { CameraConfig } from './camera-config.entity';
+import { CheckinStatus, CameraType } from '../util/vehicle-checkin.constants';
 
 @Injectable()
 export class VehicleCheckinRepository {
@@ -12,6 +14,10 @@ export class VehicleCheckinRepository {
     private readonly vehicleRepository: Repository<Vehicle>,
     @InjectRepository(ParkingSession)
     private readonly parkingSessionRepository: Repository<ParkingSession>,
+    @InjectRepository(RfidCard)
+    private readonly rfidCardRepository: Repository<RfidCard>,
+    @InjectRepository(CameraConfig)
+    private readonly cameraConfigRepository: Repository<CameraConfig>,
   ) {}
 
   findVehicleByPlate(plate: string): Promise<Vehicle | null> {
@@ -32,5 +38,40 @@ export class VehicleCheckinRepository {
 
   saveSession(session: ParkingSession): Promise<ParkingSession> {
     return this.parkingSessionRepository.save(session);
+  }
+
+  findActiveCardByUid(cardUid: string): Promise<RfidCard | null> {
+    return this.rfidCardRepository.findOne({
+      where: { cardUid, isActive: true },
+    });
+  }
+
+  findCardByUid(cardUid: string): Promise<RfidCard | null> {
+    return this.rfidCardRepository.findOne({ where: { cardUid } });
+  }
+
+  saveCard(card: RfidCard): Promise<RfidCard> {
+    return this.rfidCardRepository.save(card);
+  }
+
+  findVehiclesByUserId(userId: number): Promise<Vehicle[]> {
+    return this.vehicleRepository.find({ where: { userId } });
+  }
+
+  async updateEntryConfirmedAt(
+    sessionId: string,
+    confirmedAt: Date,
+  ): Promise<void> {
+    await this.parkingSessionRepository.update(sessionId, {
+      entryConfirmedAt: confirmedAt,
+    });
+  }
+
+  findCameraByType(type: CameraType): Promise<CameraConfig | null> {
+    return this.cameraConfigRepository.findOne({ where: { type } });
+  }
+
+  saveCameraConfig(camera: CameraConfig): Promise<CameraConfig> {
+    return this.cameraConfigRepository.save(camera);
   }
 }

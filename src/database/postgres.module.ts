@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+function isPostgresSslEnabled(value: unknown): boolean {
+  return value === true || value === 'true' || value === '1';
+}
+
 @Module({
   imports: [
     TypeOrmModule.forRootAsync({
@@ -14,6 +18,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         username: configService.get<string>('POSTGRES_USER'),
         password: configService.get<string>('POSTGRES_PASSWORD'),
         database: configService.get<string>('POSTGRES_DB'),
+        ssl: isPostgresSslEnabled(configService.get('POSTGRES_SSL'))
+          ? { rejectUnauthorized: false }
+          : false,
         autoLoadEntities: true,
         // Khi start source ở môi trường development hoặc có TYPEORM_SYNC=true, TypeORM tự động mapping schema xuống DB
         synchronize:
