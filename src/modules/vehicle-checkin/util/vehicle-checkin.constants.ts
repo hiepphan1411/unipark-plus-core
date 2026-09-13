@@ -38,4 +38,5 @@ export const VEHICLE_CHECKIN_MQTT_TOPICS = {
   EXIT_RFID: 'unipark/gate/exit/rfid',
   ENTRY_BARRIER_COMMAND: 'unipark/gate/entry/barrier/command',
   ENTRY_BARRIER_STATUS: 'unipark/gate/entry/barrier/status',
+  ALERT_MANUAL_OVERRIDE: 'unipark/alert/manual-override',
 } as const;

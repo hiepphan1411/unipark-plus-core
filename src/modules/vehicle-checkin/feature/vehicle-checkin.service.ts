@@ -36,6 +36,8 @@ import {
   CardCheckinDto,
   CardCheckinResponseDto,
 } from '../dto/card-checkin.dto';
+import { ManualCheckinOverrideDto } from '../dto/manual-checkin-override.dto';
+import { ManualCheckoutOverrideDto } from '../dto/manual-checkout-override.dto';
 import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
 import { normalizePlate } from '../util/plate-normalizer.util';
 import {
@@ -52,11 +54,6 @@ type MatchOutcome =
   | { outcome: 'AI_LOW_CONFIDENCE' }
   | { outcome: 'PLATE_MISMATCH' }
   | { outcome: 'MATCHED'; session: ParkingSession; registeredPlate: string };
-
-/** ' 59f1-987.65 ' -> '59F1-987.65': bỏ khoảng trắng và viết hoa để so khớp biển số ổn định. */
-function normalizePlate(plate: string): string {
-  return plate.trim().toUpperCase().replace(/\s+/g, '');
-}
 
 @Injectable()
 export class VehicleCheckinService {
@@ -252,6 +249,97 @@ export class VehicleCheckinService {
           registeredPlate: result.registeredPlate,
         };
     }
+  }
+
+  /**
+   * Check-in thủ công: nhân viên tự xác nhận biển số bằng mắt (qua camera) khi AI đã từ
+   * chối quá nhiều lần, gõ tay biển số thay cho AI. Vẫn đối chiếu với các xe đã đăng ký của
+   * chủ thẻ (không bỏ qua bước xác thực quyền sở hữu, chỉ thay AI bằng mắt người).
+   * Không publish MQTT mở barrier - barrier đã được firmware mở ngay khi nhân viên bấm nút
+   * khẩn cấp tại cổng, độc lập với endpoint này (chỉ để ghi nhận dữ liệu).
+   */
+  async manualCheckinOverride(
+    dto: ManualCheckinOverrideDto,
+  ): Promise<CardCheckinResponseDto> {
+    const card = await this.vehicleCheckinRepository.findActiveCardByUid(
+      dto.cardUid,
+    );
+    if (!card) {
+      throw new NotFoundException(VehicleCheckinErrorMessage.CARD_NOT_FOUND);
+    }
+
+    const vehicles = await this.vehicleCheckinRepository.findVehiclesByUserId(
+      card.userId,
+    );
+    if (vehicles.length === 0) {
+      throw new UnprocessableEntityException(
+        VehicleCheckinErrorMessage.NO_REGISTERED_VEHICLE,
+      );
+    }
+
+    const normalizedTyped = normalizePlate(dto.plate);
+    const matchedVehicle = vehicles.find(
+      (vehicle) => normalizePlate(vehicle.plate) === normalizedTyped,
+    );
+    if (!matchedVehicle) {
+      throw new ForbiddenException(VehicleCheckinErrorMessage.PLATE_MISMATCH);
+    }
+
+    const session = new ParkingSession();
+    session.vehicleId = matchedVehicle.id;
+    session.userId = card.userId;
+    session.entryPlate = dto.plate;
+    session.entryImage = null;
+    session.exitPlate = null;
+    session.exitImage = null;
+    session.exitTime = null;
+    session.feeToBePaid = null;
+    session.cardUid = card.cardUid;
+    session.status = CheckinStatus.CHECKED_IN;
+
+    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    this.logger.warn(
+      `[MANUAL OVERRIDE] Check-in thu cong the ${card.cardUid}, bien so nhan vien nhap: ${dto.plate}`,
+    );
+    return {
+      ...toParkingSessionResponseDto(saved),
+      registeredPlate: matchedVehicle.plate,
+    };
+  }
+
+  /**
+   * Check-out thủ công: tương tự manualCheckinOverride nhưng cho chiều ra - tìm xe theo
+   * biển số nhân viên nhập, đóng phiên gửi xe đang mở của xe đó. Chưa tính phí (chưa có quy
+   * tắc tính phí nào được định nghĩa trong hệ thống).
+   */
+  async manualCheckoutOverride(
+    dto: ManualCheckoutOverrideDto,
+  ): Promise<ParkingSessionResponseDto> {
+    const normalized = normalizePlate(dto.plate);
+    const vehicle =
+      await this.vehicleCheckinRepository.findVehicleByNormalizedPlate(
+        normalized,
+      );
+    if (!vehicle) {
+      throw new NotFoundException(VehicleCheckinErrorMessage.VEHICLE_NOT_FOUND);
+    }
+
+    const session =
+      await this.vehicleCheckinRepository.findActiveSessionByVehicleId(
+        vehicle.id,
+      );
+    if (!session) {
+      throw new NotFoundException(VehicleCheckinErrorMessage.SESSION_NOT_FOUND);
+    }
+
+    session.status = CheckinStatus.CHECKED_OUT;
+    session.exitPlate = dto.plate;
+    session.exitTime = new Date();
+    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    this.logger.warn(
+      `[MANUAL OVERRIDE] Check-out thu cong xe ${vehicle.plate} (session ${session.id})`,
+    );
+    return toParkingSessionResponseDto(saved);
   }
 
   /**

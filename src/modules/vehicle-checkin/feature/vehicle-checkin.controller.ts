@@ -36,6 +36,8 @@ import {
   CardCheckinDto,
   CardCheckinResponseDto,
 } from '../dto/card-checkin.dto';
+import { ManualCheckinOverrideDto } from '../dto/manual-checkin-override.dto';
+import { ManualCheckoutOverrideDto } from '../dto/manual-checkout-override.dto';
 import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
 import { Public } from '../../../common/decorators/public.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -235,6 +237,60 @@ export class VehicleCheckinController {
     @UploadedFile() image: Express.Multer.File,
   ) {
     return this.vehicleCheckinService.checkinByCard(dto, image);
+  }
+
+  @Public()
+  @Post('checkin/manual-override')
+  @ApiOperation({
+    summary: 'Check-in thủ công (nhân viên xác nhận biển số bằng mắt)',
+    description:
+      'Dùng khi khách quẹt thẻ quá 3 lần mà AI không nhận diện được biển số. Nhân viên quan ' +
+      'sát camera, tự xác nhận biển số rồi bấm nút khẩn cấp tại cổng để mở barrier ngay ' +
+      '(không qua endpoint này), sau đó gọi endpoint này để ghi nhận biển số nhập tay. Vẫn ' +
+      'đối chiếu với các xe đã đăng ký của chủ thẻ, chỉ thay bước AI bằng mắt người.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Đã ghi nhận phiên check-in với biển số nhập tay.',
+    type: CardCheckinResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Biển số nhập tay không khớp phương tiện đã đăng ký.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Thẻ RFID không tồn tại hoặc đã bị vô hiệu hoá.',
+  })
+  @ApiResponse({
+    status: 422,
+    description: 'Chủ thẻ chưa đăng ký phương tiện nào.',
+  })
+  manualCheckinOverride(@Body() dto: ManualCheckinOverrideDto) {
+    return this.vehicleCheckinService.manualCheckinOverride(dto);
+  }
+
+  @Public()
+  @Post('checkout/manual-override')
+  @ApiOperation({
+    summary: 'Check-out thủ công (nhân viên xác nhận biển số bằng mắt)',
+    description:
+      'Dùng khi khách quẹt thẻ quá 3 lần mà AI không nhận diện được biển số lúc ra. Nhân ' +
+      'viên xác nhận biển số bằng mắt, bấm nút khẩn cấp cổng ra để mở barrier ngay (không ' +
+      'qua endpoint này), sau đó gọi endpoint này để đóng phiên gửi xe đang mở.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Đã đóng phiên gửi xe (chuyển CHECKED_OUT).',
+    type: ParkingSessionResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy xe theo biển số, hoặc xe không có phiên gửi đang mở.',
+  })
+  manualCheckoutOverride(@Body() dto: ManualCheckoutOverrideDto) {
+    return this.vehicleCheckinService.manualCheckoutOverride(dto);
   }
 
   @Public()

@@ -24,6 +24,20 @@ export class VehicleCheckinRepository {
     return this.vehicleRepository.findOne({ where: { plate } });
   }
 
+  /** Tìm xe theo biển số đã chuẩn hoá - dùng cho check-out thủ công (nhân viên gõ tay có thể
+   * khác định dạng lưu trong DB, vd thiếu dấu "-"/"."). */
+  findVehicleByNormalizedPlate(
+    normalizedPlate: string,
+  ): Promise<Vehicle | null> {
+    return this.vehicleRepository
+      .createQueryBuilder('vehicle')
+      .where(
+        `UPPER(REGEXP_REPLACE(vehicle.plate, '[^A-Za-z0-9]', '', 'g')) = :normalizedPlate`,
+        { normalizedPlate },
+      )
+      .getOne();
+  }
+
   saveVehicle(vehicle: Vehicle): Promise<Vehicle> {
     return this.vehicleRepository.save(vehicle);
   }
@@ -71,10 +85,6 @@ export class VehicleCheckinRepository {
 
   saveCard(card: RfidCard): Promise<RfidCard> {
     return this.rfidCardRepository.save(card);
-  }
-
-  findVehiclesByUserId(userId: number): Promise<Vehicle[]> {
-    return this.vehicleRepository.find({ where: { userId } });
   }
 
   async updateEntryConfirmedAt(

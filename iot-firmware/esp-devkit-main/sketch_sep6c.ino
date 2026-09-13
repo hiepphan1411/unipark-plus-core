@@ -99,8 +99,16 @@ const int TONG_SO_CHO = 5;
 const int ledPins[TONG_SO_CHO] = {25, 21, 22, 15, 2};
 bool trangThaiO[TONG_SO_CHO] = {false};
 
-// ===== Nút khẩn cấp =====
-#define BTN_KHAN_CAP 12
+// ===== Nut khan cap: 2 nut rieng cho cong vao (checkin) va cong ra (checkout) =====
+// Nut khan cap dung khi khach quet the qua 3 lan ma AI khong nhan dien duoc bien so - nhan
+// vien tu quan sat camera xac nhan bang mat roi bam nut de mo barrier ngay tai cho (khong
+// cho AI/Backend nua), sau do nhap tay bien so vao he thong rieng (xem endpoint
+// /vehicle-checkin/checkin/manual-override va /checkout/manual-override).
+#define BTN_KHAN_CAP_VAO 12 // GND + D12 (da noi san)
+#define BTN_KHAN_CAP_RA  16 // GND + RX2 (= GPIO16), du phong TX2 (= GPIO17) neu khong an
+const unsigned long CHU_KY_CHONG_DOI_PHIM_MS = 800; // chong nhan lap lai do giu nut lau
+unsigned long lanNhanNutKhanCapVaoCuoi = 0;
+unsigned long lanNhanNutKhanCapRaCuoi = 0;
 
 int soChoTrong = TONG_SO_CHO;
 unsigned long lanLogChoTheCuoi = 0;
@@ -561,7 +569,8 @@ void setup() {
 
   pinMode(TRIG_VAO, OUTPUT); pinMode(ECHO_VAO, INPUT);
   pinMode(TRIG_RA, OUTPUT);  pinMode(ECHO_RA, INPUT);
-  pinMode(BTN_KHAN_CAP, INPUT_PULLUP);
+  pinMode(BTN_KHAN_CAP_VAO, INPUT_PULLUP);
+  pinMode(BTN_KHAN_CAP_RA, INPUT_PULLUP);
 
   for (int i = 0; i < TONG_SO_CHO; i++) {
     pinMode(ledPins[i], OUTPUT);
@@ -654,11 +663,28 @@ void loop() {
     lanLogChoTheCuoi = millis();
   }
 
-  // ----- Nút khẩn cấp -----
-  if (digitalRead(BTN_KHAN_CAP) == LOW) {
-    Serial.println(">>> NUT KHAN CAP duoc nhan => bao ve can can thiep thu cong");
-    guiMqtt(TOPIC_ALERT_MANUAL_OVERRIDE, "{\"reason\":\"emergency_button\"}");
-    delay(500);
+  // ----- Nut khan cap CONG VAO: mo barrier ngay tai cho, bo qua cho AI/BE -----
+  if (millis() - lanNhanNutKhanCapVaoCuoi > CHU_KY_CHONG_DOI_PHIM_MS &&
+      digitalRead(BTN_KHAN_CAP_VAO) == LOW) {
+    lanNhanNutKhanCapVaoCuoi = millis();
+    Serial.println(">>> NUT KHAN CAP CONG VAO - nhan vien da xac nhan bang mat, mo barrier ngay");
+    guiMqtt(TOPIC_ALERT_MANUAL_OVERRIDE, "{\"reason\":\"emergency_button\",\"gate\":\"entry\"}");
+
+    if (trangThaiCongVao == CONG_VAO_RANH) {
+      sessionIdDuocDuyet = "";
+      trangThaiCongVao = CONG_VAO_DANG_MO; // tai dung logic mo + HC-SR04 + tre 5s da co san
+    } else {
+      Serial.println("Cong vao dang ban, khong the mo thu cong luc nay.");
+    }
+  }
+
+  // ----- Nut khan cap CONG RA: mo barrier ngay tai cho -----
+  if (millis() - lanNhanNutKhanCapRaCuoi > CHU_KY_CHONG_DOI_PHIM_MS &&
+      digitalRead(BTN_KHAN_CAP_RA) == LOW) {
+    lanNhanNutKhanCapRaCuoi = millis();
+    Serial.println(">>> NUT KHAN CAP CONG RA - nhan vien da xac nhan bang mat, mo barrier ngay");
+    guiMqtt(TOPIC_ALERT_MANUAL_OVERRIDE, "{\"reason\":\"emergency_button\",\"gate\":\"exit\"}");
+    xuLyCongRaSauKhiQuetThe(); // giu nguyen ham cu, delay(1500) co dinh
   }
 
   // ----- Đọc cảm biến siêu âm định kỳ (log tham khảo, tách biệt với logic đóng barrier ở trên) -----

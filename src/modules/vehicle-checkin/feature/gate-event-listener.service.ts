@@ -14,6 +14,11 @@ interface RfidScannedPayload {
   cardUid?: string;
 }
 
+interface ManualOverridePayload {
+  gate?: string;
+  reason?: string;
+}
+
 @Injectable()
 export class GateEventListenerService implements OnModuleInit {
   private readonly logger = new Logger(GateEventListenerService.name);
@@ -46,6 +51,16 @@ export class GateEventListenerService implements OnModuleInit {
             this.logger.error(
               `Loi xu ly xac nhan dong barrier: ${error.message}`,
             ),
+        );
+      },
+    );
+
+    this.mqttService.subscribe(
+      VEHICLE_CHECKIN_MQTT_TOPICS.ALERT_MANUAL_OVERRIDE,
+      (payload) => {
+        const { gate, reason } = payload as ManualOverridePayload;
+        this.logger.warn(
+          `[MANUAL OVERRIDE] Nut khan cap cong ${gate ?? '?'} duoc bam (${reason ?? 'khong ro ly do'})`,
         );
       },
     );
