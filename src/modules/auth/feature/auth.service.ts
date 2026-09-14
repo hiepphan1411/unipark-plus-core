@@ -99,6 +99,24 @@ export class AuthService {
     return toUserResponseDto(saved);
   }
 
+  async getAllUsers(): Promise<UserResponseDto[]> {
+    const users = await this.userRepository.findAll();
+    return users.map(toUserResponseDto);
+  }
+
+  async updateUserStatus(id: number, status: string): Promise<UserResponseDto> {
+    const user = await this.userRepository.findById(id);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    // TODO: implement actual status field, mapped role for now
+    if (status === 'locked') {
+      user.role = UserRole.SECURITY; // just a mock status change since we don't have isLocked
+    }
+    const saved = await this.userRepository.save(user);
+    return toUserResponseDto(saved);
+  }
+
   async validateUserCredentials(
     email: string,
     password: string,

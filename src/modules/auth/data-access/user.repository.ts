@@ -66,4 +66,8 @@ export class UserRepository {
       return manager.save(user);
     });
   }
+
+  findAll(): Promise<User[]> {
+    return this.repository.find({ order: { id: 'DESC' } });
+  }
 }

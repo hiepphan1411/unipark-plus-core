@@ -103,4 +103,28 @@ export class VehicleCheckinRepository {
   saveCameraConfig(camera: CameraConfig): Promise<CameraConfig> {
     return this.cameraConfigRepository.save(camera);
   }
+
+  findActiveSessions(): Promise<ParkingSession[]> {
+    return this.parkingSessionRepository.find({
+      where: { status: CheckinStatus.CHECKED_IN },
+      order: { entryTime: 'DESC' },
+    });
+  }
+
+  findSessionHistory(): Promise<ParkingSession[]> {
+    return this.parkingSessionRepository.find({
+      where: { status: CheckinStatus.CHECKED_OUT },
+      order: { exitTime: 'DESC' },
+      take: 100, // Giới hạn 100 bản ghi gần nhất
+    });
+  }
+
+  findActiveGuestSessions(): Promise<ParkingSession[]> {
+    // Khách vãng lai có userId = null
+    const { IsNull } = require('typeorm');
+    return this.parkingSessionRepository.find({
+      where: { status: CheckinStatus.CHECKED_IN, userId: IsNull() },
+      order: { entryTime: 'DESC' },
+    });
+  }
 }

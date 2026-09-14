@@ -42,6 +42,8 @@ import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
 import { Public } from '../../../common/decorators/public.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UserRole } from '../../auth/util/auth.constants';
 
 @ApiTags('Vehicle & Checkin')
 @Controller('vehicle-checkin')
@@ -304,5 +306,48 @@ export class VehicleCheckinController {
   @ApiOkResponse({ type: GateConfigResponseDto })
   getGateConfig(): GateConfigResponseDto {
     return this.vehicleCheckinService.getGateConfig();
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.SECURITY)
+  @Get('parking-sessions/active')
+  @ApiOperation({ summary: 'Lấy danh sách các xe đang đỗ trong bãi' })
+  getActiveSessions() {
+    return this.vehicleCheckinService.getActiveSessions();
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.SECURITY)
+  @Get('parking-sessions/history')
+  @ApiOperation({ summary: 'Lấy lịch sử xe ra vào bãi' })
+  getSessionHistory() {
+    return this.vehicleCheckinService.getSessionHistory();
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.SECURITY)
+  @Get('guest/active')
+  @ApiOperation({ summary: 'Lấy danh sách khách vãng lai đang đỗ' })
+  getActiveGuests() {
+    return this.vehicleCheckinService.getActiveGuests();
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Get('camera-config')
+  @ApiOperation({ summary: 'Quản lý cấu hình camera' })
+  getCameraConfig() {
+    return [
+      { id: 1, cameraId: 'CAM-IN-01', ipAddress: '192.168.1.101', role: 'entry', status: 'online', angleThreshold: null },
+      { id: 2, cameraId: 'CAM-OUT-01', ipAddress: '192.168.1.102', role: 'exit', status: 'online', angleThreshold: null },
+      { id: 3, cameraId: 'CAM-SURV-01', ipAddress: '192.168.1.103', role: 'surveillance', status: 'offline', angleThreshold: 15 },
+    ];
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Get('rfid-cards')
+  @ApiOperation({ summary: 'Quản lý thẻ RFID' })
+  getRfidCards() {
+    return [
+      { id: 1, rfidUid: 'E2000019', ownerType: 'student', ownerName: 'Nguyễn Văn A', status: 'active', issuedAt: '2026-01-10', lastUsed: '2026-09-14 07:30' },
+      { id: 2, rfidUid: 'E2000020', ownerType: 'guest', ownerName: null, status: 'available', issuedAt: '2026-02-15', lastUsed: null },
+      { id: 3, rfidUid: 'E2000021', ownerType: 'lecturer', ownerName: 'Lê Văn C', status: 'locked', issuedAt: '2025-11-20', lastUsed: '2026-08-30 17:00' },
+    ];
   }
 }

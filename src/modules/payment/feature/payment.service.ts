@@ -282,8 +282,8 @@ export class PaymentService {
 
   async getTransactionHistory(
     userId: number,
-    page: number,
-    limit: number,
+    page: number = 1,
+    limit: number = 10,
   ): Promise<PaginatedTransactionsResponseDto> {
     const wallet = await this.walletRepository.findOrCreateByUserId(userId);
     const [items, total] =
@@ -293,6 +293,16 @@ export class PaymentService {
         limit,
       );
     return { items: items.map(toTransactionResponseDto), page, limit, total };
+  }
+
+  async getAllTransactions(page: number = 1, limit: number = 10): Promise<any> {
+    const [items, total] = await this.transactionRepository.findAllPaginated(page, limit);
+    return {
+      items: items.map(toTransactionResponseDto),
+      page,
+      limit,
+      total,
+    };
   }
 
   // Logic dùng chung cho trừ ví checkout (4.2) và mua gói (4.4): khóa dòng ví bằng

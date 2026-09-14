@@ -13,6 +13,10 @@ import { PaymentModule } from './modules/payment/payment.module';
 import { ReputationModule } from './modules/reputation/reputation.module';
 import { GuestModule } from './modules/guest/guest.module';
 import { NotificationModule } from './modules/notification/notification.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { ConfigModule as AppConfigModule } from './modules/config/config.module';
+import { SecurityModule } from './modules/security/security.module';
+import { SystemModule } from './modules/system/system.module';
 
 @Module({
   imports: [
@@ -32,6 +36,10 @@ import { NotificationModule } from './modules/notification/notification.module';
     ReputationModule,
     GuestModule,
     NotificationModule,
+    DashboardModule,
+    AppConfigModule,
+    SecurityModule,
+    SystemModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -669,6 +669,29 @@ export class AuthController {
     });
   }
 
+  @ApiBearerAuth('access-token')
+  @Get('users')
+  @Roles(UserRole.ADMIN, UserRole.SECURITY)
+  @ApiOperation({
+    summary: 'Lấy danh sách người dùng',
+  })
+  getUsers() {
+    return this.authService.getAllUsers();
+  }
+
+  @ApiBearerAuth('access-token')
+  @Patch('users/:id/status')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Cập nhật trạng thái người dùng',
+  })
+  updateUserStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { status: string },
+  ) {
+    return this.authService.updateUserStatus(id, body.status);
+  }
+
   private clearAuthCookies(res: Response): void {
     const accessCookieName = this.configService.get<string>(
       'ACCESS_TOKEN_COOKIE_NAME',

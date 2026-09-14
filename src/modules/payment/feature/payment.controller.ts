@@ -24,6 +24,8 @@ import {
 import { Public } from '../../../common/decorators/public.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UserRole } from '../../auth/util/auth.constants';
 
 @ApiTags('Payment')
 @Controller('payment')
@@ -156,6 +158,21 @@ export class PaymentController {
       query.page,
       query.limit,
     );
+  }
+
+  @ApiBearerAuth('access-token')
+  @Roles(UserRole.ADMIN, UserRole.SECURITY)
+  @Get('admin/transactions')
+  @ApiOperation({
+    summary: 'Lịch sử tất cả giao dịch (Dành cho Admin/Guard)',
+    description: 'Phân trang, sắp xếp theo thời gian tạo giảm dần.',
+  })
+  @ApiOkResponse({
+    description: 'Danh sách toàn bộ giao dịch có phân trang.',
+    type: PaginatedTransactionsResponseDto,
+  })
+  getAllTransactions(@Query() query: ListTransactionsQueryDto) {
+    return this.paymentService.getAllTransactions(query.page, query.limit);
   }
 
   // Dev-only: giả lập webhook SePay để test nạp tiền mà không cần chuyển khoản ngân hàng

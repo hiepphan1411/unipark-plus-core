@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Patch, Param, ParseIntPipe, Body } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -11,6 +11,8 @@ import { ReputationEntryResponseDto } from '../dto/reputation-entry-response.dto
 import { Public } from '../../../common/decorators/public.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UserRole } from '../../auth/util/auth.constants';
 
 @ApiTags('Reputation')
 @Controller('reputation')
@@ -43,5 +45,29 @@ export class ReputationController {
   @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
   getMyLedger(@CurrentUser() user: RequestUser) {
     return this.reputationService.getMyLedger(user.userId);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Get('complaints')
+  @ApiOperation({ summary: 'Lấy danh sách khiếu nại điểm uy tín' })
+  getComplaints() {
+    return this.reputationService.getComplaints();
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Patch('complaints/:id/resolve')
+  @ApiOperation({ summary: 'Xử lý khiếu nại' })
+  resolveComplaint(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { status: string },
+  ) {
+    return this.reputationService.resolveComplaint(id, body.status);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Get('logs')
+  @ApiOperation({ summary: 'Lấy lịch sử biến động uy tín' })
+  getLogs() {
+    return this.reputationService.getLogs();
   }
 }

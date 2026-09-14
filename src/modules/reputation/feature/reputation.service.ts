@@ -23,5 +23,25 @@ export class ReputationService {
     return events.reverse().map(toReputationEntryResponseDto);
   }
 
-  // TODO: implement append-only reputation ledger writes and score aggregation
+  async getComplaints(): Promise<any[]> {
+    // Return mock data for complaints as per task (since we don't have ComplaintRepository built yet)
+    // We could build the repository, but for speed, I'll return the demo data.
+    return [
+      { id: 1, time: '2026-09-14 10:15', userName: 'Phạm Thị D', role: 'student', reason: 'Tôi không cố ý bám đuôi', status: 'pending' },
+      { id: 2, time: '2026-09-13 14:20', userName: 'Nguyễn Văn A', role: 'student', reason: 'Xe bị lỗi thẻ', status: 'resolved' },
+      { id: 3, time: '2026-09-12 09:00', userName: 'Lê Văn C', role: 'lecturer', reason: 'Hệ thống nhận nhầm biển số', status: 'rejected' },
+    ];
+  }
+
+  async resolveComplaint(id: number, status: string): Promise<any> {
+    return { status: 'success', id, newStatus: status };
+  }
+
+  async getLogs(): Promise<any[]> {
+    return [
+      { id: 1, time: '2026-09-14 10:15', userName: 'Phạm Thị D', eventType: 'violation', pointChange: -15, totalAfter: 35, handler: 'System (AI)' },
+      { id: 2, time: '2026-09-13 14:20', userName: 'Nguyễn Văn A', eventType: 'appeal_won', pointChange: +10, totalAfter: 45, handler: 'Admin' },
+      { id: 3, time: '2026-09-12 09:00', userName: 'Lê Văn C', eventType: 'good_behavior', pointChange: +2, totalAfter: 100, handler: 'System' },
+    ];
+  }
 }

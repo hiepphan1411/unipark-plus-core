@@ -507,4 +507,37 @@ export class VehicleCheckinService {
   }
 
   // TODO: implement checkout flow (exitTime/exitPlate/exitImage) driven by MQTT gate events
+
+  async getActiveSessions(): Promise<any[]> {
+    const sessions = await this.vehicleCheckinRepository.findActiveSessions();
+    return sessions.map(s => ({
+      id: s.id,
+      plate: s.entryPlate,
+      type: s.userId ? 'student' : 'guest', // Demo mapping
+      entryTime: s.entryTime,
+      status: s.status,
+    }));
+  }
+
+  async getSessionHistory(): Promise<any[]> {
+    const sessions = await this.vehicleCheckinRepository.findSessionHistory();
+    return sessions.map(s => ({
+      id: s.id,
+      plate: s.entryPlate,
+      type: s.userId ? 'student' : 'guest',
+      entryTime: s.entryTime,
+      exitTime: s.exitTime,
+      status: s.status,
+    }));
+  }
+
+  async getActiveGuests(): Promise<any[]> {
+    const sessions = await this.vehicleCheckinRepository.findActiveGuestSessions();
+    return sessions.map(s => ({
+      id: s.id,
+      plate: s.entryPlate,
+      entryTime: s.entryTime,
+      status: s.status,
+    }));
+  }
 }
