@@ -10,6 +10,7 @@ import { AuthService } from './auth.service';
 import { TokenService } from './token.service';
 import { OtpService } from './otp.service';
 import { EmailService } from './email.service';
+import { NotificationService } from '../../notification/feature/notification.service';
 import { UserRepository } from '../data-access/user.repository';
 import { TrustedDeviceRepository } from '../data-access/trusted-device.repository';
 import { LoginSessionRepository } from '../data-access/login-session.repository';
@@ -98,7 +99,10 @@ describe('AuthService', () => {
   let tokenService: jest.Mocked<
     Pick<
       TokenService,
-      'syncTokenVersionCache' | 'issueTokenPair' | 'invalidateAllSessions'
+      | 'syncTokenVersionCache'
+      | 'issueTokenPair'
+      | 'invalidateAllSessions'
+      | 'revokeRefreshToken'
     >
   >;
   let otpService: jest.Mocked<
@@ -113,6 +117,9 @@ describe('AuthService', () => {
       | 'sendPasswordChangedConfirmation'
       | 'sendNewDeviceLoginAlert'
     >
+  >;
+  let notificationService: jest.Mocked<
+    Pick<NotificationService, 'removeToken'>
   >;
 
   beforeEach(() => {
@@ -147,6 +154,7 @@ describe('AuthService', () => {
       syncTokenVersionCache: jest.fn(),
       issueTokenPair: jest.fn(),
       invalidateAllSessions: jest.fn(),
+      revokeRefreshToken: jest.fn(),
     };
     otpService = {
       generate: jest.fn().mockResolvedValue('123456'),
@@ -159,6 +167,9 @@ describe('AuthService', () => {
       sendNewDeviceLoginOtp: jest.fn(),
       sendPasswordChangedConfirmation: jest.fn(),
       sendNewDeviceLoginAlert: jest.fn(),
+    };
+    notificationService = {
+      removeToken: jest.fn().mockResolvedValue(true),
     };
 
     const configService = {
@@ -173,8 +184,48 @@ describe('AuthService', () => {
       tokenService as unknown as TokenService,
       otpService as unknown as OtpService,
       emailService as unknown as EmailService,
+      notificationService as unknown as NotificationService,
       configService,
     );
+  });
+
+  describe('logout', () => {
+    it('hủy FCM token của thiết bị rồi mới thu hồi refresh token', async () => {
+      await authService.logout(1, 'raw-refresh-token', 'fcm-token-1');
+
+      expect(notificationService.removeToken).toHaveBeenCalledWith(
+        1,
+        'fcm-token-1',
+      );
+      expect(tokenService.revokeRefreshToken).toHaveBeenCalledWith(
+        'raw-refresh-token',
+      );
+      // Thứ tự quan trọng: hủy token push trước, nếu ngược lại máy vừa đăng xuất vẫn nhận push.
+      const removeOrder =
+        notificationService.removeToken.mock.invocationCallOrder[0];
+      const revokeOrder =
+        tokenService.revokeRefreshToken.mock.invocationCallOrder[0];
+      expect(removeOrder).toBeLessThan(revokeOrder);
+    });
+
+    it('bỏ qua bước hủy push khi client không gửi fcmToken', async () => {
+      await authService.logout(1, 'raw-refresh-token');
+
+      expect(notificationService.removeToken).not.toHaveBeenCalled();
+      expect(tokenService.revokeRefreshToken).toHaveBeenCalledWith(
+        'raw-refresh-token',
+      );
+    });
+
+    it('không gọi revoke khi request không mang refresh token', async () => {
+      await authService.logout(1, null, 'fcm-token-1');
+
+      expect(notificationService.removeToken).toHaveBeenCalledWith(
+        1,
+        'fcm-token-1',
+      );
+      expect(tokenService.revokeRefreshToken).not.toHaveBeenCalled();
+    });
   });
 
   describe('register', () => {

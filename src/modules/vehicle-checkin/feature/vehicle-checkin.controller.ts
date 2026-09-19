@@ -9,6 +9,8 @@ import {
   Post,
   UploadedFile,
   UseInterceptors,
+  NotFoundException,
+  Query,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -137,6 +139,41 @@ export class VehicleCheckinController {
   ) {
     await this.vehicleCheckinService.removeMyVehicle(user.userId, vehicleId);
     return { status: 'ok' };
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get('sessions/current')
+  @ApiOperation({
+    summary: 'Lấy phiên đỗ xe hiện tại của tôi',
+    description: 'Trả về phiên gửi xe đang active (chưa check-out) của tài khoản đăng nhập.',
+  })
+  @ApiOkResponse({ description: 'Phiên gửi xe hiện tại.', type: ParkingSessionResponseDto })
+  @ApiNotFoundResponse({ description: 'Không có xe nào đang gửi.' })
+  async getMyCurrentSession(@CurrentUser() user: RequestUser) {
+    const session = await this.vehicleCheckinService.getMyCurrentSession(user.userId);
+    if (!session) {
+      throw new NotFoundException('Không có phiên gửi xe nào đang diễn ra');
+    }
+    return session;
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get('sessions/my-history')
+  @ApiOperation({
+    summary: 'Lịch sử đỗ xe của tôi',
+    description: 'Danh sách các lần gửi xe đã check-out, có phân trang.',
+  })
+  @ApiOkResponse({ description: 'Danh sách lịch sử gửi xe.' })
+  getMySessionHistory(
+    @CurrentUser() user: RequestUser,
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '10',
+  ) {
+    return this.vehicleCheckinService.getMySessionHistory(
+      user.userId,
+      parseInt(page, 10),
+      parseInt(limit, 10),
+    );
   }
 
   @Public()

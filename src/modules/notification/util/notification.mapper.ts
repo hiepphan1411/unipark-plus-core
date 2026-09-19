@@ -1,14 +1,16 @@
-import { NotificationLogDocument } from '../data-access/notification-log.schema';
+import { Notification } from '../data-access/notification.entity';
 import { NotificationResponseDto } from '../dto/notification-response.dto';
 
 export function toNotificationResponseDto(
-  log: NotificationLogDocument,
+  notification: Notification,
 ): NotificationResponseDto {
   return {
-    id: log._id.toString(),
-    recipientId: log.recipientId,
-    channel: log.channel,
-    message: log.message,
-    status: log.status,
+    id: notification.id,
+    type: notification.type,
+    title: notification.title,
+    body: notification.body,
+    data: notification.data ?? null,
+    isRead: notification.isRead,
+    createdAt: notification.createdAt,
   };
 }

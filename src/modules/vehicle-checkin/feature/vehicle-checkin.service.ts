@@ -540,4 +540,23 @@ export class VehicleCheckinService {
       status: s.status,
     }));
   }
+
+  async getMyCurrentSession(userId: number): Promise<ParkingSessionResponseDto | null> {
+    const session = await this.vehicleCheckinRepository.findCurrentSessionByUserId(userId);
+    return session ? toParkingSessionResponseDto(session) : null;
+  }
+
+  async getMySessionHistory(
+    userId: number,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<{ data: ParkingSessionResponseDto[]; total: number; page: number; limit: number }> {
+    const result = await this.vehicleCheckinRepository.findSessionHistoryByUserId(userId, page, limit);
+    return {
+      data: result.data.map(toParkingSessionResponseDto),
+      total: result.total,
+      page,
+      limit,
+    };
+  }
 }

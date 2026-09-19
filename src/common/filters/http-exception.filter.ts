@@ -8,10 +8,11 @@ import {
 import { Request, Response } from 'express';
 
 interface ErrorResponseBody {
-  statusCode: number;
-  message: string | string[];
-  timestamp: string;
-  path: string;
+  success: boolean;
+  code: number;
+  message: string;
+  data: null;
+  pagination: null;
 }
 
 function extractMessage(exception: unknown): string | string[] {
@@ -40,11 +41,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
+    const messageArrayOrString = extractMessage(exception);
+    const finalMessage = Array.isArray(messageArrayOrString) 
+      ? messageArrayOrString[0] // Lấy lỗi đầu tiên nếu là mảng
+      : messageArrayOrString;
+
     const body: ErrorResponseBody = {
-      statusCode,
-      message: extractMessage(exception),
-      timestamp: new Date().toISOString(),
-      path: request.url,
+      success: false,
+      code: statusCode,
+      message: finalMessage,
+      data: null,
+      pagination: null,
     };
 
     response.status(statusCode).json(body);

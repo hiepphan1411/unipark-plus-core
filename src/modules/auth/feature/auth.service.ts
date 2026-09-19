@@ -15,6 +15,7 @@ import { AuthFlowSessionRepository } from '../data-access/auth-flow-session.repo
 import { TokenService, TokenPair } from './token.service';
 import { OtpService } from './otp.service';
 import { EmailService } from './email.service';
+import { NotificationService } from '../../notification/feature/notification.service';
 import { User } from '../data-access/user.entity';
 import { UserResponseDto } from '../dto/user-response.dto';
 import { RegisterDto } from '../dto/register.dto';
@@ -64,6 +65,7 @@ export class AuthService {
     private readonly tokenService: TokenService,
     private readonly otpService: OtpService,
     private readonly emailService: EmailService,
+    private readonly notificationService: NotificationService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -207,6 +209,24 @@ export class AuthService {
     });
 
     return tokens;
+  }
+
+  /**
+   * Đăng xuất phiên hiện tại. Hủy FCM token của thiết bị TRƯỚC khi thu hồi refresh token:
+   * làm ngược lại thì token còn sót trong user_fcm_tokens và máy vừa đăng xuất vẫn nhận push của
+   * chủ cũ. Client không gửi kèm fcmToken (ví dụ Swagger, curl) thì bỏ qua bước này.
+   */
+  async logout(
+    userId: number,
+    rawRefreshToken: string | null,
+    fcmToken?: string,
+  ): Promise<void> {
+    if (fcmToken) {
+      await this.notificationService.removeToken(userId, fcmToken);
+    }
+    if (rawRefreshToken) {
+      await this.tokenService.revokeRefreshToken(rawRefreshToken);
+    }
   }
 
   async verifyEmail(dto: VerifyEmailDto): Promise<void> {

@@ -33,6 +33,7 @@ import { User } from '../data-access/user.entity';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
+import { LogoutDto } from '../dto/logout.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
 import { UserResponseDto } from '../dto/user-response.dto';
 import { ForgotPasswordDto } from '../dto/forgot-password.dto';
@@ -400,7 +401,10 @@ export class AuthController {
     description: 'Đã gửi OTP tới email đăng ký.',
     type: StartRegistrationResponseDto,
   })
-  @ApiResponse({ status: 409, description: 'Email đã được đăng ký và xác thực.' })
+  @ApiResponse({
+    status: 409,
+    description: 'Email đã được đăng ký và xác thực.',
+  })
   @ApiTooManyRequestsResponse({
     description: 'Vượt quá giới hạn 5 lần / 15 phút.',
   })
@@ -566,14 +570,22 @@ export class AuthController {
   @Post('logout')
   @ApiOperation({
     summary: 'Đăng xuất phiên hiện tại',
-    description: 'Đưa refresh token hiện tại vào denylist và xóa cookie.',
+    description:
+      'Đưa refresh token hiện tại vào denylist và xóa cookie. Gửi kèm `fcmToken` thì hủy luôn đăng ký ' +
+      'nhận push của thiết bị này (tương đương DELETE /notifications/fcm-token).',
   })
   @ApiOkResponse({ description: 'Đăng xuất thành công.' })
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const rawToken = refreshTokenExtractor(req);
-    if (rawToken) {
-      await this.tokenService.revokeRefreshToken(rawToken);
-    }
+  async logout(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: LogoutDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.authService.logout(
+      user.userId,
+      refreshTokenExtractor(req),
+      dto.fcmToken,
+    );
     this.clearAuthCookies(res);
     return { status: 'ok' };
   }

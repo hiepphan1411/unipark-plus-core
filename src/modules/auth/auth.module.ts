@@ -26,6 +26,7 @@ import { LoginSessionRepository } from './data-access/login-session.repository';
 import { AuthFlowSessionRepository } from './data-access/auth-flow-session.repository';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
   imports: [
@@ -54,6 +55,9 @@ import { RolesGuard } from '../../common/guards/roles.guard';
     // (forgot-password, resend-verification-otp, login/verify-device-otp) override chặt hơn
     // qua @Throttle() ngay tại controller.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 20 }]),
+    // AuthService.logout() hủy FCM token của thiết bị vừa đăng xuất. Chiều phụ thuộc chỉ một hướng:
+    // NotificationModule không import AuthModule (tự đăng ký entity User để tránh phụ thuộc vòng).
+    NotificationModule,
   ],
   controllers: [AuthController],
   providers: [

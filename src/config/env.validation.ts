@@ -64,6 +64,15 @@ export const envValidationSchema = Joi.object({
   SMTP_APP_PASSWORD: Joi.string().required(),
   SMTP_FROM_NAME: Joi.string().default('UniPark+'),
 
+  // Firebase Cloud Messaging - xem firebase-fcm-setup-guide.md.
+  // Optional: thiếu file service account thì app vẫn chạy, chỉ tắt kênh push (thông báo in-app
+  // và WebSocket không bị ảnh hưởng) - nhờ vậy CI/máy dev chưa có key vẫn khởi động được.
+  GOOGLE_APPLICATION_CREDENTIALS: Joi.string().optional(),
+
+  // Notification
+  NOTIFICATION_RETENTION_DAYS: Joi.number().min(1).default(90),
+  NOTIFICATION_BALANCE_LOW_THRESHOLD: Joi.number().min(0).default(20000),
+
   // OTP (xác thực email, quên mật khẩu, thiết bị mới)
   OTP_HASH_SECRET: Joi.string().required(),
   OTP_EXPIRES_MINUTES: Joi.number().default(10),

@@ -7,10 +7,19 @@ import {
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
+export interface PaginationMeta {
+  currentPage: number;
+  pageSize: number;
+  totalPages: number;
+  totalItems: number;
+}
+
 export interface StandardResponse<T> {
-  statusCode: number;
+  success: boolean;
+  code: number;
   message: string;
   data: T;
+  pagination: PaginationMeta | null;
 }
 
 @Injectable()
@@ -26,8 +35,8 @@ export class TransformInterceptor<T>
 
     return next.handle().pipe(
       map((data) => {
-        // Nếu data đã có dạng chuẩn (ví dụ từ custom controller return), giữ nguyên
-        if (data && data.statusCode && data.data !== undefined) {
+        // Nếu data đã có dạng chuẩn (chứa success và code), giữ nguyên
+        if (data && data.success !== undefined && data.code !== undefined) {
           return data;
         }
 
@@ -36,10 +45,42 @@ export class TransformInterceptor<T>
           return data;
         }
 
+        let items = data;
+        let pagination: PaginationMeta | null = null;
+        const message = data?.message || 'Thành công';
+
+        // Xử lý phân trang nếu có items, total, page, limit
+        if (
+          data &&
+          typeof data === 'object' &&
+          Array.isArray(data.items) &&
+          typeof data.total === 'number' &&
+          typeof data.page === 'number' &&
+          typeof data.limit === 'number'
+        ) {
+          const { items: paginatedItems, total, page, limit, message: _m, ...rest } = data;
+          
+          pagination = {
+            currentPage: page,
+            pageSize: limit,
+            totalPages: Math.ceil(total / limit),
+            totalItems: total,
+          };
+          
+          // Gộp các thuộc tính bổ sung (nếu có, ví dụ unreadCount) vào data chung với items
+          items = Object.keys(rest).length > 0 ? { items: paginatedItems, ...rest } : paginatedItems;
+        } else if (data && data.message) {
+           // Loại bỏ message khỏi data object gốc nếu không phải phân trang
+           delete data.message;
+           items = data;
+        }
+
         return {
-          statusCode: response.statusCode,
-          message: data?.message || 'Success',
-          data: data?.message ? (delete data.message && data) : data,
+          success: true,
+          code: response.statusCode,
+          message: message,
+          data: items,
+          pagination,
         };
       }),
     );

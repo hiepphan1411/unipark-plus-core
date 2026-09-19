@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { envValidationSchema } from './config/env.validation';
@@ -26,6 +27,9 @@ import { SystemModule } from './modules/system/system.module';
       validationSchema: envValidationSchema,
       validationOptions: { abortEarly: false },
     }),
+    // Khởi động scheduler cho mọi @Cron() trong app - khai một lần ở gốc, module nghiệp vụ
+    // chỉ cần khai provider có @Cron() là được (xem NotificationCleanupCron).
+    ScheduleModule.forRoot(),
     PostgresModule,
     MongoModule,
     RedisModule,

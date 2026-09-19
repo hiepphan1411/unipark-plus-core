@@ -22,3 +22,7 @@ lerna-debug.log*
 # temp directory
 .temp
 .tmp
+
+# Firebase service account (chua private key - xem firebase-fcm-setup-guide.md)
+firebase-service-account.json
+*firebase-adminsdk*.json

@@ -1,17 +1,61 @@
 export const NOTIFICATION_MODULE_NAME = 'notification';
 
-export enum NotificationChannel {
-  PUSH = 'push',
-  EMAIL = 'email',
-  SMS = 'sms',
+/**
+ * Loại thông báo - client dùng giá trị này để chọn icon/màu và quyết định màn hình đích khi
+ * người dùng tap vào thông báo (kèm theo trường `data`).
+ */
+export enum NotificationType {
+  CHECKIN_SUCCESS = 'CHECKIN_SUCCESS',
+  CHECKOUT_SUCCESS = 'CHECKOUT_SUCCESS',
+  VIOLATION_DETECTED = 'VIOLATION_DETECTED',
+  VIOLATION_COMPLAINT_RESOLVED = 'VIOLATION_COMPLAINT_RESOLVED',
+  PAYMENT_TOPUP_SUCCESS = 'PAYMENT_TOPUP_SUCCESS',
+  PAYMENT_BALANCE_LOW = 'PAYMENT_BALANCE_LOW',
+  PACKAGE_EXPIRING = 'PACKAGE_EXPIRING',
+  PACKAGE_EXPIRED = 'PACKAGE_EXPIRED',
+  NEW_DEVICE_LOGIN = 'NEW_DEVICE_LOGIN',
+  SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
 }
 
-export enum NotificationStatus {
-  PENDING = 'pending',
-  SENT = 'sent',
-  FAILED = 'failed',
+/** Nền tảng của thiết bị đã đăng ký FCM token - client tự khai khi gửi token lên. */
+export enum DevicePlatform {
+  ANDROID = 'ANDROID',
+  IOS = 'IOS',
+  WEB = 'WEB',
 }
 
 export enum NotificationErrorMessage {
-  LOG_NOT_FOUND = 'Notification log not found',
+  NOTIFICATION_NOT_FOUND = 'Không tìm thấy thông báo',
 }
+
+/**
+ * Mã lỗi FCM cho biết token phía client đã vô hiệu (gỡ app, xóa dữ liệu, token hết hạn).
+ * Gặp các mã này thì xóa token khỏi DB, nếu không mỗi lần gửi push sau đó đều lỗi lặp lại.
+ *
+ * KHÔNG thêm `messaging/invalid-argument` vào đây: Firebase trả mã này cho cả trường hợp payload
+ * sai (ví dụ data chứa giá trị không phải string), khi đó mọi token trong lô đều báo lỗi giống nhau
+ * và sẽ xóa sạch thiết bị của user chỉ vì một bug ở phía Backend. Mã này vẫn được ghi log để theo dõi.
+ */
+export const FCM_INVALID_TOKEN_ERROR_CODES: readonly string[] = [
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token',
+];
+
+export const DEFAULT_NOTIFICATIONS_PAGE = 1;
+export const DEFAULT_NOTIFICATIONS_LIMIT = 20;
+export const MAX_NOTIFICATIONS_LIMIT = 100;
+
+export const NOTIFICATION_TITLE_MAX_LENGTH = 200;
+
+/** Số ngày giữ thông báo trước khi CronJob dọn - ghi đè bằng NOTIFICATION_RETENTION_DAYS. */
+export const DEFAULT_NOTIFICATION_RETENTION_DAYS = 90;
+
+/** Namespace + tên event WebSocket của kênh thông báo real-time. */
+export const NOTIFICATION_WS_NAMESPACE = '/ws/notification';
+export const NOTIFICATION_WS_EVENT = 'notification:new';
+
+/**
+ * Số user được xử lý đồng thời khi broadcast. Gửi hết một lượt cho vài nghìn user sẽ mở quá
+ * nhiều kết nối DB và request tới FCM cùng lúc; chia lô nhỏ đổi một chút thời gian lấy sự ổn định.
+ */
+export const NOTIFICATION_BROADCAST_CONCURRENCY = 25;

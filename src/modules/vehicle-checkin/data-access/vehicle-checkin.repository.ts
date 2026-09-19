@@ -127,4 +127,27 @@ export class VehicleCheckinRepository {
       order: { entryTime: 'DESC' },
     });
   }
+
+  findCurrentSessionByUserId(userId: number): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository.findOne({
+      where: { userId, status: CheckinStatus.CHECKED_IN },
+      order: { entryTime: 'DESC' },
+      relations: { vehicle: true }, // Might need vehicle info
+    });
+  }
+
+  async findSessionHistoryByUserId(
+    userId: number,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<{ data: ParkingSession[]; total: number }> {
+    const [data, total] = await this.parkingSessionRepository.findAndCount({
+      where: { userId, status: CheckinStatus.CHECKED_OUT },
+      order: { exitTime: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+      relations: { vehicle: true },
+    });
+    return { data, total };
+  }
 }
