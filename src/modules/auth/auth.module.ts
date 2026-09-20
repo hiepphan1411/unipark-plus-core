@@ -74,6 +74,6 @@ import { RolesGuard } from '../../common/guards/roles.guard';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [AuthService, TokenService],
+  exports: [AuthService, TokenService, UserRepository],
 })
 export class AuthModule {}

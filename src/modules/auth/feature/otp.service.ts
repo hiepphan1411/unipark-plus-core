@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { OtpCodeRepository } from '../data-access/otp-code.repository';
@@ -13,6 +13,8 @@ import {
 // PASSWORD_RESET, NEW_DEVICE_LOGIN) - dùng chung 1 nơi duy nhất, không lặp lại ở AuthService.
 @Injectable()
 export class OtpService {
+  private readonly logger = new Logger(OtpService.name);
+
   constructor(
     private readonly otpCodeRepository: OtpCodeRepository,
     private readonly configService: ConfigService,
@@ -34,6 +36,12 @@ export class OtpService {
       attemptCount: 0,
       used: false,
     });
+
+    if (this.configService.get<string>('NODE_ENV') !== 'production') {
+      this.logger.warn(
+        `[DEV] Generated OTP for userId=${userId} (${purpose}): ${otp}`,
+      );
+    }
 
     return otp;
   }

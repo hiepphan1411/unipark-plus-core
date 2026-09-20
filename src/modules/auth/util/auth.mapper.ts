@@ -2,6 +2,18 @@ import { User } from '../data-access/user.entity';
 import { UserResponseDto } from '../dto/user-response.dto';
 import { TrustedDevice } from '../data-access/trusted-device.entity';
 import { TrustedDeviceResponseDto } from '../dto/trusted-device-response.dto';
+import { AccountSearchResultDto } from '../dto/account-search-result.dto';
+
+export function toAccountSearchResultDto(user: User): AccountSearchResultDto {
+  return {
+    id: user.id,
+    userIdNumber: user.userIdNumber,
+    fullName: user.fullName,
+    email: user.email,
+    phoneNumber: user.phoneNumber,
+    role: user.role,
+  };
+}
 
 export function toUserResponseDto(user: User): UserResponseDto {
   return {

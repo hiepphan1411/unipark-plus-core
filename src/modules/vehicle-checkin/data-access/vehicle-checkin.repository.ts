@@ -24,6 +24,23 @@ export class VehicleCheckinRepository {
     return this.vehicleRepository.findOne({ where: { plate } });
   }
 
+  /** Tìm xe kèm chủ xe theo biển số đã chuẩn hoá - dùng cho màn giám sát cổng vào để hiển thị
+   * "chủ xe đã đăng ký biển số này" khi bảo vệ gõ/sửa biển số (cùng cách chuẩn hoá với
+   * findVehicleByNormalizedPlate vì đây cũng là biển số gõ tay/AI, có thể khác định dạng lưu
+   * trong DB). */
+  findVehicleByNormalizedPlateWithOwner(
+    normalizedPlate: string,
+  ): Promise<Vehicle | null> {
+    return this.vehicleRepository
+      .createQueryBuilder('vehicle')
+      .leftJoinAndSelect('vehicle.user', 'user')
+      .where(
+        `UPPER(REGEXP_REPLACE(vehicle.plate, '[^A-Za-z0-9]', '', 'g')) = :normalizedPlate`,
+        { normalizedPlate },
+      )
+      .getOne();
+  }
+
   /** Tìm xe theo biển số đã chuẩn hoá - dùng cho check-out thủ công (nhân viên gõ tay có thể
    * khác định dạng lưu trong DB, vd thiếu dấu "-"/"."). */
   findVehicleByNormalizedPlate(
@@ -83,8 +100,37 @@ export class VehicleCheckinRepository {
     return this.rfidCardRepository.findOne({ where: { cardUid } });
   }
 
+  /** Lấy thẻ kèm thông tin chủ thẻ hiện tại (nếu có) để kiểm tra xung đột khi gán. */
+  findCardByUidWithOwner(cardUid: string): Promise<RfidCard | null> {
+    return this.rfidCardRepository.findOne({
+      where: { cardUid },
+      relations: { user: true },
+    });
+  }
+
   saveCard(card: RfidCard): Promise<RfidCard> {
     return this.rfidCardRepository.save(card);
+  }
+
+  /** Xoá hẳn bản ghi thẻ - dùng cho chức năng "hủy thẻ" (thẻ mất được trả lại, hoặc vô hiệu hoá). */
+  async deleteCard(id: string): Promise<void> {
+    await this.rfidCardRepository.delete(id);
+  }
+
+  /** Vô hiệu hoá các thẻ active khác của cùng 1 người, giữ lại đúng thẻ vừa gán. */
+  async deactivateOtherActiveCards(
+    userId: number,
+    keepCardId: string,
+  ): Promise<void> {
+    await this.rfidCardRepository
+      .createQueryBuilder()
+      .update(RfidCard)
+      .set({ isActive: false })
+      .where('userId = :userId AND id != :keepCardId AND isActive = true', {
+        userId,
+        keepCardId,
+      })
+      .execute();
   }
 
   async updateEntryConfirmedAt(

@@ -12,6 +12,7 @@ interface ErrorResponseBody {
   message: string | string[];
   timestamp: string;
   path: string;
+  [key: string]: unknown;
 }
 
 function extractMessage(exception: unknown): string | string[] {
@@ -28,6 +29,27 @@ function extractMessage(exception: unknown): string | string[] {
   return message ?? exception.message;
 }
 
+/**
+ * Giữ lại các field phụ ngoài statusCode/message (vd errorCode/currentOwner của
+ * ConflictException gán thẻ RFID) - đa số exception chỉ truyền message nên hàm này
+ * trả object rỗng, không đổi hành vi của các endpoint khác.
+ */
+function extractExtraFields(exception: unknown): Record<string, unknown> {
+  if (!(exception instanceof HttpException)) {
+    return {};
+  }
+
+  const response = exception.getResponse();
+  if (typeof response !== 'object' || response === null) {
+    return {};
+  }
+
+  const rest = { ...(response as Record<string, unknown>) };
+  delete rest.statusCode;
+  delete rest.message;
+  return rest;
+}
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -41,6 +63,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const body: ErrorResponseBody = {
+      ...extractExtraFields(exception),
       statusCode,
       message: extractMessage(exception),
       timestamp: new Date().toISOString(),
