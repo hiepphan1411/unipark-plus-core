@@ -31,6 +31,10 @@ export enum VehicleCheckinErrorMessage {
   CARD_NOT_FOUND = 'Thẻ RFID không tồn tại hoặc đã bị vô hiệu hoá',
   NO_REGISTERED_VEHICLE = 'Chủ thẻ chưa đăng ký phương tiện nào',
   PLATE_MISMATCH = 'Biển số nhận diện không khớp với phương tiện đã đăng ký',
+  CARD_ALREADY_OWNED = 'Thẻ này đang được gán cho một tài khoản khác',
+  ACCOUNT_NOT_FOUND_OR_DELETED = 'Không tìm thấy tài khoản hoặc tài khoản đã bị xoá',
+  CARD_UID_NOT_FOUND = 'Không tìm thấy thẻ RFID với UID này',
+  PLATE_RECOGNITION_FAILED = 'Không nhận diện được biển số đủ tin cậy sau nhiều lần thử, vui lòng chụp lại ảnh rõ nét hơn',
 }
 
 export const VEHICLE_CHECKIN_MQTT_TOPICS = {

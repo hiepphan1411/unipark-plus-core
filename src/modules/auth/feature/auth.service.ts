@@ -24,6 +24,7 @@ import { ChangePasswordDto } from '../dto/change-password.dto';
 import { VerifyEmailDto } from '../dto/verify-email.dto';
 import { TrustedDeviceResponseDto } from '../dto/trusted-device-response.dto';
 import { AccountLookupResponseDto } from '../dto/account-lookup.dto';
+import { AccountSearchResultDto } from '../dto/account-search-result.dto';
 import {
   CompletePasswordResetDto,
   OtpSentResponseDto,
@@ -38,6 +39,7 @@ import {
 } from '../dto/registration-flow.dto';
 import {
   maskEmail,
+  toAccountSearchResultDto,
   toTrustedDeviceResponseDto,
   toUserResponseDto,
 } from '../util/auth.mapper';
@@ -323,6 +325,15 @@ export class AuthService {
         },
       ],
     };
+  }
+
+  /**
+   * Tìm tương đối tài khoản theo họ tên/email/SĐT trên 1 từ khoá - dùng cho màn bảo vệ
+   * gán thẻ RFID thủ công (auth.controller.ts GET /auth/search-accounts).
+   */
+  async searchAccounts(term: string): Promise<AccountSearchResultDto[]> {
+    const users = await this.userRepository.searchActiveAccounts(term.trim());
+    return users.map(toAccountSearchResultDto);
   }
 
   /** Gửi OTP đặt lại mật khẩu cho tài khoản vừa được chọn. */

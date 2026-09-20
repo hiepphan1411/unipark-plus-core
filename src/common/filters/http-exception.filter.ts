@@ -8,11 +8,12 @@ import {
 import { Request, Response } from 'express';
 
 interface ErrorResponseBody {
-  success: boolean;
-  code: number;
+  statusCode: number;
   message: string;
-  data: null;
-  pagination: null;
+  timestamp: string;
+  path: string;
+  errors?: string[];
+  [key: string]: unknown;
 }
 
 function extractMessage(exception: unknown): string | string[] {
@@ -29,6 +30,27 @@ function extractMessage(exception: unknown): string | string[] {
   return message ?? exception.message;
 }
 
+/**
+ * Giữ lại các field phụ ngoài statusCode/message (vd errorCode/currentOwner của
+ * ConflictException gán thẻ RFID) - đa số exception chỉ truyền message nên hàm này
+ * trả object rỗng, không đổi hành vi của các endpoint khác.
+ */
+function extractExtraFields(exception: unknown): Record<string, unknown> {
+  if (!(exception instanceof HttpException)) {
+    return {};
+  }
+
+  const response = exception.getResponse();
+  if (typeof response !== 'object' || response === null) {
+    return {};
+  }
+
+  const rest = { ...(response as Record<string, unknown>) };
+  delete rest.statusCode;
+  delete rest.message;
+  return rest;
+}
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -41,17 +63,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    const messageArrayOrString = extractMessage(exception);
-    const finalMessage = Array.isArray(messageArrayOrString) 
-      ? messageArrayOrString[0] // Lấy lỗi đầu tiên nếu là mảng
-      : messageArrayOrString;
+    const rawMessage = extractMessage(exception);
+    const isArray = Array.isArray(rawMessage);
+    const message = isArray ? rawMessage[0] : rawMessage;
 
     const body: ErrorResponseBody = {
-      success: false,
-      code: statusCode,
-      message: finalMessage,
-      data: null,
-      pagination: null,
+      ...extractExtraFields(exception),
+      statusCode,
+      message,
+      ...(isArray ? { errors: rawMessage } : {}),
+      timestamp: new Date().toISOString(),
+      path: request.url,
     };
 
     response.status(statusCode).json(body);

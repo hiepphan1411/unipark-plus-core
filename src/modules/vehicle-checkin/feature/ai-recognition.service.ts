@@ -53,7 +53,7 @@ export class AiRecognitionService {
         this.httpService.post<PlateRecognitionResult>(
           `${baseUrl}/api/v1/plate/recognize`,
           formData,
-          { timeout: 15000 },
+          { timeout: 30000 },
         ),
       );
       return response.data;
