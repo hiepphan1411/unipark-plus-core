@@ -57,6 +57,9 @@ export const envValidationSchema = Joi.object({
   SEPAY_BANK_BIN: Joi.string().required(),
   SEPAY_SANDBOX_MODE: Joi.boolean().default(true),
 
+  // Xác thực webhook nội bộ (AI Service -> /reputation/violation-webhook) qua header X-Internal-Key
+  INTERNAL_API_KEY: Joi.string().required(),
+
   // SMTP - xem email-smtp-setup-guide.md
   SMTP_HOST: Joi.string().required(),
   SMTP_PORT: Joi.number().port().default(587),

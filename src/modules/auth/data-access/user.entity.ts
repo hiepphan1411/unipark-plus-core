@@ -87,7 +87,7 @@ export class User {
   @Column({ name: 'status', type: 'varchar', default: UserStatus.ACTIVE })
   status!: UserStatus;
 
-  @Column({ name: 'reputation_point', type: 'int', default: 0 })
+  @Column({ name: 'reputation_point', type: 'int', default: 100 })
   reputationPoint!: number;
 
   // Alias tiếng Việt theo Class Diagram

@@ -1,47 +1,336 @@
-import { Injectable } from '@nestjs/common';
-import { ReputationRepository } from '../data-access/reputation.repository';
-import { ReputationEntryResponseDto } from '../dto/reputation-entry-response.dto';
-import { toReputationEntryResponseDto } from '../util/reputation.mapper';
-import { REPUTATION_MODULE_NAME } from '../util/reputation.constants';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, EntityManager } from 'typeorm';
+import { ReputationEvent } from '../data-access/reputation-event.entity';
+import { ReputationEventRepository } from '../data-access/reputation-event.repository';
+import { ReputationComplaintRepository } from '../data-access/reputation-complaint.repository';
+import { ReputationLookupRepository } from '../data-access/reputation-lookup.repository';
+import { GhiNhanSuKienDto } from '../dto/ghi-nhan-su-kien.dto';
+import { ViolationWebhookDto } from '../dto/violation-webhook.dto';
+import {
+  AdminReputationEventListResponseDto,
+  ReputationEventListResponseDto,
+} from '../dto/reputation-event-response.dto';
+import {
+  AdminUserScoreResponseDto,
+  ReputationSummaryResponseDto,
+} from '../dto/reputation-summary-response.dto';
+import {
+  ListReputationEventsQueryDto,
+  PaginationQueryDto,
+} from '../dto/reputation-query.dto';
+import {
+  ComplaintSource,
+  DIEM_ANH_HUONG,
+  DIEM_UY_TIN_TOI_THIEU,
+  EVENT_TYPES_REQUIRING_NOTE,
+  NHAN_SU_KIEN,
+  REPUTATION_MODULE_NAME,
+  ReputationErrorMessage,
+  ReputationEventType,
+  SUMMARY_WINDOW_DAYS,
+  SYSTEM_REVIEW_REASON,
+  VIOLATION_EVENT_TYPES,
+  VIOLATION_LEVEL_TO_EVENT,
+} from '../util/reputation.constants';
+import {
+  toAdminReputationEventResponseDto,
+  toReputationEventResponseDto,
+  toReputationStatusLabel,
+  toStaffComplaintResponseDto,
+} from '../util/reputation.mapper';
+import { NotificationService } from '../../notification/feature/notification.service';
+import { NotificationType } from '../../notification/util/notification.constants';
+import { ReputationGateway } from './reputation.gateway';
+
+export type GhiNhanSuKienParams = Omit<GhiNhanSuKienDto, 'nguoiXuLy'> & {
+  nguoiXuLy?: number | null;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class ReputationService {
-  constructor(private readonly reputationRepository: ReputationRepository) {}
+  private readonly logger = new Logger(ReputationService.name);
+
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly eventRepository: ReputationEventRepository,
+    private readonly complaintRepository: ReputationComplaintRepository,
+    private readonly lookupRepository: ReputationLookupRepository,
+    private readonly notificationService: NotificationService,
+    private readonly reputationGateway: ReputationGateway,
+  ) {}
 
   ping(): { status: string; module: string } {
     return { status: 'ok', module: REPUTATION_MODULE_NAME };
   }
 
-  /**
-   * Nhật ký uy tín của người đang đăng nhập, mới nhất lên đầu.
-   *
-   * Không trả kèm điểm tổng: điểm hiện tại nằm ở users.reputation_point và client đã có sẵn
-   * qua GET /auth/me - trả lại lần nữa ở đây dễ sinh ra hai nguồn sự thật lệch nhau.
-   */
-  async getMyLedger(userId: number): Promise<ReputationEntryResponseDto[]> {
-    const events = await this.reputationRepository.findByUserId(userId);
-    return events.reverse().map(toReputationEntryResponseDto);
+  // ---------------------------------------------------------------------------
+  // API nội bộ - VehicleCheckinModule, webhook AI gọi
+  // ---------------------------------------------------------------------------
+
+  // Ghi 1 sự kiện trong transaction riêng rồi mới báo cho user (không chặn transaction)
+  async ghiNhanSuKien(params: GhiNhanSuKienParams): Promise<ReputationEvent> {
+    const event = await this.runInTransaction((manager) =>
+      this.applyEvent(manager, params),
+    );
+    void this.notifyScoreChanged(event);
+    return event;
   }
 
-  async getComplaints(): Promise<any[]> {
-    // Return mock data for complaints as per task (since we don't have ComplaintRepository built yet)
-    // We could build the repository, but for speed, I'll return the demo data.
-    return [
-      { id: 1, time: '2026-09-14 10:15', userName: 'Phạm Thị D', role: 'student', reason: 'Tôi không cố ý bám đuôi', status: 'pending' },
-      { id: 2, time: '2026-09-13 14:20', userName: 'Nguyễn Văn A', role: 'student', reason: 'Xe bị lỗi thẻ', status: 'resolved' },
-      { id: 3, time: '2026-09-12 09:00', userName: 'Lê Văn C', role: 'lecturer', reason: 'Hệ thống nhận nhầm biển số', status: 'rejected' },
-    ];
+  // Nơi DUY NHẤT được đổi users.reputation_point - chạy trong transaction của caller
+  async applyEvent(
+    manager: EntityManager,
+    params: GhiNhanSuKienParams,
+  ): Promise<ReputationEvent> {
+    const note = params.ghiChu?.trim() || null;
+    if (EVENT_TYPES_REQUIRING_NOTE.includes(params.loaiSuKien) && !note) {
+      throw new BadRequestException(ReputationErrorMessage.NOTE_REQUIRED);
+    }
+
+    // Khóa dòng user: các lệnh ghi đồng thời cho cùng user sẽ chạy tuần tự
+    const user = await this.lookupRepository.lockUser(manager, params.userId);
+    if (!user) {
+      throw new NotFoundException(ReputationErrorMessage.USER_NOT_FOUND);
+    }
+
+    const impact = this.resolveImpact(params);
+    const pointsBefore = user.reputationPoint;
+    const pointsAfter = Math.max(DIEM_UY_TIN_TOI_THIEU, pointsBefore + impact);
+
+    const event = await this.eventRepository.create(manager, {
+      userId: params.userId,
+      eventType: params.loaiSuKien,
+      impactPoints: impact,
+      pointsBefore,
+      pointsAfter,
+      cameraId: params.cameraId ?? null,
+      evidenceUrl: params.anhMinhChung ?? null,
+      handledBy: params.nguoiXuLy ?? null,
+      note,
+      complaintId: params.khieuNaiId ?? null,
+    });
+    await this.lookupRepository.setReputationPoint(
+      manager,
+      params.userId,
+      pointsAfter,
+    );
+    return event;
   }
 
-  async resolveComplaint(id: number, status: string): Promise<any> {
-    return { status: 'success', id, newStatus: status };
+  private resolveImpact(params: GhiNhanSuKienParams): number {
+    if (params.loaiSuKien === ReputationEventType.COMPLAINT_ACCEPTED) {
+      return params.diemAnhHuong ?? 0;
+    }
+    return DIEM_ANH_HUONG[params.loaiSuKien];
   }
 
-  async getLogs(): Promise<any[]> {
-    return [
-      { id: 1, time: '2026-09-14 10:15', userName: 'Phạm Thị D', eventType: 'violation', pointChange: -15, totalAfter: 35, handler: 'System (AI)' },
-      { id: 2, time: '2026-09-13 14:20', userName: 'Nguyễn Văn A', eventType: 'appeal_won', pointChange: +10, totalAfter: 45, handler: 'Admin' },
-      { id: 3, time: '2026-09-12 09:00', userName: 'Lê Văn C', eventType: 'good_behavior', pointChange: +2, totalAfter: 100, handler: 'System' },
-    ];
+  // Không throw - NotificationService.send tự nuốt lỗi từng kênh
+  private async notifyScoreChanged(event: ReputationEvent): Promise<void> {
+    // Cộng điểm check-in sạch diễn ra mỗi lượt ra - không spam thông báo
+    if (event.eventType === ReputationEventType.CHECKIN_CLEAN) {
+      return;
+    }
+    const isRefund = event.eventType === ReputationEventType.COMPLAINT_ACCEPTED;
+    const delta = event.pointsAfter - event.pointsBefore;
+    try {
+      await this.notificationService.send({
+        userId: event.userId,
+        type: isRefund
+          ? NotificationType.VIOLATION_COMPLAINT_RESOLVED
+          : NotificationType.VIOLATION_DETECTED,
+        title: isRefund ? 'Đã hoàn điểm uy tín' : 'Điểm uy tín thay đổi',
+        body:
+          `${NHAN_SU_KIEN[event.eventType]}: ${delta >= 0 ? '+' : ''}${delta} điểm. ` +
+          `Điểm hiện tại: ${event.pointsAfter}.`,
+        data: { reputationEventId: event.id, eventType: event.eventType },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Gửi thông báo uy tín thất bại: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Webhook AI Service
+  // ---------------------------------------------------------------------------
+
+  async handleViolationWebhook(
+    dto: ViolationWebhookDto,
+  ): Promise<{ eventId: string; complaintId: string }> {
+    const userId = await this.resolveViolator(dto);
+    if (!(await this.lookupRepository.cameraExists(dto.cameraId))) {
+      throw new NotFoundException(ReputationErrorMessage.CAMERA_NOT_FOUND);
+    }
+
+    // Ghi vi phạm + phiếu chờ bảo vệ duyệt cùng 1 transaction để không có sự kiện "mồ côi"
+    const { event, complaint } = await this.runInTransaction(
+      async (manager) => {
+        const created = await this.applyEvent(manager, {
+          userId,
+          loaiSuKien: VIOLATION_LEVEL_TO_EVENT[dto.violationLevel],
+          cameraId: dto.cameraId,
+          anhMinhChung: dto.imageUrl,
+        });
+        const review = await this.complaintRepository.create(
+          {
+            userId,
+            originEventId: created.id,
+            source: ComplaintSource.SYSTEM_REVIEW,
+            reason: SYSTEM_REVIEW_REASON,
+            attachmentUrl: null,
+          },
+          manager,
+        );
+        return { event: created, complaint: review };
+      },
+    );
+
+    void this.notifyScoreChanged(event);
+    complaint.originEvent = event;
+    this.reputationGateway.emitViolation({
+      event: toAdminReputationEventResponseDto(event),
+      complaint: toStaffComplaintResponseDto(complaint),
+    });
+    return { eventId: event.id, complaintId: complaint.id };
+  }
+
+  private async resolveViolator(dto: ViolationWebhookDto): Promise<number> {
+    if (dto.userId !== undefined) {
+      return dto.userId;
+    }
+    if (dto.vehicleId === undefined) {
+      throw new BadRequestException(ReputationErrorMessage.TARGET_REQUIRED);
+    }
+    const ownerId = await this.lookupRepository.findVehicleOwnerId(
+      dto.vehicleId,
+    );
+    if (ownerId === null) {
+      throw new NotFoundException(
+        ReputationErrorMessage.VEHICLE_OWNER_NOT_FOUND,
+      );
+    }
+    return ownerId;
+  }
+
+  // ---------------------------------------------------------------------------
+  // SV/GV
+  // ---------------------------------------------------------------------------
+
+  async getMySummary(userId: number): Promise<ReputationSummaryResponseDto> {
+    const user = await this.lookupRepository.findUserById(userId);
+    if (!user) {
+      throw new NotFoundException(ReputationErrorMessage.USER_NOT_FOUND);
+    }
+    return this.buildSummary(userId, user.reputationPoint);
+  }
+
+  async getMyHistory(
+    userId: number,
+    query: PaginationQueryDto,
+  ): Promise<ReputationEventListResponseDto> {
+    const [events, total] = await this.eventRepository.findPage(
+      { userId },
+      query.page,
+      query.limit,
+    );
+    return {
+      items: events.map(toReputationEventResponseDto),
+      total,
+      page: query.page,
+      limit: query.limit,
+    };
+  }
+
+  private async buildSummary(
+    userId: number,
+    points: number,
+  ): Promise<ReputationSummaryResponseDto> {
+    const since = new Date(Date.now() - SUMMARY_WINDOW_DAYS * DAY_MS);
+    const counts = await this.eventRepository.countByTypeSince(
+      userId,
+      since,
+      VIOLATION_EVENT_TYPES,
+    );
+    return {
+      diemUyTin: points,
+      nhanTinhTrang: toReputationStatusLabel(points),
+      soNgayThongKe: SUMMARY_WINDOW_DAYS,
+      viPham: {
+        mucNhe: counts[ReputationEventType.VIOLATION_MINOR] ?? 0,
+        mucTrungBinh: counts[ReputationEventType.VIOLATION_MODERATE] ?? 0,
+        mucNghiemTrong: counts[ReputationEventType.VIOLATION_SEVERE] ?? 0,
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Admin - chỉ đọc
+  // ---------------------------------------------------------------------------
+
+  async listAllEvents(
+    query: ListReputationEventsQueryDto,
+  ): Promise<AdminReputationEventListResponseDto> {
+    const [events, total] = await this.eventRepository.findPage(
+      {
+        userId: query.userId,
+        eventType: query.loaiSuKien,
+        from: query.tuNgay,
+        to: query.denNgay,
+      },
+      query.page,
+      query.limit,
+    );
+    return {
+      items: events.map(toAdminReputationEventResponseDto),
+      total,
+      page: query.page,
+      limit: query.limit,
+    };
+  }
+
+  async getUserScore(
+    userId: number,
+    query: PaginationQueryDto,
+  ): Promise<AdminUserScoreResponseDto> {
+    const user = await this.lookupRepository.findUserById(userId);
+    if (!user) {
+      throw new NotFoundException(ReputationErrorMessage.USER_NOT_FOUND);
+    }
+    const summary = await this.buildSummary(userId, user.reputationPoint);
+    const lichSu = await this.listAllEvents({ ...query, userId });
+    return {
+      ...summary,
+      userId: user.id,
+      hoTen: user.fullName,
+      email: user.email,
+      lichSu,
+    };
+  }
+
+  // Complaint service dùng chung để xử lý khiếu nại + hoàn điểm trong 1 transaction
+  async runInTransaction<T>(
+    work: (manager: EntityManager) => Promise<T>,
+  ): Promise<T> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+    try {
+      const result = await work(queryRunner.manager);
+      await queryRunner.commitTransaction();
+      return result;
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
 }

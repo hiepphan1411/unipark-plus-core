@@ -9,5 +9,6 @@ import { SystemLogRepository } from './data-access/system-log.repository';
   imports: [TypeOrmModule.forFeature([SystemLogEntity])],
   controllers: [SystemController],
   providers: [SystemService, SystemLogRepository],
+  exports: [SystemService],
 })
 export class SystemModule {}
