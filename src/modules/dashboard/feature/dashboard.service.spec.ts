@@ -1,0 +1,122 @@
+import { BadRequestException } from '@nestjs/common';
+import { DashboardService } from './dashboard.service';
+import { DashboardQueryDto } from '../dto/dashboard-query.dto';
+import { DashboardRepository } from '../data-access/dashboard.repository';
+import { DASHBOARD_TIMEZONE } from '../util/dashboard.constants';
+
+describe('DashboardService', () => {
+  let repository: jest.Mocked<
+    Pick<
+      DashboardRepository,
+      | 'adminKpis'
+      | 'revenueByDay'
+      | 'trafficByDay'
+      | 'violationsByDay'
+      | 'memberReputationPoints'
+      | 'usersByRole'
+      | 'lowReputationUsers'
+      | 'guardKpis'
+      | 'hourlyTrafficToday'
+      | 'recentSessions'
+      | 'pendingReviews'
+    >
+  >;
+  let service: DashboardService;
+
+  beforeEach(() => {
+    repository = {
+      adminKpis: jest.fn().mockResolvedValue({
+        revenue: 300,
+        revenuePrev: 200,
+        revenueToday: 50,
+        entries: 10,
+        entriesPrev: 8,
+        vehiclesParked: 4,
+        violations: 2,
+        violationsPrev: 5,
+        openComplaints: 1,
+        members: 20,
+        avgReputation: 88.5,
+      }),
+      revenueByDay: jest.fn().mockResolvedValue([]),
+      trafficByDay: jest.fn().mockResolvedValue([]),
+      violationsByDay: jest.fn().mockResolvedValue([]),
+      memberReputationPoints: jest.fn().mockResolvedValue([
+        { point: 100, count: 3 },
+        { point: 90, count: 1 },
+        { point: 75, count: 2 },
+        { point: 50, count: 1 },
+        { point: 49, count: 4 },
+        { point: 0, count: 2 },
+      ]),
+      usersByRole: jest.fn().mockResolvedValue([]),
+      lowReputationUsers: jest.fn().mockResolvedValue([]),
+      guardKpis: jest.fn().mockResolvedValue({
+        vehiclesParked: 4,
+        entriesToday: 12,
+        exitsToday: 8,
+        pendingReviews: 2,
+        guestsWaiting: 1,
+      }),
+      hourlyTrafficToday: jest.fn().mockResolvedValue([]),
+      recentSessions: jest.fn().mockResolvedValue([]),
+      pendingReviews: jest.fn().mockResolvedValue([]),
+    };
+    service = new DashboardService(
+      repository as unknown as DashboardRepository,
+    );
+  });
+
+  const query = (q: Partial<DashboardQueryDto>) =>
+    Object.assign(new DashboardQueryDto(), q);
+
+  it('gom KPI kỳ này/kỳ trước và truy vấn theo giờ Việt Nam', async () => {
+    const result = await service.getAdminStats(
+      query({ from: '2026-09-01', to: '2026-09-30' }),
+    );
+
+    expect(result.days).toBe(30);
+    expect(result.kpis.revenue).toEqual({ value: 300, previous: 200 });
+    expect(result.kpis.violations).toEqual({ value: 2, previous: 5 });
+    expect(repository.revenueByDay).toHaveBeenCalledWith(DASHBOARD_TIMEZONE, {
+      from: '2026-09-01',
+      to: '2026-09-30',
+    });
+  });
+
+  it('không có from/to thì lấy N ngày gần nhất tính cả hôm nay', () => {
+    const range = service.resolveRange(query({ days: 7 }));
+
+    const span =
+      (Date.parse(range.to) - Date.parse(range.from)) / 86_400_000 + 1;
+    expect(span).toBe(7);
+  });
+
+  it.each<[Partial<DashboardQueryDto>, string]>([
+    [{ from: '2026-09-01' }, 'thiếu to'],
+    [{ from: '2026-09-10', to: '2026-09-01' }, 'from sau to'],
+    [{ from: '2025-01-01', to: '2026-09-01' }, 'dài hơn 366 ngày'],
+  ])('khoảng tùy chỉnh không hợp lệ (%j - %s) → 400', (q) => {
+    expect(() => service.resolveRange(query(q))).toThrow(BadRequestException);
+  });
+
+  it('chia điểm uy tín theo đúng ngưỡng nhãn 90/70/50', async () => {
+    const result = await service.getAdminStats(query({ days: 7 }));
+
+    expect(result.reputationDistribution).toEqual([
+      { label: 'Xuất sắc', min: 90, count: 4 },
+      { label: 'Tốt', min: 70, count: 2 },
+      { label: 'Cần cải thiện', min: 50, count: 1 },
+      { label: 'Cảnh báo', min: 0, count: 6 },
+    ]);
+  });
+
+  it('dashboard bảo vệ trả KPI + dữ liệu theo giờ hôm nay', async () => {
+    const result = await service.getGuardStats();
+
+    expect(result.kpis.pendingReviews).toBe(2);
+    expect(repository.hourlyTrafficToday).toHaveBeenCalledWith(
+      DASHBOARD_TIMEZONE,
+    );
+  });
+});

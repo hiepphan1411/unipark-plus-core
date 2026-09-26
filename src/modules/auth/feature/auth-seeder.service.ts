@@ -16,20 +16,36 @@ export class AuthSeederService implements OnApplicationBootstrap {
 
   async onApplicationBootstrap() {
     this.logger.log('Checking default master accounts...');
-    await this.seedDefaultMasterUser();
+    await this.seedDefaultAccounts();
   }
 
-  private async seedDefaultMasterUser() {
+  private async seedDefaultAccounts() {
     const defaultAccounts = [
-      { email: 'master', hoTen: 'Master Admin' },
-      { email: 'master@unipark.edu.vn', hoTen: 'Master Admin' },
+      {
+        email: 'master',
+        hoTen: 'Master Admin',
+        role: UserRole.ADMIN,
+        passwordRaw: '@Master123',
+      },
+      {
+        email: 'master@unipark.edu.vn',
+        hoTen: 'Master Admin',
+        role: UserRole.ADMIN,
+        passwordRaw: '@Master123',
+      },
+      // Tài khoản bảo vệ dùng thử màn trực bãi trên Web Admin
+      {
+        email: 'user',
+        hoTen: 'Bảo vệ trực bãi',
+        role: UserRole.SECURITY,
+        passwordRaw: '@User123',
+      },
     ];
 
-    const passwordRaw = '@Master123';
     const saltRounds =
       Number(this.configService.get<number>('BCRYPT_SALT_ROUNDS')) || 10;
 
-    for (const account of defaultAccounts) {
+    for (const { passwordRaw, ...account } of defaultAccounts) {
       try {
         const existing = await this.userRepository.findByEmail(account.email);
         if (!existing) {
@@ -37,7 +53,7 @@ export class AuthSeederService implements OnApplicationBootstrap {
           const user = new User();
           user.email = account.email;
           user.pwdHash = passwordHash;
-          user.role = UserRole.ADMIN;
+          user.role = account.role;
           user.fullName = account.hoTen;
           user.phoneNumber = '0900000000';
           user.reputationPoint = 100;
@@ -46,7 +62,7 @@ export class AuthSeederService implements OnApplicationBootstrap {
 
           await this.userRepository.save(user);
           this.logger.log(
-            `>>> Default user [${account.email}] SEEDED SUCCESSFULLY! (Role: ADMIN, Pass: ${passwordRaw})`,
+            `>>> Default user [${account.email}] SEEDED SUCCESSFULLY! (Role: ${account.role})`,
           );
         } else {
           this.logger.log(

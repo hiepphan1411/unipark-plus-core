@@ -37,6 +37,11 @@ export enum AuthErrorMessage {
   REGISTRATION_ALREADY_COMPLETED = 'Tài khoản này đã hoàn tất đăng ký, vui lòng đăng nhập',
 }
 
+// Tài khoản khởi tạo đăng nhập bằng tên ngắn (master, user) - không có hộp thư để nhận OTP
+export function isMailboxLogin(login: string): boolean {
+  return login.includes('@');
+}
+
 export enum OtpPurpose {
   EMAIL_VERIFICATION = 'EMAIL_VERIFICATION',
   PASSWORD_RESET = 'PASSWORD_RESET',

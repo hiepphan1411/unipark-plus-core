@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import '../config/network.config';
 import { DataSource } from 'typeorm';
 
 export default new DataSource({

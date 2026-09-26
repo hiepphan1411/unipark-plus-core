@@ -44,6 +44,7 @@ import {
 import {
   AUTH_MODULE_NAME,
   AuthErrorMessage,
+  isMailboxLogin,
   LoginStatus,
   OtpPurpose,
   UserRole,
@@ -144,8 +145,9 @@ export class AuthService {
       throw new ForbiddenException(AuthErrorMessage.EMAIL_NOT_VERIFIED);
     }
 
-    // Tài khoản master (admin) không cần xác nhận thiết bị — cấp token luôn.
-    if (user.role === UserRole.ADMIN) {
+    // Tài khoản master (admin) và tài khoản khởi tạo đăng nhập bằng tên (không phải hộp thư,
+    // vd "user") không nhận được OTP qua email - cấp token luôn, không thì không vào được.
+    if (user.role === UserRole.ADMIN || !isMailboxLogin(user.email)) {
       const tokens = await this.tokenService.issueTokenPair(user);
       return { status: LoginStatus.SUCCESS, tokens };
     }
