@@ -43,6 +43,8 @@ export enum PaymentErrorMessage {
   INVALID_TOPUP_AMOUNT = 'Số tiền nạp phải lớn hơn 0',
   PACKAGE_NOT_FOUND = 'Không tìm thấy gói dịch vụ',
   PACKAGE_NOT_FOR_ROLE = 'Gói này không dành cho vai trò của bạn',
+  NO_ACTIVE_PACKAGE = 'Bạn không có gói tháng nào đang hiệu lực',
+  WALLET_NOT_FOUND = 'Không tìm thấy ví',
   TRANSACTION_NOT_FOUND = 'Không tìm thấy giao dịch nạp tiền tương ứng',
   SIMULATION_NOT_ALLOWED = 'Luồng giả lập webhook chỉ khả dụng ngoài môi trường production',
 }
@@ -52,6 +54,12 @@ export const MAX_TOPUP_AMOUNT = 50_000_000;
 
 export const DEFAULT_TRANSACTIONS_PAGE = 1;
 export const DEFAULT_TRANSACTIONS_LIMIT = 20;
+
+/** Gói còn từ ngần này ngày trở xuống mới cho gia hạn (cộng dồn nối sau hạn cũ). */
+export const RENEW_WINDOW_DAYS = 2;
+
+/** Cron chỉ tự gia hạn gói hết hạn trong khoảng này - gói bỏ lâu rồi thì thôi. */
+export const AUTO_RENEW_GRACE_HOURS = 24;
 export const MAX_TRANSACTIONS_LIMIT = 100;
 
 export const WALLET_MONEY_COLUMN_PRECISION = 15;

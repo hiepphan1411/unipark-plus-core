@@ -18,6 +18,8 @@ import { ServicePackageRepository } from '../data-access/service-package.reposit
 import { UserPackageRepository } from '../data-access/user-package.repository';
 import { Wallet } from '../data-access/wallet.entity';
 import { Transaction } from '../data-access/transaction.entity';
+import { ServicePackage } from '../data-access/service-package.entity';
+import { UserPackage } from '../data-access/user-package.entity';
 import {
   isPackageForRole,
   PAYMENT_MODULE_NAME,
@@ -31,6 +33,7 @@ import {
   generateReferenceCode,
 } from '../util/reference-code.util';
 import {
+  toActivePackageResponseDto,
   toServicePackageResponseDto,
   toTransactionResponseDto,
   toWalletResponseDto,
@@ -39,6 +42,7 @@ import { TopupDto, TopupResponseDto } from '../dto/topup.dto';
 import { SepayWebhookPayloadDto } from '../dto/sepay-webhook-payload.dto';
 import { WalletResponseDto } from '../dto/wallet-response.dto';
 import { ServicePackageResponseDto } from '../dto/service-package-response.dto';
+import { ActivePackageResponseDto } from '../dto/active-package-response.dto';
 import {
   PaginatedTransactionsResponseDto,
   TransactionResponseDto,
@@ -46,6 +50,17 @@ import {
 import { InsufficientBalanceException } from '../exceptions/insufficient-balance.exception';
 import { QrCodeService } from './qr-code.service';
 import { WalletGateway } from './wallet.gateway';
+
+/** Kết quả 1 lần tự gia hạn - cron dựa vào đây để báo cho user. */
+export type AutoRenewResult =
+  | {
+      status: 'RENEWED';
+      packageName: string;
+      price: string;
+      expiresAt: Date;
+    }
+  | { status: 'INSUFFICIENT_BALANCE'; packageName: string; price: string }
+  | { status: 'PACKAGE_UNAVAILABLE' };
 
 const REFERENCE_CODE_GENERATION_MAX_ATTEMPTS = 5;
 
@@ -329,25 +344,86 @@ export class PaymentService {
       throw new ForbiddenException(PaymentErrorMessage.PACKAGE_NOT_FOR_ROLE);
     }
 
-    const purchasedAt = new Date();
-    const expiresAt = new Date(purchasedAt);
-    expiresAt.setDate(expiresAt.getDate() + servicePackage.durationDays);
+    const { transaction } = await this.debitAndStackPackage(
+      userId,
+      servicePackage,
+    );
+    return toTransactionResponseDto(transaction);
+  }
 
+  /**
+   * Cron tự gia hạn gọi: mua lại đúng gói vừa hết hạn từ ví. Không kiểm tra vai trò - user đã
+   * mua được gói này trước đó. Không throw với các lỗi nghiệp vụ dự kiến để cron xử lý tiếp
+   * các user khác; trả kết quả để cron báo cho user.
+   */
+  async autoRenewPackage(
+    userId: number,
+    packageId: number,
+  ): Promise<AutoRenewResult> {
+    const servicePackage =
+      await this.servicePackageRepository.findActiveById(packageId);
+    if (!servicePackage) {
+      return { status: 'PACKAGE_UNAVAILABLE' };
+    }
+    try {
+      const { userPackage } = await this.debitAndStackPackage(
+        userId,
+        servicePackage,
+      );
+      return {
+        status: 'RENEWED',
+        packageName: servicePackage.name,
+        price: servicePackage.price,
+        expiresAt: userPackage.expiresAt,
+      };
+    } catch (error) {
+      if (error instanceof InsufficientBalanceException) {
+        return {
+          status: 'INSUFFICIENT_BALANCE',
+          packageName: servicePackage.name,
+          price: servicePackage.price,
+        };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Trừ tiền + tạo UserPackage trong CÙNG transaction (debitWallet đã khoá dòng ví). Cộng dồn:
+   * còn gói thì gói mới bắt đầu từ hạn xa nhất, không chồng lên thời gian đã trả tiền; hết gói
+   * thì bắt đầu ngay. Lựa chọn tự gia hạn đi theo gói trước đó (user đã tắt thì vẫn tắt).
+   */
+  private async debitAndStackPackage(
+    userId: number,
+    servicePackage: ServicePackage,
+  ): Promise<{ transaction: Transaction; userPackage: UserPackage }> {
+    let created: UserPackage | undefined;
     const { wallet, transaction } = await this.debitWallet(
       userId,
       new Decimal(servicePackage.price),
       TransactionType.PACKAGE_PURCHASE,
-      (manager) =>
-        this.userPackageRepository
-          .createWithManager(manager, {
-            userId,
-            packageId: servicePackage.id,
-            expiresAt,
-          })
-          .then(() => undefined),
+      async (manager) => {
+        const now = new Date();
+        const latest = await this.userPackageRepository.findLatestWithManager(
+          manager,
+          userId,
+        );
+        const startsAt =
+          latest && latest.expiresAt > now ? new Date(latest.expiresAt) : now;
+        const expiresAt = new Date(startsAt);
+        expiresAt.setDate(expiresAt.getDate() + servicePackage.durationDays);
+
+        created = await this.userPackageRepository.createWithManager(manager, {
+          userId,
+          packageId: servicePackage.id,
+          startsAt,
+          expiresAt,
+          autoRenew: latest?.autoRenew ?? true,
+        });
+      },
     );
     this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
-    return toTransactionResponseDto(transaction);
+    return { transaction, userPackage: created! };
   }
 
   /**
@@ -356,6 +432,32 @@ export class PaymentService {
    */
   async hasActivePackage(userId: number): Promise<boolean> {
     return this.userPackageRepository.existsActiveByUserId(userId);
+  }
+
+  /** Gói tháng đang được hưởng (hạn xa nhất) - null khi không còn gói nào hiệu lực. */
+  async getActivePackage(
+    userId: number,
+  ): Promise<ActivePackageResponseDto | null> {
+    const active = await this.userPackageRepository.findActiveByUserId(userId);
+    return active.length > 0
+      ? toActivePackageResponseDto(active[0], active.length)
+      : null;
+  }
+
+  /** Bật/tắt tự gia hạn cho các gói còn hạn; không có gói nào thì 404. */
+  async setAutoRenew(
+    userId: number,
+    autoRenew: boolean,
+  ): Promise<ActivePackageResponseDto> {
+    const affected = await this.userPackageRepository.setAutoRenewForActive(
+      userId,
+      autoRenew,
+    );
+    const active = affected > 0 ? await this.getActivePackage(userId) : null;
+    if (!active) {
+      throw new NotFoundException(PaymentErrorMessage.NO_ACTIVE_PACKAGE);
+    }
+    return active;
   }
 
   /**
@@ -428,7 +530,9 @@ export class PaymentService {
         });
 
         if (!transaction || transaction.walletId !== wallet.id) {
-          throw new NotFoundException(PaymentErrorMessage.TRANSACTION_NOT_FOUND);
+          throw new NotFoundException(
+            PaymentErrorMessage.TRANSACTION_NOT_FOUND,
+          );
         }
         if (
           transaction.type !== TransactionType.PARKING_FEE ||
@@ -469,7 +573,8 @@ export class PaymentService {
     transactionId: number,
   ): Promise<TopupResponseDto & { transactionId: number }> {
     const wallet = await this.walletRepository.findOrCreateByUserId(userId);
-    const transaction = await this.transactionRepository.findById(transactionId);
+    const transaction =
+      await this.transactionRepository.findById(transactionId);
     if (!transaction || transaction.walletId !== wallet.id) {
       throw new NotFoundException(PaymentErrorMessage.TRANSACTION_NOT_FOUND);
     }
@@ -523,6 +628,55 @@ export class PaymentService {
     return packages
       .filter((p) => isPackageForRole(p.targetRole, role))
       .map(toServicePackageResponseDto);
+  }
+
+  /**
+   * CHỈ DÙNG KHI DEV (trang test luồng gửi xe): đặt thẳng số dư ví của 1 user để dựng tình huống
+   * đủ/thiếu tiền. Không tạo giao dịch nên không lẫn vào lịch sử thật; controller chặn production.
+   */
+  async devSetBalance(
+    userId: number,
+    balance: number,
+  ): Promise<WalletResponseDto> {
+    await this.walletRepository.findOrCreateByUserId(userId);
+    const wallet = await this.withTransaction(async (manager) => {
+      const locked = await this.walletRepository.lockByUserId(manager, userId);
+      if (!locked) {
+        throw new NotFoundException(PaymentErrorMessage.WALLET_NOT_FOUND);
+      }
+      const before = locked.balance;
+      locked.balance = new Decimal(balance).toFixed(2);
+      this.logger.warn(
+        `[DEV] Đặt số dư ví userId=${userId}: ${before} -> ${locked.balance}`,
+      );
+      return this.walletRepository.save(manager, locked);
+    });
+    return toWalletResponseDto(wallet);
+  }
+
+  /** Mọi gói user đã mua (kể cả hết hạn), mới nhất trước - trang test luồng của dev. */
+  async listUserPackages(userId: number): Promise<
+    {
+      id: number;
+      packageId: number;
+      name: string;
+      startsAt: Date;
+      expiresAt: Date;
+      autoRenew: boolean;
+      active: boolean;
+    }[]
+  > {
+    const now = new Date();
+    const records = await this.userPackageRepository.findRecentByUserId(userId);
+    return records.map((record) => ({
+      id: record.id,
+      packageId: record.packageId,
+      name: record.servicePackage?.name ?? '',
+      startsAt: record.startsAt ?? record.purchasedAt,
+      expiresAt: record.expiresAt,
+      autoRenew: record.autoRenew,
+      active: record.expiresAt > now,
+    }));
   }
 
   async getWallet(userId: number): Promise<WalletResponseDto> {

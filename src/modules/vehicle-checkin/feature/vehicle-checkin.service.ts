@@ -18,6 +18,12 @@ import {
   RecognizableImage,
 } from './ai-recognition.service';
 import { CameraCaptureService } from './camera-capture.service';
+import { NotificationService } from '../../notification/feature/notification.service';
+import { NotificationType } from '../../notification/util/notification.constants';
+import { ReputationService } from '../../reputation/feature/reputation.service';
+import { ReputationEventType } from '../../reputation/util/reputation.constants';
+import type { ParkingCharge } from '../../config/feature/pricing/pricing.service';
+import type { FlowTrace } from '../util/flow-trace';
 import { GateMonitorGateway } from './gate-monitor.gateway';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
 import { RfidRecognitionAttemptRepository } from '../data-access/rfid-recognition-attempt.repository';
@@ -97,6 +103,8 @@ export class VehicleCheckinService {
     @Inject(forwardRef(() => PaymentService))
     private readonly paymentService: PaymentService,
     private readonly pricingService: PricingService,
+    private readonly notificationService: NotificationService,
+    private readonly reputationService: ReputationService,
   ) {}
 
   ping(): { status: string; module: string } {
@@ -279,19 +287,12 @@ export class VehicleCheckinService {
       vehicle = await this.vehicleCheckinRepository.saveVehicle(vehicle);
     }
 
-    const session = new ParkingSession();
-    session.vehicleId = vehicle.id;
-    session.userId = dto.userId ?? null;
-    session.entryTime = new Date();
-    session.entryPlate = result.plate_text;
-    session.exitPlate = null;
-    session.entryImage = result.annotated_image;
-    session.exitImage = null;
-    session.exitTime = null;
-    session.feeToBePaid = null;
-    session.status = CheckinStatus.CHECKED_IN;
-
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    const saved = await this.openSession({
+      vehicleId: vehicle.id,
+      userId: dto.userId ?? null,
+      plate: result.plate_text,
+      entryImage: result.annotated_image,
+    });
     return toParkingSessionResponseDto(saved);
   }
 
@@ -374,20 +375,13 @@ export class VehicleCheckinService {
     const cachedImage =
       await this.rfidRecognitionAttemptRepository.getLastImage(card.cardUid);
 
-    const session = new ParkingSession();
-    session.vehicleId = matchedVehicle.id;
-    session.userId = card.userId;
-    session.entryTime = new Date();
-    session.entryPlate = dto.plate;
-    session.entryImage = cachedImage;
-    session.exitPlate = null;
-    session.exitImage = null;
-    session.exitTime = null;
-    session.feeToBePaid = null;
-    session.cardUid = card.cardUid;
-    session.status = CheckinStatus.CHECKED_IN;
-
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    const saved = await this.openSession({
+      vehicleId: matchedVehicle.id,
+      userId: card.userId,
+      plate: dto.plate,
+      entryImage: cachedImage,
+      cardUid: card.cardUid,
+    });
     await this.rfidRecognitionAttemptRepository.clear(card.cardUid);
 
     this.mqttService.publish(
@@ -455,45 +449,23 @@ export class VehicleCheckinService {
       throw new NotFoundException(VehicleCheckinErrorMessage.SESSION_NOT_FOUND);
     }
 
-    const exitTime = new Date();
-    const {
-      fee,
-      paymentMethod,
-      referenceCode,
-      qrCode,
-      closeNow,
-      transactionId,
-    } = await this.resolveCheckoutFee(session, exitTime);
-
-    session.exitPlate = dto.plate;
-    session.exitTime = exitTime;
-    session.feeToBePaid = fee;
-    session.checkoutPaymentMethod = paymentMethod;
-    session.paymentTransactionId = transactionId ?? null;
-    session.durationMinutes = this.calculateDurationMinutes(
-      session.entryTime,
-      exitTime,
-    );
-    session.status = closeNow
-      ? CheckinStatus.CHECKED_OUT
-      : CheckinStatus.AWAITING_PAYMENT;
-    if (referenceCode) {
-      session.paymentReferenceCode = referenceCode;
-    }
-
     // Có cardUid = submit này đi kèm 1 lượt quẹt thẻ lúc ra ở màn hình gộp checkin/checkout -
     // gắn ảnh đã cache từ lượt quét đó, publish lệnh mở barrier + báo WebSocket giống hệt
     // nhánh quẹt thẻ tự động (handleExitRfidScanned/matchPlateAndCheckout). Không có cardUid
     // (khách vãng lai gõ tay, hành vi cũ) thì không đổi gì thêm.
-    if (dto.cardUid) {
-      session.exitImage =
-        await this.rfidRecognitionAttemptRepository.getLastImage(
+    const exitImage = dto.cardUid
+      ? await this.rfidRecognitionAttemptRepository.getLastImage(
           dto.cardUid,
           'exit',
-        );
-    }
+        )
+      : undefined;
 
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    const { saved, fee, paymentMethod, referenceCode, qrCode, closeNow } =
+      await this.closeSession(session, {
+        exitTime: new Date(),
+        exitPlate: dto.plate,
+        exitImage,
+      });
 
     if (dto.cardUid) {
       await this.rfidRecognitionAttemptRepository.clear(dto.cardUid, 'exit');
@@ -577,28 +549,34 @@ export class VehicleCheckinService {
   private async resolveCheckoutFee(
     session: ParkingSession,
     exitTime: Date,
-  ): Promise<{
-    fee: number;
-    paymentMethod: CheckoutPaymentMethod;
-    referenceCode?: string;
-    qrCode?: string;
-    transactionId?: number;
-    closeNow: boolean;
-  }> {
-    const fee = await this.pricingService.calculateFee(
+    trace?: FlowTrace,
+  ): Promise<CheckoutFeeResult> {
+    const charge = await this.pricingService.calculateCharge(
       session.entryTime,
       exitTime,
+    );
+    trace?.(
+      'PRICING',
+      charge.isOvernight
+        ? `Phí lượt ${formatVnd(charge.baseFee)} + phạt qua đêm ${formatVnd(charge.overnightPenalty)}`
+        : `Phí lượt ${formatVnd(charge.baseFee)} (không qua đêm)`,
+      charge.isOvernight ? 'warn' : 'info',
+      { ...charge },
     );
 
     if (!session.userId) {
       // Khach vang lai: khong co vi - sinh QR SePay cho toan bo phi, giu xe lai cho thanh toan.
+      const fee = charge.total;
       const referenceCode = generateReferenceCode();
       const { qrDataUrl } = await this.paymentService.generateParkingFeeQr(
         fee,
         referenceCode,
       );
+      trace?.('PAYMENT', `Khách vãng lai - sinh QR SePay ${formatVnd(fee)}`);
       return {
         fee,
+        charge,
+        coveredByPackage: false,
         paymentMethod: CheckoutPaymentMethod.SEPAY_PENDING,
         referenceCode,
         qrCode: qrDataUrl,
@@ -606,12 +584,25 @@ export class VehicleCheckinService {
       };
     }
 
-    const hasActivePackage = await this.paymentService.hasActivePackage(
+    // Gói tháng chỉ miễn phí lượt - phạt qua đêm là vi phạm nên vẫn thu
+    const coveredByPackage = await this.paymentService.hasActivePackage(
       session.userId,
     );
-    if (hasActivePackage) {
+    trace?.(
+      'PACKAGE',
+      coveredByPackage
+        ? 'Có gói tháng còn hạn - miễn phí lượt'
+        : 'Không có gói tháng - tính phí lượt',
+      coveredByPackage ? 'success' : 'info',
+    );
+    const fee =
+      (coveredByPackage ? 0 : charge.baseFee) + charge.overnightPenalty;
+    if (fee === 0) {
+      trace?.('PAYMENT', 'Không phải trả gì', 'success');
       return {
         fee: 0,
+        charge,
+        coveredByPackage,
         paymentMethod: CheckoutPaymentMethod.ACTIVE_PACKAGE,
         closeNow: true,
       };
@@ -622,8 +613,13 @@ export class VehicleCheckinService {
         session.userId,
         fee,
       );
+      trace?.('PAYMENT', `Đã trừ ví ${formatVnd(fee)}`, 'success', {
+        transactionId: transaction.id,
+      });
       return {
         fee,
+        charge,
+        coveredByPackage,
         paymentMethod: CheckoutPaymentMethod.WALLET_DEDUCTED,
         transactionId: transaction.id,
         closeNow: true,
@@ -638,12 +634,163 @@ export class VehicleCheckinService {
         session.userId,
         fee,
       );
+      trace?.('PAYMENT', `Ví không đủ - ghi nợ ${formatVnd(fee)}`, 'warn', {
+        transactionId: transaction.id,
+      });
       return {
         fee,
+        charge,
+        coveredByPackage,
         paymentMethod: CheckoutPaymentMethod.WALLET_DEBT,
         transactionId: transaction.id,
         closeNow: true,
       };
+    }
+  }
+
+  /**
+   * Mở 1 phiên gửi xe - dùng chung cho cổng tạo phiên, bảo vệ check-in tay, quẹt thẻ + AI và
+   * trang test luồng của dev, để mọi đường vào ghi đúng cùng 1 kiểu bản ghi và cùng báo cho user.
+   */
+  async openSession(params: {
+    vehicleId: number;
+    userId: number | null;
+    plate: string;
+    entryImage: string | null;
+    cardUid?: string | null;
+    entryTime?: Date;
+    trace?: FlowTrace;
+  }): Promise<ParkingSession> {
+    const session = new ParkingSession();
+    session.vehicleId = params.vehicleId;
+    session.userId = params.userId;
+    session.entryTime = params.entryTime ?? new Date();
+    session.entryPlate = params.plate;
+    session.exitPlate = null;
+    session.entryImage = params.entryImage;
+    session.exitImage = null;
+    session.exitTime = null;
+    session.feeToBePaid = null;
+    if (params.cardUid) {
+      session.cardUid = params.cardUid;
+    }
+    session.status = CheckinStatus.CHECKED_IN;
+
+    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    params.trace?.('SAVE', `Đã mở phiên #${saved.id}`, 'success', {
+      sessionId: saved.id,
+    });
+    this.notifySessionStarted(saved);
+    params.trace?.(
+      'NOTIFY',
+      saved.userId
+        ? 'Đã gửi thông báo "Xe đã vào bãi"'
+        : 'Khách vãng lai - không có ai để báo',
+    );
+    return saved;
+  }
+
+  /**
+   * Đóng 1 phiên: tính phí (phí lượt + phạt qua đêm), trừ ví/ghi nợ/QR, lưu, báo cho user và
+   * trừ điểm uy tín nếu qua đêm. Mọi đường ra (quẹt thẻ, bảo vệ, trang test của dev) đều đi qua
+   * đây - việc riêng của từng đường (ảnh, barrier, WebSocket cổng) do nơi gọi tự làm.
+   */
+  async closeSession(
+    session: ParkingSession,
+    options: {
+      exitTime: Date;
+      exitPlate: string;
+      exitImage?: string | null;
+      trace?: FlowTrace;
+    },
+  ): Promise<CheckoutOutcome> {
+    const { exitTime, trace } = options;
+    const result = await this.resolveCheckoutFee(session, exitTime, trace);
+
+    session.exitPlate = options.exitPlate;
+    session.exitTime = exitTime;
+    session.feeToBePaid = result.fee;
+    session.overnightPenalty = result.charge.overnightPenalty || null;
+    session.checkoutPaymentMethod = result.paymentMethod;
+    session.paymentTransactionId = result.transactionId ?? null;
+    session.durationMinutes = this.calculateDurationMinutes(
+      session.entryTime,
+      exitTime,
+    );
+    session.status = result.closeNow
+      ? CheckinStatus.CHECKED_OUT
+      : CheckinStatus.AWAITING_PAYMENT;
+    if (result.referenceCode) {
+      session.paymentReferenceCode = result.referenceCode;
+    }
+    if (options.exitImage !== undefined) {
+      session.exitImage = options.exitImage;
+    }
+
+    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    trace?.(
+      'SAVE',
+      saved.status === CheckinStatus.CHECKED_OUT
+        ? `Đã đóng phiên #${saved.id}`
+        : `Phiên #${saved.id} chờ thanh toán SePay`,
+      saved.status === CheckinStatus.CHECKED_OUT ? 'success' : 'warn',
+    );
+
+    const reputationPenalty = await this.penalizeOvernight(
+      saved,
+      result.charge,
+      trace,
+    );
+
+    this.notifySessionEnded(saved);
+    trace?.(
+      'NOTIFY',
+      saved.userId && saved.status === CheckinStatus.CHECKED_OUT
+        ? 'Đã gửi thông báo "Xe đã rời bãi"'
+        : 'Không gửi thông báo (khách vãng lai / chờ thanh toán)',
+    );
+
+    return { ...result, saved, reputationPenalty };
+  }
+
+  /** Qua đêm = vi phạm mức 1. Lỗi ghi điểm không được làm hỏng lượt ra đã trừ tiền xong. */
+  private async penalizeOvernight(
+    session: ParkingSession,
+    charge: ParkingCharge,
+    trace?: FlowTrace,
+  ): Promise<ReputationPenalty | null> {
+    if (
+      !charge.isOvernight ||
+      !session.userId ||
+      session.status !== CheckinStatus.CHECKED_OUT
+    ) {
+      trace?.('REPUTATION', 'Không trừ điểm uy tín');
+      return null;
+    }
+    try {
+      const event = await this.reputationService.ghiNhanSuKien({
+        userId: session.userId,
+        loaiSuKien: ReputationEventType.VIOLATION_MINOR,
+        ghiChu:
+          `Gửi xe qua đêm: vào ${formatDateTime(session.entryTime)}, ` +
+          `ra ${formatDateTime(session.exitTime ?? new Date())}`,
+      });
+      trace?.(
+        'REPUTATION',
+        `Trừ ${Math.abs(event.impactPoints)} điểm uy tín (${event.pointsBefore} → ${event.pointsAfter})`,
+        'warn',
+      );
+      return {
+        points: event.impactPoints,
+        pointsBefore: event.pointsBefore,
+        pointsAfter: event.pointsAfter,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Trừ điểm qua đêm thất bại session=${session.id}: ${(error as Error).message}`,
+      );
+      trace?.('REPUTATION', 'Ghi điểm uy tín thất bại', 'error');
+      return null;
     }
   }
 
@@ -673,6 +820,7 @@ export class VehicleCheckinService {
 
     session.status = CheckinStatus.CHECKED_OUT;
     const saved = await this.vehicleCheckinRepository.saveSession(session);
+    this.notifySessionEnded(saved);
     this.gateMonitorGateway.broadcastCheckoutPaymentConfirmed({
       sessionId: saved.id,
       referenceCode,
@@ -951,23 +1099,14 @@ export class VehicleCheckinService {
       return 'PLATE_MISMATCH';
     }
 
-    const exitTime = new Date();
-    const { fee, paymentMethod, closeNow, transactionId } =
-      await this.resolveCheckoutFee(session, exitTime);
-    session.exitPlate = result.plate_text;
-    session.exitTime = exitTime;
-    session.feeToBePaid = fee;
-    session.exitImage = result.annotated_image;
-    session.checkoutPaymentMethod = paymentMethod;
-    session.paymentTransactionId = transactionId ?? null;
-    session.durationMinutes = this.calculateDurationMinutes(
-      session.entryTime,
-      exitTime,
+    const { saved, fee, paymentMethod, closeNow } = await this.closeSession(
+      session,
+      {
+        exitTime: new Date(),
+        exitPlate: result.plate_text,
+        exitImage: result.annotated_image,
+      },
     );
-    session.status = closeNow
-      ? CheckinStatus.CHECKED_OUT
-      : CheckinStatus.AWAITING_PAYMENT;
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
 
     await this.rfidRecognitionAttemptRepository.clear(card.cardUid, 'exit');
     if (closeNow) {
@@ -1026,11 +1165,59 @@ export class VehicleCheckinService {
     };
   }
 
-  private getMinPlateConfidence(): number {
+  /** Ngưỡng tin cậy AI - public để trang test luồng dùng đúng ngưỡng của cổng thật. */
+  getMinPlateConfidence(): number {
     return (
       this.configService.get<number>('AI_MIN_PLATE_CONFIDENCE') ??
       MIN_PLATE_CONFIDENCE
     );
+  }
+
+  /**
+   * Báo "xe đã vào bãi" cho chủ xe (push + in-app + WebSocket qua NotificationService).
+   * Không await: barrier/WebSocket cổng không phải chờ FCM, và NotificationService.send tự nuốt
+   * lỗi nên không có promise rejection trôi nổi. Khách vãng lai (userId=null) thì bỏ qua.
+   */
+  private notifySessionStarted(session: ParkingSession): void {
+    if (!session.userId) {
+      return;
+    }
+    void this.notificationService.send({
+      userId: session.userId,
+      type: NotificationType.CHECKIN_SUCCESS,
+      title: 'Xe đã vào bãi',
+      body: `Xe ${session.entryPlate} đã gửi lúc ${formatClock(session.entryTime)}.`,
+      data: this.sessionNotificationData(session),
+    });
+  }
+
+  /** Báo "xe đã rời bãi" kèm cách tính phí. Phiên còn AWAITING_PAYMENT chưa phải lấy xe xong. */
+  private notifySessionEnded(session: ParkingSession): void {
+    if (!session.userId || session.status !== CheckinStatus.CHECKED_OUT) {
+      return;
+    }
+    const plate = session.exitPlate ?? session.entryPlate;
+    void this.notificationService.send({
+      userId: session.userId,
+      type: NotificationType.CHECKOUT_SUCCESS,
+      title: 'Xe đã rời bãi',
+      body: `Xe ${plate} đã lấy lúc ${formatClock(session.exitTime ?? new Date())}. ${describeCheckoutFee(session)}`,
+      data: this.sessionNotificationData(session),
+    });
+  }
+
+  // FCM data chỉ nhận string - client dựa vào sessionId/status để tải lại thẻ "xe hiện tại"
+  private sessionNotificationData(
+    session: ParkingSession,
+  ): Record<string, string> {
+    return {
+      sessionId: String(session.id),
+      status: session.status,
+      plate: session.exitPlate ?? session.entryPlate,
+      ...(session.checkoutPaymentMethod
+        ? { paymentMethod: session.checkoutPaymentMethod }
+        : {}),
+    };
   }
 
   private calculateDurationMinutes(entryTime: Date, exitTime: Date): number {
@@ -1134,20 +1321,13 @@ export class VehicleCheckinService {
       return { outcome: 'PLATE_MISMATCH' };
     }
 
-    const session = new ParkingSession();
-    session.vehicleId = matchedVehicle.id;
-    session.userId = card.userId;
-    session.entryTime = new Date();
-    session.entryPlate = result.plate_text;
-    session.exitPlate = null;
-    session.entryImage = result.annotated_image;
-    session.exitImage = null;
-    session.exitTime = null;
-    session.feeToBePaid = null;
-    session.cardUid = card.cardUid;
-    session.status = CheckinStatus.CHECKED_IN;
-
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    const saved = await this.openSession({
+      vehicleId: matchedVehicle.id,
+      userId: card.userId,
+      plate: result.plate_text,
+      entryImage: result.annotated_image,
+      cardUid: card.cardUid,
+    });
 
     this.mqttService.publish(
       VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND,
@@ -1274,7 +1454,22 @@ export class VehicleCheckinService {
   ): Promise<ParkingSessionResponseDto | null> {
     const session =
       await this.vehicleCheckinRepository.findCurrentSessionByUserId(userId);
-    return session ? toParkingSessionResponseDto(session) : null;
+    if (!session) {
+      return null;
+    }
+    // Tạm tính theo đúng luật checkout (resolveCheckoutFee): gói miễn phí lượt, phạt qua đêm vẫn thu
+    const coveredByPackage = await this.paymentService.hasActivePackage(userId);
+    const charge = await this.pricingService.calculateCharge(
+      session.entryTime,
+      new Date(),
+    );
+    const estimatedFee =
+      (coveredByPackage ? 0 : charge.baseFee) + charge.overnightPenalty;
+    return {
+      ...toParkingSessionResponseDto(session),
+      estimatedFee,
+      coveredByPackage,
+    };
   }
 
   async getMySessionHistory(
@@ -1299,5 +1494,67 @@ export class VehicleCheckinService {
       page,
       limit,
     };
+  }
+}
+
+interface CheckoutFeeResult {
+  fee: number;
+  charge: ParkingCharge;
+  coveredByPackage: boolean;
+  paymentMethod: CheckoutPaymentMethod;
+  referenceCode?: string;
+  qrCode?: string;
+  transactionId?: number;
+  closeNow: boolean;
+}
+
+export interface ReputationPenalty {
+  points: number;
+  pointsBefore: number;
+  pointsAfter: number;
+}
+
+export interface CheckoutOutcome extends CheckoutFeeResult {
+  saved: ParkingSession;
+  reputationPenalty: ReputationPenalty | null;
+}
+
+function formatDateTime(date: Date): string {
+  return new Date(date).toLocaleString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+}
+
+// Giờ Việt Nam cố định - server có thể chạy ở múi giờ UTC
+function formatClock(date: Date): string {
+  return new Date(date).toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+}
+
+function formatVnd(amount: number | string | null | undefined): string {
+  return `${Number(amount ?? 0).toLocaleString('vi-VN')}đ`;
+}
+
+function describeCheckoutFee(session: ParkingSession): string {
+  switch (session.checkoutPaymentMethod) {
+    case CheckoutPaymentMethod.ACTIVE_PACKAGE:
+      return 'Miễn phí nhờ gói tháng.';
+    case CheckoutPaymentMethod.WALLET_DEDUCTED:
+      return `Đã trừ ${formatVnd(session.feeToBePaid)} từ ví.`;
+    case CheckoutPaymentMethod.WALLET_DEBT:
+      return `Ví không đủ, đã ghi nợ ${formatVnd(session.feeToBePaid)} - thanh toán trong mục Lịch sử.`;
+    case CheckoutPaymentMethod.SEPAY_PENDING:
+      return `Đã thanh toán ${formatVnd(session.feeToBePaid)} qua chuyển khoản.`;
+    default:
+      return session.feeToBePaid
+        ? `Phí gửi xe: ${formatVnd(session.feeToBePaid)}.`
+        : '';
   }
 }

@@ -6,6 +6,7 @@ import { WalletRepository } from '../data-access/wallet.repository';
 import { TransactionRepository } from '../data-access/transaction.repository';
 import { ServicePackageRepository } from '../data-access/service-package.repository';
 import { UserPackageRepository } from '../data-access/user-package.repository';
+import { UserPackage } from '../data-access/user-package.entity';
 import { QrCodeService } from './qr-code.service';
 import { WalletGateway } from './wallet.gateway';
 import { VehicleCheckinService } from '../../vehicle-checkin/feature/vehicle-checkin.service';
@@ -86,7 +87,14 @@ describe('PaymentService', () => {
     Pick<ServicePackageRepository, 'findActiveById'>
   >;
   let userPackageRepository: jest.Mocked<
-    Pick<UserPackageRepository, 'existsActiveByUserId' | 'createWithManager'>
+    Pick<
+      UserPackageRepository,
+      | 'existsActiveByUserId'
+      | 'createWithManager'
+      | 'findActiveByUserId'
+      | 'findLatestWithManager'
+      | 'setAutoRenewForActive'
+    >
   >;
   let qrCodeService: jest.Mocked<Pick<QrCodeService, 'generateVietQr'>>;
   let walletGateway: jest.Mocked<Pick<WalletGateway, 'emitWalletUpdate'>>;
@@ -126,6 +134,9 @@ describe('PaymentService', () => {
     userPackageRepository = {
       existsActiveByUserId: jest.fn(),
       createWithManager: jest.fn(),
+      findActiveByUserId: jest.fn(),
+      findLatestWithManager: jest.fn(),
+      setAutoRenewForActive: jest.fn(),
     };
     qrCodeService = { generateVietQr: jest.fn() };
     walletGateway = { emitWalletUpdate: jest.fn() };
@@ -301,6 +312,143 @@ describe('PaymentService', () => {
     });
   });
 
+  describe('cộng dồn gói + tự gia hạn', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const servicePackage = () =>
+      Object.assign(new ServicePackage(), {
+        id: 1,
+        name: 'Gói tháng',
+        price: '50000.00',
+        durationDays: 30,
+        isActive: true,
+      });
+
+    // Ví đủ tiền, mọi bước ghi DB trả lại đúng dữ liệu truyền vào
+    const arrangeWallet = (balance = '900000.00') => {
+      const wallet = buildWallet({ balance });
+      walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
+      walletRepository.lockByUserId.mockResolvedValue(wallet);
+      walletRepository.save.mockImplementation((_m, w) => Promise.resolve(w));
+      transactionRepository.createWithManager.mockImplementation((_m, data) =>
+        Promise.resolve(buildTransaction(data)),
+      );
+      userPackageRepository.createWithManager.mockImplementation((_m, data) =>
+        Promise.resolve(Object.assign(new UserPackage(), data)),
+      );
+      return wallet;
+    };
+
+    it('còn gói: gói mới bắt đầu từ hạn gói cũ, không chồng thời gian', async () => {
+      const wallet = arrangeWallet();
+      const oldExpiry = new Date(Date.now() + 10 * DAY);
+      servicePackageRepository.findActiveById.mockResolvedValue(
+        servicePackage(),
+      );
+      userPackageRepository.findLatestWithManager.mockResolvedValue(
+        Object.assign(new UserPackage(), {
+          expiresAt: oldExpiry,
+          autoRenew: true,
+        }),
+      );
+
+      await service.purchasePackage(wallet.userId, 1);
+
+      const [, data] = userPackageRepository.createWithManager.mock.calls[0];
+      expect((data.startsAt as Date).getTime()).toBe(oldExpiry.getTime());
+      expect(
+        (data.expiresAt as Date).getTime() - oldExpiry.getTime(),
+      ).toBeGreaterThanOrEqual(
+        30 * DAY - 60 * 60 * 1000, // chênh tối đa 1 giờ khi qua mốc đổi giờ
+      );
+    });
+
+    it('gói cũ đã hết: bắt đầu ngay, và giữ lựa chọn tắt tự gia hạn của user', async () => {
+      const wallet = arrangeWallet();
+      servicePackageRepository.findActiveById.mockResolvedValue(
+        servicePackage(),
+      );
+      userPackageRepository.findLatestWithManager.mockResolvedValue(
+        Object.assign(new UserPackage(), {
+          expiresAt: new Date(Date.now() - DAY),
+          autoRenew: false,
+        }),
+      );
+
+      await service.purchasePackage(wallet.userId, 1);
+
+      const [, data] = userPackageRepository.createWithManager.mock.calls[0];
+      expect(
+        Math.abs((data.startsAt as Date).getTime() - Date.now()),
+      ).toBeLessThan(5_000);
+      expect(data.autoRenew).toBe(false);
+    });
+
+    it('autoRenewPackage: gói ngừng bán -> PACKAGE_UNAVAILABLE, không trừ ví', async () => {
+      servicePackageRepository.findActiveById.mockResolvedValue(null);
+
+      await expect(service.autoRenewPackage(42, 1)).resolves.toEqual({
+        status: 'PACKAGE_UNAVAILABLE',
+      });
+      expect(walletRepository.lockByUserId).not.toHaveBeenCalled();
+    });
+
+    it('autoRenewPackage: ví không đủ -> INSUFFICIENT_BALANCE, không throw', async () => {
+      arrangeWallet('1000.00');
+      servicePackageRepository.findActiveById.mockResolvedValue(
+        servicePackage(),
+      );
+
+      await expect(service.autoRenewPackage(42, 1)).resolves.toMatchObject({
+        status: 'INSUFFICIENT_BALANCE',
+        price: '50000.00',
+      });
+      expect(userPackageRepository.createWithManager).not.toHaveBeenCalled();
+    });
+
+    it('autoRenewPackage: ví đủ -> RENEWED kèm hạn mới', async () => {
+      arrangeWallet();
+      servicePackageRepository.findActiveById.mockResolvedValue(
+        servicePackage(),
+      );
+
+      const result = await service.autoRenewPackage(42, 1);
+
+      expect(result.status).toBe('RENEWED');
+      expect(userPackageRepository.createWithManager).toHaveBeenCalledTimes(1);
+    });
+
+    it('setAutoRenew: không còn gói nào -> NotFoundException', async () => {
+      userPackageRepository.setAutoRenewForActive.mockResolvedValue(0);
+
+      await expect(service.setAutoRenew(42, false)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('getActivePackage: chỉ cho gia hạn khi còn <= 2 ngày', async () => {
+      const record = (days: number) =>
+        Object.assign(new UserPackage(), {
+          packageId: 1,
+          expiresAt: new Date(Date.now() + days * DAY - 60_000),
+          autoRenew: true,
+          servicePackage: { name: 'Gói tháng' },
+        });
+
+      userPackageRepository.findActiveByUserId.mockResolvedValue([record(2)]);
+      await expect(service.getActivePackage(42)).resolves.toMatchObject({
+        daysLeft: 2,
+        renewable: true,
+        autoRenew: true,
+      });
+
+      userPackageRepository.findActiveByUserId.mockResolvedValue([record(5)]);
+      await expect(service.getActivePackage(42)).resolves.toMatchObject({
+        daysLeft: 5,
+        renewable: false,
+      });
+    });
+  });
+
   describe('hasActivePackage', () => {
     it('trả về true khi user còn ít nhất 1 gói chưa hết hạn', async () => {
       userPackageRepository.existsActiveByUserId.mockResolvedValue(true);
@@ -350,6 +498,39 @@ describe('PaymentService', () => {
         }),
       );
       expect(wallet.balance).toBe('5000.00'); // không đổi
+    });
+  });
+
+  describe('getActivePackage', () => {
+    it('không còn gói hiệu lực: trả null', async () => {
+      userPackageRepository.findActiveByUserId.mockResolvedValue([]);
+      await expect(service.getActivePackage(1)).resolves.toBeNull();
+    });
+
+    it('nhiều gói chồng nhau: lấy gói hạn xa nhất, đếm đủ số gói, làm tròn lên số ngày', async () => {
+      const in36Hours = new Date(Date.now() + 36 * 60 * 60 * 1000);
+      userPackageRepository.findActiveByUserId.mockResolvedValue([
+        Object.assign(new UserPackage(), {
+          packageId: 2,
+          purchasedAt: new Date(),
+          expiresAt: in36Hours,
+          servicePackage: { name: 'Gói học kỳ' },
+        }),
+        Object.assign(new UserPackage(), {
+          packageId: 1,
+          purchasedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        }),
+      ]);
+
+      const result = await service.getActivePackage(1);
+
+      expect(result).toMatchObject({
+        packageId: 2,
+        name: 'Gói học kỳ',
+        daysLeft: 2,
+        activeCount: 2,
+      });
     });
   });
 

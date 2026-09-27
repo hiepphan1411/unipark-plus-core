@@ -10,6 +10,11 @@ import { CameraCaptureService } from './camera-capture.service';
 import { UserRepository } from '../../auth/data-access/user.repository';
 import { RfidRecognitionAttemptRepository } from '../data-access/rfid-recognition-attempt.repository';
 import { GateMonitorGateway } from './gate-monitor.gateway';
+import { NotificationService } from '../../notification/feature/notification.service';
+import { NotificationType } from '../../notification/util/notification.constants';
+import { ReputationService } from '../../reputation/feature/reputation.service';
+import { ReputationEventType } from '../../reputation/util/reputation.constants';
+import type { ParkingCharge } from '../../config/feature/pricing/pricing.service';
 import { Vehicle } from '../data-access/vehicle.entity';
 import { ParkingSession } from '../data-access/parking-session.entity';
 import { RfidCard } from '../data-access/rfid-card.entity';
@@ -19,6 +24,20 @@ import {
 } from '../util/vehicle-checkin.constants';
 import { InsufficientBalanceException } from '../../payment/exceptions/insufficient-balance.exception';
 import { TransactionResponseDto } from '../../payment/dto/transaction-response.dto';
+
+/** Phí trong ngày, không qua đêm. */
+function flatCharge(total: number): ParkingCharge {
+  return { baseFee: total, overnightPenalty: 0, isOvernight: false, total };
+}
+
+function overnightCharge(baseFee = 3000, penalty = 15000): ParkingCharge {
+  return {
+    baseFee,
+    overnightPenalty: penalty,
+    isOvernight: true,
+    total: baseFee + penalty,
+  };
+}
 
 function buildSession(overrides: Partial<ParkingSession> = {}): ParkingSession {
   return Object.assign(new ParkingSession(), {
@@ -55,7 +74,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       | 'recordUnpaidParkingFee'
     >
   >;
-  let pricingService: jest.Mocked<Pick<PricingService, 'calculateFee'>>;
+  let pricingService: jest.Mocked<Pick<PricingService, 'calculateCharge'>>;
   let gateMonitorGateway: jest.Mocked<
     Pick<
       GateMonitorGateway,
@@ -67,6 +86,8 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     Pick<RfidRecognitionAttemptRepository, 'getLastImage' | 'clear'>
   >;
   let userRepository: jest.Mocked<Pick<UserRepository, 'findById'>>;
+  let notificationService: jest.Mocked<Pick<NotificationService, 'send'>>;
+  let reputationService: jest.Mocked<Pick<ReputationService, 'ghiNhanSuKien'>>;
 
   beforeEach(() => {
     repo = {
@@ -82,7 +103,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       generateParkingFeeQr: jest.fn(),
       recordUnpaidParkingFee: jest.fn(),
     };
-    pricingService = { calculateFee: jest.fn() };
+    pricingService = { calculateCharge: jest.fn() };
     gateMonitorGateway = {
       broadcastCheckoutPaymentConfirmed: jest.fn(),
       broadcastExitAttempt: jest.fn(),
@@ -93,6 +114,8 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       clear: jest.fn(),
     };
     userRepository = { findById: jest.fn() };
+    notificationService = { send: jest.fn().mockResolvedValue(undefined) };
+    reputationService = { ghiNhanSuKien: jest.fn() };
 
     service = new VehicleCheckinService(
       mqttService as unknown as MqttService,
@@ -105,6 +128,8 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       gateMonitorGateway as unknown as GateMonitorGateway,
       paymentService as unknown as PaymentService,
       pricingService as unknown as PricingService,
+      notificationService as unknown as NotificationService,
+      reputationService as unknown as ReputationService,
     );
   });
 
@@ -124,7 +149,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
     repo.findActiveSessionByVehicleId.mockResolvedValue(session);
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
-    pricingService.calculateFee.mockResolvedValue(5000);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(5000));
     paymentService.generateParkingFeeQr.mockResolvedValue({
       qrDataUrl: 'data:image/png;base64,fake',
       emvPayload: 'fake-payload',
@@ -156,7 +181,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
     repo.findActiveSessionByVehicleId.mockResolvedValue(session);
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
-    pricingService.calculateFee.mockResolvedValue(0);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(0));
     paymentService.hasActivePackage.mockResolvedValue(true);
 
     const result = await service.manualCheckoutOverride({
@@ -179,7 +204,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.findActiveSessionByVehicleId.mockResolvedValue(session);
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
     paymentService.hasActivePackage.mockResolvedValue(false);
-    pricingService.calculateFee.mockResolvedValue(9000);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
     paymentService.deductFromWallet.mockResolvedValue(
       {} as TransactionResponseDto,
     );
@@ -205,7 +230,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.findActiveSessionByVehicleId.mockResolvedValue(session);
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
     paymentService.hasActivePackage.mockResolvedValue(false);
-    pricingService.calculateFee.mockResolvedValue(9000);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
     paymentService.deductFromWallet.mockRejectedValue(
       new InsufficientBalanceException(),
     );
@@ -238,7 +263,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
     repo.findActiveSessionByVehicleId.mockResolvedValue(session);
     paymentService.hasActivePackage.mockResolvedValue(false);
-    pricingService.calculateFee.mockResolvedValue(9000);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
     paymentService.deductFromWallet.mockRejectedValue(new Error('boom'));
 
     await expect(
@@ -262,7 +287,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
     repo.findActiveCardByUid.mockResolvedValue(card);
     paymentService.hasActivePackage.mockResolvedValue(false);
-    pricingService.calculateFee.mockResolvedValue(9000);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
     paymentService.deductFromWallet.mockResolvedValue(
       {} as TransactionResponseDto,
     );
@@ -312,7 +337,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.findActiveSessionByVehicleId.mockResolvedValue(session);
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
     paymentService.hasActivePackage.mockResolvedValue(false);
-    pricingService.calculateFee.mockResolvedValue(9000);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
     paymentService.deductFromWallet.mockResolvedValue(
       {} as TransactionResponseDto,
     );
@@ -332,6 +357,158 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     );
     expect(gateMonitorGateway.broadcastExitAttempt).not.toHaveBeenCalled();
     expect(rfidRecognitionAttemptRepository.clear).not.toHaveBeenCalled();
+  });
+
+  it('đóng phiên của khách có tài khoản: gửi thông báo CHECKOUT_SUCCESS kèm sessionId', async () => {
+    const vehicle = Object.assign(new Vehicle(), {
+      id: 1,
+      plate: '51H-123.45',
+    });
+    const session = buildSession({ userId: 42 });
+    repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
+    repo.findActiveSessionByVehicleId.mockResolvedValue(session);
+    repo.saveSession.mockImplementation((s) => Promise.resolve(s));
+    paymentService.hasActivePackage.mockResolvedValue(false);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
+    paymentService.deductFromWallet.mockResolvedValue({
+      id: 5,
+    } as TransactionResponseDto);
+
+    await service.manualCheckoutOverride({ plate: '51H-123.45' });
+
+    expect(notificationService.send).toHaveBeenCalledTimes(1);
+    const [params] = notificationService.send.mock.calls[0];
+    expect(params.userId).toBe(42);
+    expect(params.type).toBe(NotificationType.CHECKOUT_SUCCESS);
+    expect(params.body).toContain('9.000đ');
+    expect(params.data).toMatchObject({
+      sessionId: 'sess-1',
+      status: CheckinStatus.CHECKED_OUT,
+    });
+  });
+
+  it('khách vãng lai chờ SePay (AWAITING_PAYMENT): không gửi thông báo nào', async () => {
+    const vehicle = Object.assign(new Vehicle(), {
+      id: 1,
+      plate: '51H-123.45',
+    });
+    repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
+    repo.findActiveSessionByVehicleId.mockResolvedValue(
+      buildSession({ userId: null }),
+    );
+    repo.saveSession.mockImplementation((s) => Promise.resolve(s));
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(5000));
+    paymentService.generateParkingFeeQr.mockResolvedValue({
+      qrDataUrl: 'data:image/png;base64,fake',
+      emvPayload: 'fake-payload',
+    });
+
+    await service.manualCheckoutOverride({ plate: '51H-123.45' });
+
+    expect(notificationService.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
+  let service: VehicleCheckinService;
+  let repo: jest.Mocked<Pick<VehicleCheckinRepository, 'saveSession'>>;
+  let paymentService: jest.Mocked<
+    Pick<
+      PaymentService,
+      'hasActivePackage' | 'deductFromWallet' | 'recordUnpaidParkingFee'
+    >
+  >;
+  let pricingService: jest.Mocked<Pick<PricingService, 'calculateCharge'>>;
+  let reputationService: jest.Mocked<Pick<ReputationService, 'ghiNhanSuKien'>>;
+
+  beforeEach(() => {
+    repo = { saveSession: jest.fn((s) => Promise.resolve(s)) };
+    paymentService = {
+      hasActivePackage: jest.fn().mockResolvedValue(false),
+      deductFromWallet: jest.fn().mockResolvedValue({ id: 9 }),
+      recordUnpaidParkingFee: jest.fn(),
+    };
+    pricingService = { calculateCharge: jest.fn() };
+    reputationService = {
+      ghiNhanSuKien: jest.fn().mockResolvedValue({
+        impactPoints: -3,
+        pointsBefore: 100,
+        pointsAfter: 97,
+      }),
+    };
+    service = new VehicleCheckinService(
+      {} as MqttService,
+      {} as AiRecognitionService,
+      {} as CameraCaptureService,
+      repo as unknown as VehicleCheckinRepository,
+      {} as UserRepository,
+      { get: jest.fn() } as unknown as ConfigService,
+      {} as RfidRecognitionAttemptRepository,
+      {} as GateMonitorGateway,
+      paymentService as unknown as PaymentService,
+      pricingService as unknown as PricingService,
+      { send: jest.fn() } as unknown as NotificationService,
+      reputationService as unknown as ReputationService,
+    );
+  });
+
+  const close = (session = buildSession({ userId: 42 })) =>
+    service.closeSession(session, {
+      exitTime: new Date('2026-09-21T07:00:00'),
+      exitPlate: '51H-123.45',
+    });
+
+  it('qua đêm: trừ ví phí lượt + phạt, lưu khoản phạt, trừ 3 điểm (vi phạm mức 1)', async () => {
+    pricingService.calculateCharge.mockResolvedValue(overnightCharge());
+
+    const outcome = await close();
+
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(42, 18000);
+    expect(outcome.saved.feeToBePaid).toBe(18000);
+    expect(outcome.saved.overnightPenalty).toBe(15000);
+    expect(reputationService.ghiNhanSuKien).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 42,
+        loaiSuKien: ReputationEventType.VIOLATION_MINOR,
+      }),
+    );
+    expect(outcome.reputationPenalty).toEqual({
+      points: -3,
+      pointsBefore: 100,
+      pointsAfter: 97,
+    });
+  });
+
+  it('có gói tháng mà qua đêm: miễn phí lượt nhưng vẫn thu phạt và trừ điểm', async () => {
+    paymentService.hasActivePackage.mockResolvedValue(true);
+    pricingService.calculateCharge.mockResolvedValue(overnightCharge());
+
+    const outcome = await close();
+
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(42, 15000);
+    expect(outcome.paymentMethod).toBe(CheckoutPaymentMethod.WALLET_DEDUCTED);
+    expect(reputationService.ghiNhanSuKien).toHaveBeenCalled();
+  });
+
+  it('trong ngày: chỉ phí lượt, không trừ điểm', async () => {
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(3000));
+
+    const outcome = await close();
+
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(42, 3000);
+    expect(outcome.saved.overnightPenalty).toBeNull();
+    expect(reputationService.ghiNhanSuKien).not.toHaveBeenCalled();
+    expect(outcome.reputationPenalty).toBeNull();
+  });
+
+  it('ghi điểm lỗi: lượt ra vẫn hoàn tất', async () => {
+    pricingService.calculateCharge.mockResolvedValue(overnightCharge());
+    reputationService.ghiNhanSuKien.mockRejectedValue(new Error('DB down'));
+
+    const outcome = await close();
+
+    expect(outcome.saved.status).toBe(CheckinStatus.CHECKED_OUT);
+    expect(outcome.reputationPenalty).toBeNull();
   });
 });
 
@@ -365,6 +542,8 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
       gateMonitorGateway as unknown as GateMonitorGateway,
       {} as PaymentService,
       {} as PricingService,
+      { send: jest.fn() } as unknown as NotificationService,
+      { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
     );
   });
 
@@ -455,8 +634,10 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
   let paymentService: jest.Mocked<
     Pick<PaymentService, 'hasActivePackage' | 'deductFromWallet'>
   >;
-  let pricingService: jest.Mocked<Pick<PricingService, 'calculateFee'>>;
+  let pricingService: jest.Mocked<Pick<PricingService, 'calculateCharge'>>;
   let userRepository: jest.Mocked<Pick<UserRepository, 'findById'>>;
+  let notificationService: jest.Mocked<Pick<NotificationService, 'send'>>;
+  let reputationService: jest.Mocked<Pick<ReputationService, 'ghiNhanSuKien'>>;
 
   const card = Object.assign(new RfidCard(), {
     cardUid: 'RFID_STD_102',
@@ -483,8 +664,10 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       hasActivePackage: jest.fn(),
       deductFromWallet: jest.fn(),
     };
-    pricingService = { calculateFee: jest.fn() };
+    pricingService = { calculateCharge: jest.fn() };
     userRepository = { findById: jest.fn() };
+    notificationService = { send: jest.fn().mockResolvedValue(undefined) };
+    reputationService = { ghiNhanSuKien: jest.fn() };
     userRepository.findById.mockResolvedValue({
       id: 42,
       fullName: 'A',
@@ -511,6 +694,8 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       gateMonitorGateway as unknown as GateMonitorGateway,
       paymentService as unknown as PaymentService,
       pricingService as unknown as PricingService,
+      notificationService as unknown as NotificationService,
+      reputationService as unknown as ReputationService,
     );
   });
 
@@ -565,7 +750,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       annotated_image: 'data:image/jpeg;base64,fake-exit',
     });
     paymentService.hasActivePackage.mockResolvedValue(false);
-    pricingService.calculateFee.mockResolvedValue(9000);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
     paymentService.deductFromWallet.mockResolvedValue(
       {} as TransactionResponseDto,
     );
@@ -585,5 +770,82 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     expect(gateMonitorGateway.broadcastExitAttempt).toHaveBeenCalledWith(
       expect.objectContaining({ outcome: 'MATCHED' }),
     );
+  });
+});
+
+describe('VehicleCheckinService.getMyCurrentSession', () => {
+  let service: VehicleCheckinService;
+  let repo: jest.Mocked<
+    Pick<VehicleCheckinRepository, 'findCurrentSessionByUserId'>
+  >;
+  let paymentService: jest.Mocked<Pick<PaymentService, 'hasActivePackage'>>;
+  let pricingService: jest.Mocked<Pick<PricingService, 'calculateCharge'>>;
+
+  beforeEach(() => {
+    repo = { findCurrentSessionByUserId: jest.fn() };
+    paymentService = { hasActivePackage: jest.fn() };
+    pricingService = { calculateCharge: jest.fn() };
+
+    service = new VehicleCheckinService(
+      {} as MqttService,
+      {} as AiRecognitionService,
+      {} as CameraCaptureService,
+      repo as unknown as VehicleCheckinRepository,
+      {} as UserRepository,
+      { get: jest.fn() } as unknown as ConfigService,
+      {} as RfidRecognitionAttemptRepository,
+      {} as GateMonitorGateway,
+      paymentService as unknown as PaymentService,
+      pricingService as unknown as PricingService,
+      { send: jest.fn() } as unknown as NotificationService,
+      { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
+    );
+  });
+
+  it('không có xe đang gửi: trả null', async () => {
+    repo.findCurrentSessionByUserId.mockResolvedValue(null);
+    await expect(service.getMyCurrentSession(42)).resolves.toBeNull();
+  });
+
+  it('không có gói: tạm tính phí theo bảng giá tới thời điểm hiện tại', async () => {
+    repo.findCurrentSessionByUserId.mockResolvedValue(
+      buildSession({ userId: 42 }),
+    );
+    paymentService.hasActivePackage.mockResolvedValue(false);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(4000));
+
+    const result = await service.getMyCurrentSession(42);
+
+    expect(result).toMatchObject({
+      estimatedFee: 4000,
+      coveredByPackage: false,
+    });
+  });
+
+  it('còn gói tháng: miễn phí lượt', async () => {
+    repo.findCurrentSessionByUserId.mockResolvedValue(
+      buildSession({ userId: 42 }),
+    );
+    paymentService.hasActivePackage.mockResolvedValue(true);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(3000));
+
+    const result = await service.getMyCurrentSession(42);
+
+    expect(result).toMatchObject({ estimatedFee: 0, coveredByPackage: true });
+  });
+
+  it('còn gói nhưng đã qua đêm: tạm tính vẫn gồm tiền phạt', async () => {
+    repo.findCurrentSessionByUserId.mockResolvedValue(
+      buildSession({ userId: 42 }),
+    );
+    paymentService.hasActivePackage.mockResolvedValue(true);
+    pricingService.calculateCharge.mockResolvedValue(overnightCharge());
+
+    const result = await service.getMyCurrentSession(42);
+
+    expect(result).toMatchObject({
+      estimatedFee: 15000,
+      coveredByPackage: true,
+    });
   });
 });

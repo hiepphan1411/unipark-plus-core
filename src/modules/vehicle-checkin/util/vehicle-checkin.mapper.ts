@@ -39,6 +39,7 @@ export function toParkingSessionResponseDto(
     checkoutPaymentMethod: session.checkoutPaymentMethod ?? null,
     paymentTransactionId: session.paymentTransactionId ?? null,
     durationMinutes: getDurationMinutes(session),
+    overnightPenalty: session.overnightPenalty ?? null,
   };
 }
 
@@ -55,9 +56,15 @@ export function toVehicleResponseDto(vehicle: Vehicle): VehicleResponseDto {
   };
 }
 
-function toGateCameraDto(camera?: { id: string; cameraCode: string; ipCamera?: string | null } | null): GateCameraDto | null {
+function toGateCameraDto(
+  camera?: { id: string; cameraCode: string; ipCamera?: string | null } | null,
+): GateCameraDto | null {
   if (!camera) return null;
-  return { id: camera.id, cameraCode: camera.cameraCode, ipCamera: camera.ipCamera ?? null };
+  return {
+    id: camera.id,
+    cameraCode: camera.cameraCode,
+    ipCamera: camera.ipCamera ?? null,
+  };
 }
 
 export function toGateResponseDto(gate: Gate): GateResponseDto {

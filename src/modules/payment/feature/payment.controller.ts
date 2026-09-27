@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -25,6 +26,8 @@ import { ListTransactionsQueryDto } from '../dto/list-transactions-query.dto';
 import { SimulateTopupDto } from '../dto/simulate-topup.dto';
 import { WalletResponseDto } from '../dto/wallet-response.dto';
 import { ServicePackageResponseDto } from '../dto/service-package-response.dto';
+import { ActivePackageResponseDto } from '../dto/active-package-response.dto';
+import { UpdateAutoRenewDto } from '../dto/update-auto-renew.dto';
 import {
   PaginatedTransactionsResponseDto,
   TransactionResponseDto,
@@ -67,6 +70,45 @@ export class PaymentController {
   @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
   listPackages(@CurrentUser() user: RequestUser) {
     return this.paymentService.listActivePackages(user.role);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get('packages/me')
+  @ApiOperation({
+    summary: 'Gói tháng đang dùng của tôi',
+    description:
+      'Gói còn hiệu lực có hạn xa nhất (được miễn phí gửi xe tới expiresAt) kèm số ngày còn lại. ' +
+      'Trả data = null khi user không còn gói nào - dùng cho thẻ "Gói đang dùng" ở màn Ví và ' +
+      'nhắc gia hạn ở trang chủ mobile.',
+  })
+  @ApiOkResponse({
+    description: 'Gói đang dùng, hoặc null nếu không có.',
+    type: ActivePackageResponseDto,
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  getMyActivePackage(@CurrentUser() user: RequestUser) {
+    return this.paymentService.getActivePackage(user.userId);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Patch('packages/me/auto-renew')
+  @ApiOperation({
+    summary: 'Bật/tắt tự gia hạn gói tháng',
+    description:
+      'Áp dụng cho mọi gói còn hạn của user. Bật thì khi gói hết hạn, hệ thống tự trừ ví mua lại ' +
+      'đúng gói đó (ví không đủ thì gửi thông báo, không ghi nợ). Gói mua sau này giữ nguyên lựa chọn.',
+  })
+  @ApiOkResponse({
+    description: 'Gói đang dùng sau khi cập nhật.',
+    type: ActivePackageResponseDto,
+  })
+  @ApiNotFoundResponse({ description: 'Không có gói nào đang hiệu lực.' })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  setAutoRenew(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: UpdateAutoRenewDto,
+  ) {
+    return this.paymentService.setAutoRenew(user.userId, dto.autoRenew);
   }
 
   @ApiBearerAuth('access-token')
@@ -136,30 +178,30 @@ export class PaymentController {
   @ApiBearerAuth('access-token')
   @Post('parking-fees/:transactionId/pay')
   @ApiOperation({
-    summary: 'Thanh toÃ¡n khoáº£n ná»£ phÃ­ gá»­i xe báº±ng vÃ­',
+    summary: 'Thanh toán khoản nợ phí gửi xe bằng ví',
     description:
-      'DÃ¹ng cho mobile sau khi user Ä‘Ã£ náº¡p vÃ­. Chá»‰ thanh toÃ¡n giao dá»‹ch PARKING_FEE ' +
-      'PENDING thuá»™c vÃ­ cá»§a chÃ­nh user Ä‘ang Ä‘Äƒng nháº­p.',
+      'Dùng cho mobile sau khi user đã nạp ví. Chỉ thanh toán giao dịch PARKING_FEE ' +
+      'PENDING thuộc ví của chính user đang đăng nhập.',
   })
   @ApiParam({
     name: 'transactionId',
     example: 123,
-    description: 'ID giao dá»‹ch PARKING_FEE Ä‘ang PENDING.',
+    description: 'ID giao dịch PARKING_FEE đang PENDING.',
   })
   @ApiOkResponse({
-    description: 'Thanh toÃ¡n khoáº£n ná»£ thÃ nh cÃ´ng.',
+    description: 'Thanh toán khoản nợ thành công.',
     type: TransactionResponseDto,
   })
   @ApiUnauthorizedResponse({
-    description: 'ChÆ°a Ä‘Äƒng nháº­p / token khÃ´ng há»£p lá»‡.',
+    description: 'Chưa đăng nhập / token không hợp lệ.',
   })
   @ApiNotFoundResponse({
-    description: 'KhÃ´ng tÃ¬m tháº¥y khoáº£n ná»£ phÃ­ gá»­i xe cá»§a user nÃ y.',
+    description: 'Không tìm thấy khoản nợ phí gửi xe của user này.',
   })
   @ApiResponse({
     status: 422,
     description:
-      'Giao dá»‹ch khÃ´ng pháº£i PARKING_FEE/PENDING hoáº·c sá»‘ dÆ° vÃ­ khÃ´ng Ä‘á»§.',
+      'Giao dịch không phải PARKING_FEE/PENDING hoặc số dư ví không đủ.',
   })
   payParkingFeeDebt(
     @CurrentUser() user: RequestUser,

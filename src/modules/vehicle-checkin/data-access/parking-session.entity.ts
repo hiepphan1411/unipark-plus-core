@@ -95,6 +95,10 @@ export class ParkingSession {
   @Column({ name: 'duration_minutes', type: 'int', nullable: true })
   durationMinutes?: number | null;
 
+  // Phạt qua đêm đã cộng vào feeToBePaid (0/null = không qua đêm) - tách riêng để hiển thị
+  @Column({ name: 'overnight_penalty', type: 'int', nullable: true })
+  overnightPenalty?: number | null;
+
   @Column({ name: 'entry_confirmed_at', type: 'timestamptz', nullable: true })
   entryConfirmedAt?: Date | null;
 

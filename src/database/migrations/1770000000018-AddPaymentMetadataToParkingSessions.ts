@@ -1,9 +1,9 @@
 import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
 
 /**
- * ThÃªm metadata thanh toÃ¡n vÃ  thá»i lÆ°á»£ng vÃ o parking_sessions Ä‘á»ƒ mobile/web hiá»ƒn thá»‹
- * Ä‘Ãºng tráº¡ng thÃ¡i sau checkout. DÃ¹ng hasColumn Ä‘á»ƒ cháº¡y Ä‘Æ°á»£c cáº£ khi dev DB Ä‘Ã£
- * Ä‘Æ°á»£c TypeORM synchronize sinh sáºµn cá»™t.
+ * Thêm metadata thanh toán và thời lượng vào parking_sessions để mobile/web hiển thị
+ * đúng trạng thái sau checkout. Dùng hasColumn để chạy được cả khi dev DB đã
+ * được TypeORM synchronize sinh sẵn cột.
  */
 export class AddPaymentMetadataToParkingSessions1770000000018
   implements MigrationInterface

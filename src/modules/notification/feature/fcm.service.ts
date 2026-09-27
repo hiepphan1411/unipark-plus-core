@@ -4,7 +4,10 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as admin from 'firebase-admin';
 import { UserFcmTokenRepository } from '../data-access/user-fcm-token.repository';
-import { FCM_INVALID_TOKEN_ERROR_CODES } from '../util/notification.constants';
+import {
+  FCM_ANDROID_CHANNEL_ID,
+  FCM_INVALID_TOKEN_ERROR_CODES,
+} from '../util/notification.constants';
 
 /** FCM chỉ nhận tối đa 500 token mỗi lần multicast - chia lô để không bị SDK từ chối. */
 const FCM_MULTICAST_BATCH_SIZE = 500;
@@ -111,6 +114,12 @@ export class FcmService implements OnModuleInit {
         tokens: batch,
         notification: { title, body },
         data,
+        // priority high: Android giao ngay cả khi máy đang Doze (xe vào/ra cần báo tức thì)
+        android: {
+          priority: 'high',
+          notification: { channelId: FCM_ANDROID_CHANNEL_ID, sound: 'default' },
+        },
+        apns: { payload: { aps: { sound: 'default' } } },
       });
 
       response.responses.forEach((result, index) => {

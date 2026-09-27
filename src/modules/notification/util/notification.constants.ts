@@ -13,6 +13,7 @@ export enum NotificationType {
   PAYMENT_BALANCE_LOW = 'PAYMENT_BALANCE_LOW',
   PACKAGE_EXPIRING = 'PACKAGE_EXPIRING',
   PACKAGE_EXPIRED = 'PACKAGE_EXPIRED',
+  PACKAGE_RENEWED = 'PACKAGE_RENEWED',
   NEW_DEVICE_LOGIN = 'NEW_DEVICE_LOGIN',
   SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
 }
@@ -51,6 +52,12 @@ export const NOTIFICATION_TITLE_MAX_LENGTH = 200;
 export const DEFAULT_NOTIFICATION_RETENTION_DAYS = 90;
 
 /** Namespace + tên event WebSocket của kênh thông báo real-time. */
+/**
+ * Kênh thông báo Android mà app mobile tạo sẵn (usePushNotifications.ts, importance MAX) - gửi
+ * vào kênh này thì push hiện dạng banner nổi thay vì rơi vào kênh mặc định im lặng.
+ */
+export const FCM_ANDROID_CHANNEL_ID = 'default';
+
 export const NOTIFICATION_WS_NAMESPACE = '/ws/notification';
 export const NOTIFICATION_WS_EVENT = 'notification:new';
 

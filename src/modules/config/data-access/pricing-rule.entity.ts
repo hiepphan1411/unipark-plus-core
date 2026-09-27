@@ -1,4 +1,10 @@
-import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 @Entity('pricing_rules')
 export class PricingRuleEntity {
@@ -8,9 +14,16 @@ export class PricingRuleEntity {
   @Column({ type: 'varchar', length: 50 })
   vehicleType!: string; // 'motorcycle' | 'car'
 
+  // Phí phẳng mỗi lượt (PricingService.calculateCharge) - không còn tính theo giờ
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
   basePrice!: number;
 
+  // Phạt cộng thêm khi xe còn trong bãi lúc 0h (giờ vào và giờ ra khác ngày theo giờ VN)
+  @Column({ type: 'decimal', precision: 10, scale: 2, default: 15000 })
+  overnightPenalty!: number;
+
+  // maxHours/overtimeFee/nightPrice/nightStart/EndHour: cách tính cũ, giữ cột để không mất dữ
+  // liệu đã cấu hình nhưng calculateCharge không còn dùng
   @Column({ type: 'int', default: 4 })
   maxHours!: number;
 

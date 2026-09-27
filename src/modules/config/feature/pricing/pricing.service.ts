@@ -3,7 +3,24 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PricingRuleEntity } from '../../data-access/pricing-rule.entity';
 
-const MS_PER_HOUR = 3_600_000;
+// Mốc "qua đêm" tính theo lịch Việt Nam - server có thể chạy UTC
+const PARKING_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+
+/** Phí 1 lượt gửi xe, tách rõ từng khoản để hiển thị/ghi nhận riêng khoản phạt. */
+export interface ParkingCharge {
+  baseFee: number;
+  /** 0 khi không qua đêm. */
+  overnightPenalty: number;
+  isOvernight: boolean;
+  total: number;
+}
+
+/** Xe còn trong bãi lúc 0h = giờ vào và giờ ra rơi vào 2 ngày khác nhau (giờ VN). */
+export function isOvernightStay(entryTime: Date, exitTime: Date): boolean {
+  const day = (date: Date) =>
+    new Date(date).toLocaleDateString('en-CA', { timeZone: PARKING_TIME_ZONE });
+  return exitTime > entryTime && day(entryTime) !== day(exitTime);
+}
 
 @Injectable()
 export class PricingService {
@@ -20,7 +37,8 @@ export class PricingService {
         {
           id: 1,
           vehicleType: 'motorcycle',
-          basePrice: 5000,
+          basePrice: 3000,
+          overnightPenalty: 15000,
           maxHours: 4,
           overtimeFee: 2000,
           nightPrice: 7000,
@@ -33,6 +51,7 @@ export class PricingService {
           id: 2,
           vehicleType: 'car',
           basePrice: 20000,
+          overnightPenalty: 15000,
           maxHours: 4,
           overtimeFee: 10000,
           nightPrice: 25000,
@@ -46,12 +65,17 @@ export class PricingService {
     return this.pricingRuleRepo.find();
   }
 
-  async createPricingRule(data: Partial<PricingRuleEntity>): Promise<PricingRuleEntity> {
+  async createPricingRule(
+    data: Partial<PricingRuleEntity>,
+  ): Promise<PricingRuleEntity> {
     const rule = this.pricingRuleRepo.create(data);
     return this.pricingRuleRepo.save(rule);
   }
 
-  async updatePricingRule(id: number, data: Partial<PricingRuleEntity>): Promise<PricingRuleEntity> {
+  async updatePricingRule(
+    id: number,
+    data: Partial<PricingRuleEntity>,
+  ): Promise<PricingRuleEntity> {
     const rule = await this.pricingRuleRepo.findOne({ where: { id } });
     if (!rule) {
       throw new NotFoundException('Pricing rule not found');
@@ -61,40 +85,35 @@ export class PricingService {
   }
 
   /**
-   * Tính phí gửi xe theo công thức "giá cơ bản + phí quá giờ", dùng chung cho khách vãng lai
-   * và khách đã đăng ký nhưng không có gói hiệu lực. Luôn lấy DÒNG ĐẦU TIÊN của bảng giá (AI
-   * chưa phân loại được loại xe thật - đây là giới hạn tạm thời, không cố match vehicleType).
-   * Phân loại ngày/đêm dựa trên GIỜ CHECKOUT (exitTime), không phải giờ checkin.
+   * Phí 1 lượt = phí phẳng basePrice; xe còn trong bãi lúc 0h thì cộng thêm overnightPenalty.
+   * Luôn lấy DÒNG ĐẦU TIÊN của bảng giá (AI chưa phân loại được loại xe thật - giới hạn tạm
+   * thời, không cố match vehicleType).
    */
-  async calculateFee(entryTime: Date, exitTime: Date): Promise<number> {
+  async calculateCharge(
+    entryTime: Date,
+    exitTime: Date,
+  ): Promise<ParkingCharge> {
     const rules = await this.getPricingRules();
     const rule = rules[0];
     if (!rule) {
-      return 0;
+      return { baseFee: 0, overnightPenalty: 0, isOvernight: false, total: 0 };
     }
 
-    const hoursParked = Math.max(
-      1,
-      Math.ceil((exitTime.getTime() - entryTime.getTime()) / MS_PER_HOUR),
-    );
-
-    const rate = this.isNightRate(exitTime, rule)
-      ? Number(rule.nightPrice)
-      : Number(rule.basePrice);
-    const overtimeFee = Number(rule.overtimeFee);
-    const maxHours = rule.maxHours;
-
-    return hoursParked <= maxHours
-      ? rate
-      : rate + (hoursParked - maxHours) * overtimeFee;
+    const baseFee = Number(rule.basePrice);
+    const isOvernight = isOvernightStay(entryTime, exitTime);
+    const overnightPenalty = isOvernight
+      ? Number(rule.overnightPenalty ?? 0)
+      : 0;
+    return {
+      baseFee,
+      overnightPenalty,
+      isOvernight,
+      total: baseFee + overnightPenalty,
+    };
   }
 
-  /** Hỗ trợ khung giờ đêm vắt qua nửa đêm (vd nightStartHour=22, nightEndHour=6). */
-  private isNightRate(exitTime: Date, rule: PricingRuleEntity): boolean {
-    const hour = exitTime.getHours();
-    const start = rule.nightStartHour;
-    const end = rule.nightEndHour;
-    if (start === end) return false;
-    return start < end ? hour >= start && hour < end : hour >= start || hour < end;
+  /** Tổng phí 1 lượt - giữ cho các chỗ chỉ cần con số cuối. */
+  async calculateFee(entryTime: Date, exitTime: Date): Promise<number> {
+    return (await this.calculateCharge(entryTime, exitTime)).total;
   }
 }

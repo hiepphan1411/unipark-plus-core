@@ -88,6 +88,11 @@ describe('FcmService', () => {
       tokens: ['token-1', 'token-2'],
       notification: { title: 'Xe đã vào bãi', body: 'Check-in lúc 08:15' },
       data: { type: 'CHECKIN_SUCCESS' },
+      android: {
+        priority: 'high',
+        notification: { channelId: 'default', sound: 'default' },
+      },
+      apns: { payload: { aps: { sound: 'default' } } },
     });
     expect(userFcmTokenRepository.touchManyByTokens).toHaveBeenCalledWith([
       'token-1',

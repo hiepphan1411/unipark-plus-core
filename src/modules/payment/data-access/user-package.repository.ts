@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, MoreThan, Repository } from 'typeorm';
+import {
+  Between,
+  EntityManager,
+  In,
+  IsNull,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 import { UserPackage } from './user-package.entity';
 
 @Injectable()
@@ -18,11 +25,78 @@ export class UserPackageRepository {
     return count > 0;
   }
 
+  /** Các gói còn hạn, hạn xa nhất đứng đầu - kèm servicePackage để lấy tên gói. */
+  findActiveByUserId(userId: number): Promise<UserPackage[]> {
+    return this.repository.find({
+      where: { userId, expiresAt: MoreThan(new Date()) },
+      relations: { servicePackage: true },
+      order: { expiresAt: 'DESC' },
+    });
+  }
+
+  /** Lịch sử mua gói của 1 user, mới nhất trước - dùng cho trang test luồng của dev. */
+  findRecentByUserId(userId: number, limit = 20): Promise<UserPackage[]> {
+    return this.repository.find({
+      where: { userId },
+      relations: { servicePackage: true },
+      order: { expiresAt: 'DESC' },
+      take: limit,
+    });
+  }
+
+  /**
+   * Gói có hạn xa nhất của user (kể cả đã hết) - gọi trong transaction mua gói để tính mốc nối
+   * tiếp. Transaction đó đã khoá dòng ví của user nên 2 lần mua đồng thời không đọc trùng.
+   */
+  findLatestWithManager(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<UserPackage | null> {
+    return manager.findOne(UserPackage, {
+      where: { userId },
+      order: { expiresAt: 'DESC' },
+    });
+  }
+
   createWithManager(
     manager: EntityManager,
     data: Partial<UserPackage>,
   ): Promise<UserPackage> {
     const entity = manager.create(UserPackage, data);
     return manager.save(UserPackage, entity);
+  }
+
+  /** Bật/tắt tự gia hạn cho mọi gói còn hạn của user; trả số bản ghi đã đổi. */
+  async setAutoRenewForActive(
+    userId: number,
+    autoRenew: boolean,
+  ): Promise<number> {
+    const result = await this.repository.update(
+      { userId, expiresAt: MoreThan(new Date()) },
+      { autoRenew },
+    );
+    return result.affected ?? 0;
+  }
+
+  /**
+   * Gói vừa hết hạn trong khoảng [since, until], còn bật tự gia hạn và cron chưa xử lý.
+   * Giới hạn `since` để không gia hạn hàng loạt gói người dùng đã bỏ từ lâu.
+   */
+  findAutoRenewCandidates(since: Date, until: Date): Promise<UserPackage[]> {
+    return this.repository.find({
+      where: {
+        autoRenew: true,
+        autoRenewHandledAt: IsNull(),
+        expiresAt: Between(since, until),
+      },
+      order: { expiresAt: 'DESC' },
+    });
+  }
+
+  async markAutoRenewHandled(ids: number[], at: Date): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.repository.update({ id: In(ids) }, { autoRenewHandledAt: at });
   }
 }

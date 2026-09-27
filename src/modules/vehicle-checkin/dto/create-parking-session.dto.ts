@@ -23,7 +23,10 @@ export class CreateParkingSessionDto {
 }
 
 export class ParkingSessionResponseDto {
-  @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', description: 'ID phiên gửi xe.' })
+  @ApiProperty({
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    description: 'ID phiên gửi xe.',
+  })
   id!: string | number;
 
   @ApiPropertyOptional({ example: null, nullable: true })
@@ -35,7 +38,11 @@ export class ParkingSessionResponseDto {
   })
   vehicleId!: number;
 
-  @ApiPropertyOptional({ example: null, nullable: true, description: 'ID gói dịch vụ đã đăng ký (nếu có).' })
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description: 'ID gói dịch vụ đã đăng ký (nếu có).',
+  })
   packageId?: string | null;
 
   @ApiProperty({ example: '2026-09-05T10:30:00.000Z' })
@@ -79,7 +86,7 @@ export class ParkingSessionResponseDto {
     enum: CheckoutPaymentMethod,
     nullable: true,
     description:
-      'CÃ¡ch xá»­ lÃ½ thanh toÃ¡n khi checkout: gÃ³i, trừ vÃ­, ghi ná»£, hoáº·c chá» SePay.',
+      'Cách xử lý thanh toán khi checkout: gói, trừ ví, ghi nợ, hoặc chờ SePay.',
   })
   checkoutPaymentMethod?: CheckoutPaymentMethod | null;
 
@@ -87,7 +94,7 @@ export class ParkingSessionResponseDto {
     example: 123,
     nullable: true,
     description:
-      'ID giao dá»‹ch vÃ­ liÃªn quan, cÃ³ giÃ¡ trá»‹ vá»›i WALLET_DEDUCTED/WALLET_DEBT.',
+      'ID giao dịch ví liên quan, có giá trị với WALLET_DEDUCTED/WALLET_DEBT.',
   })
   paymentTransactionId?: number | null;
 
@@ -95,9 +102,32 @@ export class ParkingSessionResponseDto {
     example: 192,
     nullable: true,
     description:
-      'Tá»•ng thá»i gian gá»­i xe theo phÃºt. PhiÃªn Ä‘ang gá»­i xe cÃ³ thá»ƒ null.',
+      'Tổng thời gian gửi xe theo phút. Phiên đang gửi xe có thể null.',
   })
   durationMinutes?: number | null;
+
+  @ApiPropertyOptional({
+    example: 15000,
+    nullable: true,
+    description:
+      'Phạt xe còn trong bãi lúc 0h, đã cộng vào feeToBePaid. null/0 = không qua đêm.',
+  })
+  overnightPenalty?: number | null;
+
+  @ApiPropertyOptional({
+    example: 4000,
+    description:
+      'Chỉ có ở GET /sessions/current: phí tạm tính nếu lấy xe ngay bây giờ (0 khi có gói tháng). ' +
+      'Phí thật chốt lúc checkout ở feeToBePaid.',
+  })
+  estimatedFee?: number;
+
+  @ApiPropertyOptional({
+    example: false,
+    description:
+      'Chỉ có ở GET /sessions/current: true khi user đang có gói tháng còn hiệu lực (miễn phí lượt này).',
+  })
+  coveredByPackage?: boolean;
 }
 
 export { ParkingSessionResponseDto as CheckinSessionResponseDto };

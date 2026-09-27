@@ -1,4 +1,7 @@
 import { ServicePackage } from '../data-access/service-package.entity';
+import { UserPackage } from '../data-access/user-package.entity';
+import { ActivePackageResponseDto } from '../dto/active-package-response.dto';
+import { RENEW_WINDOW_DAYS } from './payment.constants';
 import { Transaction } from '../data-access/transaction.entity';
 import { Wallet } from '../data-access/wallet.entity';
 import { ServicePackageResponseDto } from '../dto/service-package-response.dto';
@@ -42,5 +45,32 @@ export function toServicePackageResponseDto(
     durationDays: servicePackage.durationDays,
     targetRole: servicePackage.targetRole,
     description: servicePackage.description ?? null,
+  };
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * `latest` = gói có hạn xa nhất trong các gói còn hiệu lực (repository đã sắp xếp sẵn).
+ * Các gói mua chồng nhau chạy song song, nên thời điểm hết miễn phí chính là hạn của gói này.
+ */
+export function toActivePackageResponseDto(
+  latest: UserPackage,
+  activeCount: number,
+  now: Date = new Date(),
+): ActivePackageResponseDto {
+  const daysLeft = Math.max(
+    0,
+    Math.ceil((latest.expiresAt.getTime() - now.getTime()) / MS_PER_DAY),
+  );
+  return {
+    packageId: latest.packageId,
+    name: latest.servicePackage?.name ?? '',
+    purchasedAt: latest.purchasedAt,
+    expiresAt: latest.expiresAt,
+    daysLeft,
+    activeCount,
+    autoRenew: latest.autoRenew,
+    renewable: daysLeft <= RENEW_WINDOW_DAYS,
   };
 }

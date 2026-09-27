@@ -1,4 +1,8 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SepayApiKeyGuard } from './sepay-api-key.guard';
 
@@ -43,6 +47,25 @@ describe('SepayApiKeyGuard', () => {
   it('rejects a request with no Authorization header at all', () => {
     const context = buildContext(undefined);
     expect(() => guard.canActivate(context)).toThrow(UnauthorizedException);
+  });
+
+  it('rejects any hardcoded fallback key - only the configured key is accepted', () => {
+    const context = buildContext('Apikey VISTAHOTEL');
+    expect(() => guard.canActivate(context)).toThrow(UnauthorizedException);
+  });
+
+  it('never writes the provided key to the log when rejecting', () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const context = buildContext('Apikey leaked-candidate-key');
+
+    expect(() => guard.canActivate(context)).toThrow(UnauthorizedException);
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(
+      'leaked-candidate-key',
+    );
+    warn.mockRestore();
   });
 
   it('rejects a key that only differs in length from the expected one', () => {

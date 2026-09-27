@@ -1,11 +1,14 @@
 import { PricingService } from './pricing.service';
 import { PricingRuleEntity } from '../../data-access/pricing-rule.entity';
 
-function buildRule(overrides: Partial<PricingRuleEntity> = {}): PricingRuleEntity {
+function buildRule(
+  overrides: Partial<PricingRuleEntity> = {},
+): PricingRuleEntity {
   return Object.assign(new PricingRuleEntity(), {
     id: 1,
     vehicleType: 'motorcycle',
     basePrice: 5000,
+    overnightPenalty: 15000,
     maxHours: 4,
     overtimeFee: 2000,
     nightPrice: 7000,
@@ -30,60 +33,79 @@ describe('PricingService', () => {
     expect(service).toBeDefined();
   });
 
-  describe('calculateFee', () => {
-    it('tính phí ngày trong hạn maxHours = basePrice', async () => {
-      repo.count.mockResolvedValue(1);
-      repo.find.mockResolvedValue([buildRule()]);
+  describe('calculateCharge', () => {
+    // Mốc giờ ghi kèm +07:00 để test không phụ thuộc múi giờ máy chạy
+    const at = (iso: string) => new Date(`${iso}+07:00`);
 
-      // Checkout lúc 10h sáng (ban ngày), gửi 2 tiếng
-      const entry = new Date('2026-09-20T08:00:00');
-      const exit = new Date('2026-09-20T10:00:00');
-      await expect(service.calculateFee(entry, exit)).resolves.toBe(5000);
+    beforeEach(() => {
+      repo.count.mockResolvedValue(1);
+      repo.find.mockResolvedValue([
+        buildRule({ basePrice: 3000, overnightPenalty: 15000 }),
+      ]);
     });
 
-    it('cộng phí quá giờ khi vượt maxHours', async () => {
-      repo.count.mockResolvedValue(1);
-      repo.find.mockResolvedValue([buildRule()]);
-
-      // Gửi 6 tiếng, maxHours=4 -> basePrice + 2 * overtimeFee
-      const entry = new Date('2026-09-20T08:00:00');
-      const exit = new Date('2026-09-20T14:00:00');
-      await expect(service.calculateFee(entry, exit)).resolves.toBe(5000 + 2 * 2000);
+    it('trong ngày: phí phẳng 1 lượt, dù gửi lâu', async () => {
+      await expect(
+        service.calculateCharge(
+          at('2026-09-20T07:00:00'),
+          at('2026-09-20T23:30:00'),
+        ),
+      ).resolves.toEqual({
+        baseFee: 3000,
+        overnightPenalty: 0,
+        isOvernight: false,
+        total: 3000,
+      });
     });
 
-    it('dùng nightPrice khi checkout trong khung giờ đêm không vắt nửa đêm', async () => {
-      repo.count.mockResolvedValue(1);
-      repo.find.mockResolvedValue([buildRule({ nightStartHour: 20, nightEndHour: 23 })]);
-
-      const entry = new Date('2026-09-20T19:00:00');
-      const exit = new Date('2026-09-20T21:00:00'); // 21h nằm trong [20,23)
-      await expect(service.calculateFee(entry, exit)).resolves.toBe(7000);
+    it('còn trong bãi lúc 0h: cộng phạt qua đêm', async () => {
+      await expect(
+        service.calculateCharge(
+          at('2026-09-20T20:00:00'),
+          at('2026-09-21T07:00:00'),
+        ),
+      ).resolves.toEqual({
+        baseFee: 3000,
+        overnightPenalty: 15000,
+        isOvernight: true,
+        total: 18000,
+      });
     });
 
-    it('dùng nightPrice khi khung giờ đêm vắt qua nửa đêm (22 -> 6)', async () => {
-      repo.count.mockResolvedValue(1);
-      repo.find.mockResolvedValue([buildRule()]); // nightStartHour=22, nightEndHour=6
-
-      const entry = new Date('2026-09-20T23:00:00');
-      const exit = new Date('2026-09-21T02:00:00'); // 2h sáng vẫn thuộc khung đêm
-      await expect(service.calculateFee(entry, exit)).resolves.toBe(7000);
+    it('tính ngày theo giờ Việt Nam, không theo UTC', async () => {
+      // 23:30 và 06:00 giờ VN cùng rơi vào 1 ngày UTC (16:30Z / 23:00Z) nhưng khác ngày ở VN
+      const charge = await service.calculateCharge(
+        at('2026-09-20T23:30:00'),
+        at('2026-09-21T06:00:00'),
+      );
+      expect(charge.isOvernight).toBe(true);
     });
 
-    it('làm tròn lên và tối thiểu 1 giờ', async () => {
-      repo.count.mockResolvedValue(1);
-      repo.find.mockResolvedValue([buildRule()]);
-
-      const entry = new Date('2026-09-20T08:00:00');
-      const exit = new Date('2026-09-20T08:10:00'); // 10 phút -> vẫn tính 1 giờ
-      await expect(service.calculateFee(entry, exit)).resolves.toBe(5000);
+    it('gửi rồi lấy trước 0h cùng ngày: không phạt', async () => {
+      const charge = await service.calculateCharge(
+        at('2026-09-20T00:05:00'),
+        at('2026-09-20T23:59:00'),
+      );
+      expect(charge.isOvernight).toBe(false);
     });
 
-    it('dùng dữ liệu demo khi bảng pricing_rules rỗng', async () => {
+    it('calculateFee trả tổng phí', async () => {
+      await expect(
+        service.calculateFee(
+          at('2026-09-20T20:00:00'),
+          at('2026-09-21T07:00:00'),
+        ),
+      ).resolves.toBe(18000);
+    });
+
+    it('bảng giá rỗng: dùng giá mặc định 3.000đ/lượt, phạt 15.000đ', async () => {
       repo.count.mockResolvedValue(0);
-
-      const entry = new Date('2026-09-20T08:00:00');
-      const exit = new Date('2026-09-20T09:00:00');
-      await expect(service.calculateFee(entry, exit)).resolves.toBe(5000); // rule demo id=1
+      await expect(
+        service.calculateFee(
+          at('2026-09-20T20:00:00'),
+          at('2026-09-21T07:00:00'),
+        ),
+      ).resolves.toBe(18000);
     });
   });
 });

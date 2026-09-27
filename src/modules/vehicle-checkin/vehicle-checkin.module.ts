@@ -5,6 +5,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { MqttModule } from '../../mqtt/mqtt.module';
 import { AuthModule } from '../auth/auth.module';
 import { PaymentModule } from '../payment/payment.module';
+import { NotificationModule } from '../notification/notification.module';
+import { ReputationModule } from '../reputation/reputation.module';
 import { ConfigModule as AppConfigModule } from '../config/config.module';
 import { VehicleCheckinController } from './feature/vehicle-checkin.controller';
 import { VehicleCheckinService } from './feature/vehicle-checkin.service';
@@ -12,6 +14,9 @@ import { AiRecognitionService } from './feature/ai-recognition.service';
 import { CameraCaptureService } from './feature/camera-capture.service';
 import { GateEventListenerService } from './feature/gate-event-listener.service';
 import { GateMonitorGateway } from './feature/gate-monitor.gateway';
+import { DevParkingFlowController } from './feature/dev-parking-flow.controller';
+import { DevParkingFlowService } from './feature/dev-parking-flow.service';
+import { DevParkingFlowGateway } from './feature/dev-parking-flow.gateway';
 import { VehicleCheckinSeederService } from './feature/vehicle-checkin-seeder.service';
 import { Vehicle } from './data-access/vehicle.entity';
 import { ParkingSession } from './data-access/parking-session.entity';
@@ -43,10 +48,16 @@ import { User } from '../auth/data-access/user.entity';
     // SePay xác nhận thanh toán QR checkout của khách vãng lai) - xem comment tương ứng ở
     // payment.module.ts.
     forwardRef(() => PaymentModule),
+    // Push/in-app khi xe vào - ra bãi. NotificationModule không import ngược module này nên không vòng.
+    NotificationModule,
+    // Trừ điểm uy tín khi gửi qua đêm. ReputationModule không import ngược module này.
+    ReputationModule,
     AppConfigModule,
   ],
-  controllers: [VehicleCheckinController],
+  controllers: [VehicleCheckinController, DevParkingFlowController],
   providers: [
+    DevParkingFlowService,
+    DevParkingFlowGateway,
     VehicleCheckinService,
     VehicleCheckinRepository,
     RfidRecognitionAttemptRepository,

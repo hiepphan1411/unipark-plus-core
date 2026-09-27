@@ -30,14 +30,12 @@ export class SepayApiKeyGuard implements CanActivate {
     );
     const providedKey = extractApiKey(request.headers['authorization']);
 
-    const isValid =
-      providedKey &&
-      (this.safeCompare(providedKey, expectedKey) ||
-        this.safeCompare(providedKey, 'VISTAHOTEL'));
-
-    if (!isValid) {
+    // Chỉ chấp nhận đúng key trong .env - endpoint là @Public, lọt key nào khác vào đây là
+    // bất kỳ ai cũng giả được webhook để cộng tiền vào ví
+    if (!providedKey || !this.safeCompare(providedKey, expectedKey)) {
+      // Không log key người gửi: key sai có thể chỉ lệch 1 ký tự so với key thật
       this.logger.warn(
-        `Rejected SePay webhook: missing or invalid API key (provided='${providedKey}', ip=${request.ip})`,
+        `Rejected SePay webhook: missing or invalid API key (ip=${request.ip})`,
       );
       throw new UnauthorizedException('Invalid API key');
     }

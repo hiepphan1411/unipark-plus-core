@@ -9,9 +9,10 @@ import {
 import { User } from '../../auth/data-access/user.entity';
 import { ServicePackage } from './service-package.entity';
 
-// Một lần mua gói thành công (PaymentService.purchasePackage) tạo thêm ĐÚNG 1 bản ghi ở đây -
-// không gộp/nối dài. 1 user có thể sở hữu nhiều gói cùng lúc, cộng dồn; "còn hiệu lực" = còn
-// ÍT NHẤT 1 bản ghi expiresAt > NOW() (xem PaymentService.hasActivePackage).
+// Một lần mua gói thành công (PaymentService.purchasePackage) tạo thêm ĐÚNG 1 bản ghi ở đây.
+// Cộng dồn: gói mua khi còn gói cũ bắt đầu từ hạn xa nhất hiện có (startsAt), nên các bản ghi
+// nối liền nhau - "còn hiệu lực" = còn ÍT NHẤT 1 bản ghi expiresAt > NOW() vẫn đúng.
+// (xem PaymentService.hasActivePackage)
 @Entity('user_packages')
 export class UserPackage {
   @PrimaryGeneratedColumn()
@@ -26,8 +27,24 @@ export class UserPackage {
   @CreateDateColumn({ name: 'purchased_at' })
   purchasedAt!: Date;
 
+  /** Mốc bắt đầu hiệu lực - bằng purchasedAt nếu mua lúc không còn gói, ngược lại nối sau gói cũ. */
+  @Column({ name: 'starts_at', type: 'timestamptz', nullable: true })
+  startsAt!: Date | null;
+
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt!: Date;
+
+  /** Hết hạn thì cron tự mua lại đúng gói này từ ví (PackageAutoRenewCron). */
+  @Column({ name: 'auto_renew', type: 'boolean', default: true })
+  autoRenew!: boolean;
+
+  /** Cron đã xử lý lần hết hạn của bản ghi này (thành công hay thất bại) - chống gia hạn/báo lặp. */
+  @Column({
+    name: 'auto_renew_handled_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  autoRenewHandledAt!: Date | null;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
