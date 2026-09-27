@@ -49,15 +49,16 @@ export class PaymentController {
   @ApiOperation({
     summary: 'Danh sách gói dịch vụ đang mở bán',
     description:
-      'Dùng cho bước mời mua gói tháng khi đăng ký trên mobile và màn Ví & Gói.',
+      'Dùng cho bước mời mua gói tháng khi đăng ký trên mobile và màn Ví & Gói. SV/GV chỉ thấy gói ' +
+      'dành cho vai trò của mình (hoặc gói chung); Admin đổi giá/ẩn gói thì lần tải sau có ngay.',
   })
   @ApiOkResponse({
     description: 'Danh sách gói đang hoạt động.',
     type: [ServicePackageResponseDto],
   })
   @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
-  listPackages() {
-    return this.paymentService.listActivePackages();
+  listPackages(@CurrentUser() user: RequestUser) {
+    return this.paymentService.listActivePackages(user.role);
   }
 
   @ApiBearerAuth('access-token')
@@ -117,7 +118,11 @@ export class PaymentController {
     @CurrentUser() user: RequestUser,
     @Param() params: PurchasePackageDto,
   ) {
-    return this.paymentService.purchasePackage(user.userId, params.packageId);
+    return this.paymentService.purchasePackage(
+      user.userId,
+      params.packageId,
+      user.role,
+    );
   }
 
   @ApiBearerAuth('access-token')

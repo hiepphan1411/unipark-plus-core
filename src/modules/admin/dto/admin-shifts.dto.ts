@@ -1,0 +1,101 @@
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import {
+  ISO_DATE_PATTERN,
+  ShiftKind,
+  TIME_PATTERN,
+} from '../util/admin.constants';
+
+export class ListShiftsQueryDto {
+  @ApiProperty({ example: '2026-09-28' })
+  @Matches(ISO_DATE_PATTERN)
+  from!: string;
+
+  @ApiProperty({ example: '2026-10-04' })
+  @Matches(ISO_DATE_PATTERN)
+  to!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  guardId?: number;
+}
+
+export class CreateShiftDto {
+  @ApiProperty({ example: 14 })
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  guardId!: number;
+
+  @ApiProperty({ example: '2026-09-28' })
+  @Matches(ISO_DATE_PATTERN)
+  date!: string;
+
+  @ApiProperty({ example: '06:00', description: 'HH:mm giờ VN' })
+  @Matches(TIME_PATTERN)
+  startTime!: string;
+
+  @ApiProperty({
+    example: '14:00',
+    description: 'Nhỏ hơn giờ bắt đầu = ca qua đêm',
+  })
+  @Matches(TIME_PATTERN)
+  endTime!: string;
+
+  @ApiPropertyOptional({ example: 'Cổng A' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  location?: string;
+
+  @ApiProperty({ enum: ShiftKind, description: 'EXTRA = ca đột xuất' })
+  @IsEnum(ShiftKind)
+  kind!: ShiftKind;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-10-31',
+    description: 'Lặp lại cùng giờ mỗi tuần tới ngày này (tối đa 26 tuần)',
+  })
+  @IsOptional()
+  @Matches(ISO_DATE_PATTERN)
+  repeatWeeklyUntil?: string;
+}
+
+export class UpdateShiftDto extends PartialType(
+  OmitType(CreateShiftDto, ['repeatWeeklyUntil'] as const),
+) {}
+
+export class ShiftDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() guard!: { id: number; fullName: string | null; email: string };
+  @ApiProperty({ example: '2026-09-28' }) date!: string;
+  @ApiProperty({ example: '06:00' }) startTime!: string;
+  @ApiProperty({ example: '14:00' }) endTime!: string;
+  @ApiProperty() overnight!: boolean;
+  @ApiProperty({ type: String, nullable: true }) location!: string | null;
+  @ApiProperty({ enum: ShiftKind }) kind!: ShiftKind;
+  @ApiProperty({ type: String, nullable: true }) note!: string | null;
+}

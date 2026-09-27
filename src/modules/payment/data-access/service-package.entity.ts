@@ -7,6 +7,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import {
+  PackageTargetRole,
   WALLET_MONEY_COLUMN_PRECISION,
   WALLET_MONEY_COLUMN_SCALE,
 } from '../util/payment.constants';
@@ -63,6 +64,17 @@ export class ServicePackage {
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive!: boolean;
+
+  // Đối tượng được mua gói - 'all' cho mọi SV/GV
+  @Column({
+    name: 'target_role',
+    type: 'varchar',
+    default: PackageTargetRole.ALL,
+  })
+  targetRole!: PackageTargetRole;
+
+  @Column({ name: 'description', type: 'text', nullable: true })
+  description!: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

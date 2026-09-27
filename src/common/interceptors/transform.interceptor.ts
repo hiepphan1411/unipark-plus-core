@@ -1,4 +1,5 @@
 import {
+  StreamableFile,
   Injectable,
   NestInterceptor,
   ExecutionContext,
@@ -23,9 +24,10 @@ export interface StandardResponse<T> {
 }
 
 @Injectable()
-export class TransformInterceptor<T>
-  implements NestInterceptor<T, StandardResponse<T>>
-{
+export class TransformInterceptor<T> implements NestInterceptor<
+  T,
+  StandardResponse<T>
+> {
   intercept(
     context: ExecutionContext,
     next: CallHandler,
@@ -40,8 +42,11 @@ export class TransformInterceptor<T>
           return data;
         }
 
-        // Bỏ qua nếu data là luồng file hoặc render
-        if (data && typeof data.pipe === 'function') {
+        // Bỏ qua nếu data là luồng file hoặc render (ảnh camera trả StreamableFile)
+        if (
+          data instanceof StreamableFile ||
+          (data && typeof data.pipe === 'function')
+        ) {
           return data;
         }
 
@@ -58,21 +63,31 @@ export class TransformInterceptor<T>
           typeof data.page === 'number' &&
           typeof data.limit === 'number'
         ) {
-          const { items: paginatedItems, total, page, limit, message: _m, ...rest } = data;
-          
+          const {
+            items: paginatedItems,
+            total,
+            page,
+            limit,
+            message: _m,
+            ...rest
+          } = data;
+
           pagination = {
             currentPage: page,
             pageSize: limit,
             totalPages: Math.ceil(total / limit),
             totalItems: total,
           };
-          
+
           // Gộp các thuộc tính bổ sung (nếu có, ví dụ unreadCount) vào data chung với items
-          items = Object.keys(rest).length > 0 ? { items: paginatedItems, ...rest } : paginatedItems;
+          items =
+            Object.keys(rest).length > 0
+              ? { items: paginatedItems, ...rest }
+              : paginatedItems;
         } else if (data && data.message) {
-           // Loại bỏ message khỏi data object gốc nếu không phải phân trang
-           delete data.message;
-           items = data;
+          // Loại bỏ message khỏi data object gốc nếu không phải phân trang
+          delete data.message;
+          items = data;
         }
 
         return {

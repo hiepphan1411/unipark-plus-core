@@ -48,7 +48,9 @@ import {
   LoginStatus,
   OtpPurpose,
   UserRole,
+  UserStatus,
 } from '../util/auth.constants';
+import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 
 export interface LoginResult {
   status: LoginStatus;
@@ -68,6 +70,7 @@ export class AuthService {
     private readonly emailService: EmailService,
     private readonly notificationService: NotificationService,
     private readonly configService: ConfigService,
+    private readonly settingsService: SystemSettingsService,
   ) {}
 
   ping(): { status: string; module: string } {
@@ -90,6 +93,9 @@ export class AuthService {
     user.fullName = dto.fullName ?? null;
     user.phoneNumber = dto.phoneNumber ?? null;
     user.emailVerified = false;
+    user.reputationPoint = await this.settingsService.getNumber(
+      'reputation.initialPoints',
+    );
 
     const saved = await this.userRepository.save(user);
 
@@ -107,17 +113,22 @@ export class AuthService {
     return users.map(toUserResponseDto);
   }
 
-  async updateUserStatus(id: number, status: string): Promise<UserResponseDto> {
+  // Khóa = đổi status + thu hồi mọi phiên (bump tokenVersion) để token đang dùng hết hiệu lực ngay
+  async updateUserStatus(
+    id: number,
+    status: UserStatus,
+  ): Promise<UserResponseDto> {
     const user = await this.userRepository.findById(id);
-    if (!user) {
-      throw new NotFoundException('User not found');
+    if (!user || user.isDelete) {
+      throw new NotFoundException(AuthErrorMessage.USER_NOT_FOUND);
     }
-    // TODO: implement actual status field, mapped role for now
-    if (status === 'locked') {
-      user.role = UserRole.SECURITY; // just a mock status change since we don't have isLocked
+    user.status = status;
+    await this.userRepository.save(user);
+    if (status === UserStatus.LOCKED) {
+      await this.tokenService.invalidateAllSessions(id);
     }
-    const saved = await this.userRepository.save(user);
-    return toUserResponseDto(saved);
+    const fresh = await this.userRepository.findById(id);
+    return toUserResponseDto(fresh ?? user);
   }
 
   async validateUserCredentials(
@@ -141,6 +152,9 @@ export class AuthService {
     deviceFingerprint: string,
     deviceName?: string,
   ): Promise<LoginResult> {
+    if (user.isDelete || user.status === UserStatus.LOCKED) {
+      throw new ForbiddenException(AuthErrorMessage.ACCOUNT_LOCKED);
+    }
     if (!user.emailVerified) {
       throw new ForbiddenException(AuthErrorMessage.EMAIL_NOT_VERIFIED);
     }
@@ -411,6 +425,9 @@ export class AuthService {
       user.email = email;
       user.role = UserRole.STUDENT;
       user.pwdHash = await this.hashUnusablePassword();
+      user.reputationPoint = await this.settingsService.getNumber(
+        'reputation.initialPoints',
+      );
     }
     user.fullName = dto.fullName.trim();
     user.gender = dto.gender;

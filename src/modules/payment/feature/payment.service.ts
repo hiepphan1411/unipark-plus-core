@@ -14,6 +14,7 @@ import { ServicePackageRepository } from '../data-access/service-package.reposit
 import { Wallet } from '../data-access/wallet.entity';
 import { Transaction } from '../data-access/transaction.entity';
 import {
+  isPackageForRole,
   PAYMENT_MODULE_NAME,
   PaymentErrorMessage,
   TransactionStatus,
@@ -253,11 +254,15 @@ export class PaymentService {
   async purchasePackage(
     userId: number,
     packageId: number,
+    role?: string,
   ): Promise<TransactionResponseDto> {
     const servicePackage =
       await this.servicePackageRepository.findActiveById(packageId);
     if (!servicePackage) {
       throw new NotFoundException(PaymentErrorMessage.PACKAGE_NOT_FOUND);
+    }
+    if (role && !isPackageForRole(servicePackage.targetRole, role)) {
+      throw new ForbiddenException(PaymentErrorMessage.PACKAGE_NOT_FOR_ROLE);
     }
 
     const { wallet, transaction } = await this.debitWallet(
@@ -270,9 +275,13 @@ export class PaymentService {
   }
 
   /** Danh mục gói dịch vụ đang mở bán - dùng ở bước mời mua gói khi đăng ký và màn Ví. */
-  async listActivePackages(): Promise<ServicePackageResponseDto[]> {
+  async listActivePackages(
+    role?: string,
+  ): Promise<ServicePackageResponseDto[]> {
     const packages = await this.servicePackageRepository.findAllActive();
-    return packages.map(toServicePackageResponseDto);
+    return packages
+      .filter((p) => isPackageForRole(p.targetRole, role))
+      .map(toServicePackageResponseDto);
   }
 
   async getWallet(userId: number): Promise<WalletResponseDto> {
@@ -296,7 +305,10 @@ export class PaymentService {
   }
 
   async getAllTransactions(page: number = 1, limit: number = 10): Promise<any> {
-    const [items, total] = await this.transactionRepository.findAllPaginated(page, limit);
+    const [items, total] = await this.transactionRepository.findAllPaginated(
+      page,
+      limit,
+    );
     return {
       items: items.map(toTransactionResponseDto),
       page,

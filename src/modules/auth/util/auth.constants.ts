@@ -27,6 +27,8 @@ export enum AuthErrorMessage {
   // Giá trị là mã lỗi (không phải câu văn) để client phân biệt được với các lỗi 403 khác
   // và tự hiển thị luồng "gửi lại OTP xác thực email" - theo đúng yêu cầu đặc tả.
   EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED',
+  // Mã lỗi riêng để client hiện thông báo "tài khoản đã bị khóa" thay vì sai mật khẩu
+  ACCOUNT_LOCKED = 'ACCOUNT_LOCKED',
   INVALID_OTP = 'Mã OTP không đúng hoặc đã hết hạn',
   OTP_LOCKED = 'Mã OTP đã bị khóa do nhập sai quá nhiều lần, vui lòng yêu cầu gửi lại',
   INVALID_LOGIN_SESSION = 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ, vui lòng đăng nhập lại',

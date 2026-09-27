@@ -18,8 +18,7 @@ export function toTransactionResponseDto(
     sepayTransactionId: transaction.sepayTransactionId
       ? Number(transaction.sepayTransactionId)
       : null,
-    sepayRawPayload:
-      (transaction.sepayRawPayload as Record<string, unknown> | null) ?? null,
+    sepayRawPayload: transaction.sepayRawPayload ?? null,
     userId: transaction.userId ?? null,
     method: transaction.method ?? null,
     createdAt: transaction.createdAt,
@@ -41,5 +40,7 @@ export function toServicePackageResponseDto(
     name: servicePackage.name,
     price: servicePackage.price,
     durationDays: servicePackage.durationDays,
+    targetRole: servicePackage.targetRole,
+    description: servicePackage.description ?? null,
   };
 }

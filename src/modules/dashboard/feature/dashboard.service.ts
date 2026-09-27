@@ -35,10 +35,14 @@ function spanDays(range: DateRange): number {
   return (Date.parse(range.to) - Date.parse(range.from)) / DAY_MS + 1;
 }
 import { NGUONG_NHAN_UY_TIN } from '../../reputation/util/reputation.constants';
+import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly repository: DashboardRepository) {}
+  constructor(
+    private readonly repository: DashboardRepository,
+    private readonly settingsService: SystemSettingsService,
+  ) {}
 
   // from/to ưu tiên hơn days; không có thì lấy N ngày gần nhất tính cả hôm nay
   resolveRange(query: DashboardQueryDto): DateRange {
@@ -65,6 +69,8 @@ export class DashboardService {
   ): Promise<AdminDashboardResponseDto> {
     const tz = DASHBOARD_TIMEZONE;
     const range = this.resolveRange(query);
+    const totalSlots =
+      await this.settingsService.getNumber('parking.totalSlots');
     const [
       kpis,
       revenueByDay,
@@ -90,6 +96,9 @@ export class DashboardService {
       kpis: {
         revenue: { value: kpis.revenue, previous: kpis.revenuePrev },
         revenueToday: kpis.revenueToday,
+        revenueMonth: kpis.revenueMonth,
+        totalSlots,
+        slotsAvailable: Math.max(0, totalSlots - kpis.vehiclesParked),
         entries: { value: kpis.entries, previous: kpis.entriesPrev },
         vehiclesParked: kpis.vehiclesParked,
         violations: { value: kpis.violations, previous: kpis.violationsPrev },
@@ -115,7 +124,18 @@ export class DashboardService {
         this.repository.recentSessions(RECENT_SESSIONS_LIMIT),
         this.repository.pendingReviews(PENDING_REVIEWS_LIMIT),
       ]);
-    return { kpis, hourlyTraffic, recentSessions, pendingReviews };
+    const totalSlots =
+      await this.settingsService.getNumber('parking.totalSlots');
+    return {
+      kpis: {
+        ...kpis,
+        totalSlots,
+        slotsAvailable: Math.max(0, totalSlots - kpis.vehiclesParked),
+      },
+      hourlyTraffic,
+      recentSessions,
+      pendingReviews,
+    };
   }
 
   // Dùng chung ngưỡng nhãn với ReputationModule để dashboard và app không lệch nhau

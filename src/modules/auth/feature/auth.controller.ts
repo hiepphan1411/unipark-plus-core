@@ -35,6 +35,7 @@ import { LoginDto } from '../dto/login.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { LogoutDto } from '../dto/logout.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
+import { UpdateUserStatusDto } from '../dto/update-user-status.dto';
 import { UserResponseDto } from '../dto/user-response.dto';
 import { ForgotPasswordDto } from '../dto/forgot-password.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
@@ -695,13 +696,17 @@ export class AuthController {
   @Patch('users/:id/status')
   @Roles(UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Cập nhật trạng thái người dùng',
+    summary: 'Khóa/mở khóa tài khoản (Admin)',
+    description:
+      'status = locked: thu hồi mọi phiên đăng nhập ngay, login bị từ chối với mã ACCOUNT_LOCKED. ' +
+      'status = active: mở khóa. Màn quản trị dùng /admin/users/:id/lock|unlock (cùng logic, có ghi nhật ký).',
   })
+  @ApiOkResponse({ type: UserResponseDto })
   updateUserStatus(
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { status: string },
+    @Body() dto: UpdateUserStatusDto,
   ) {
-    return this.authService.updateUserStatus(id, body.status);
+    return this.authService.updateUserStatus(id, dto.status);
   }
 
   private clearAuthCookies(res: Response): void {

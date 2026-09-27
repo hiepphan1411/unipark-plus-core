@@ -15,6 +15,23 @@ export enum TransactionStatus {
 
 export { TransactionStatus as PaymentStatus };
 
+export enum PackageTargetRole {
+  ALL = 'all',
+  STUDENT = 'student',
+  LECTURER = 'lecturer',
+}
+
+// Nhân viên (admin/bảo vệ) và client chưa rõ vai trò thấy mọi gói; SV/GV chỉ thấy gói chung + gói của mình
+export function isPackageForRole(
+  target: PackageTargetRole,
+  role?: string,
+): boolean {
+  if (!role || (role !== 'student' && role !== 'lecturer')) return true;
+  return (
+    target === PackageTargetRole.ALL || target === (role as PackageTargetRole)
+  );
+}
+
 export enum PaymentMethod {
   WALLET = 'wallet',
   CASH = 'cash',
@@ -25,6 +42,7 @@ export enum PaymentErrorMessage {
   INSUFFICIENT_BALANCE = 'Số dư ví không đủ để thực hiện giao dịch',
   INVALID_TOPUP_AMOUNT = 'Số tiền nạp phải lớn hơn 0',
   PACKAGE_NOT_FOUND = 'Không tìm thấy gói dịch vụ',
+  PACKAGE_NOT_FOR_ROLE = 'Gói này không dành cho vai trò của bạn',
   TRANSACTION_NOT_FOUND = 'Không tìm thấy giao dịch nạp tiền tương ứng',
   SIMULATION_NOT_ALLOWED = 'Luồng giả lập webhook chỉ khả dụng ngoài môi trường production',
 }

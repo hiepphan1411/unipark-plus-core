@@ -11,8 +11,17 @@ interface ErrorResponseBody {
   success: boolean;
   code: number;
   message: string;
-  data: null;
+  data: unknown;
   pagination: null;
+}
+
+// Exception có thể kèm `data` (vd 409 trả chủ thẻ hiện tại) để client xử lý tiếp mà không gọi lại API
+function extractData(exception: unknown): unknown {
+  if (!(exception instanceof HttpException)) return null;
+  const response = exception.getResponse();
+  return typeof response === 'object' && response !== null && 'data' in response
+    ? response.data
+    : null;
 }
 
 function extractMessage(exception: unknown): string | string[] {
@@ -42,7 +51,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
     const messageArrayOrString = extractMessage(exception);
-    const finalMessage = Array.isArray(messageArrayOrString) 
+    const finalMessage = Array.isArray(messageArrayOrString)
       ? messageArrayOrString[0] // Lấy lỗi đầu tiên nếu là mảng
       : messageArrayOrString;
 
@@ -50,7 +59,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       success: false,
       code: statusCode,
       message: finalMessage,
-      data: null,
+      data: extractData(exception),
       pagination: null,
     };
 

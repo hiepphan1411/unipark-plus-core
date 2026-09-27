@@ -55,7 +55,9 @@ export class AuthFlowSessionRepository {
   }
 
   async getRegistrationToken(token: string): Promise<number | null> {
-    const raw = await this.redis.get(`${REGISTRATION_TOKEN_KEY_PREFIX}${token}`);
+    const raw = await this.redis.get(
+      `${REGISTRATION_TOKEN_KEY_PREFIX}${token}`,
+    );
     return raw ? Number(raw) : null;
   }
 

@@ -4,6 +4,12 @@ export class GuardKpisDto {
   @ApiProperty({ example: 42 })
   vehiclesParked!: number;
 
+  @ApiProperty({ example: 500 })
+  totalSlots!: number;
+
+  @ApiProperty({ example: 458 })
+  slotsAvailable!: number;
+
   @ApiProperty({ example: 120 })
   entriesToday!: number;
 

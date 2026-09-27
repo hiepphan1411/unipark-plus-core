@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PackageTargetRole } from '../util/payment.constants';
 
 export class ServicePackageResponseDto {
   @ApiProperty({ example: 1 })
@@ -15,4 +16,10 @@ export class ServicePackageResponseDto {
 
   @ApiProperty({ example: 30, description: 'Số ngày hiệu lực của gói.' })
   durationDays!: number;
+
+  @ApiProperty({ enum: PackageTargetRole, example: PackageTargetRole.STUDENT })
+  targetRole!: PackageTargetRole;
+
+  @ApiProperty({ type: String, nullable: true })
+  description!: string | null;
 }

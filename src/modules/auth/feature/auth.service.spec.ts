@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
+import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 import { TokenService } from './token.service';
 import { OtpService } from './otp.service';
 import { EmailService } from './email.service';
@@ -18,6 +19,7 @@ import { AuthFlowSessionRepository } from '../data-access/auth-flow-session.repo
 import { User } from '../data-access/user.entity';
 import { TrustedDevice } from '../data-access/trusted-device.entity';
 import {
+  AuthErrorMessage,
   Gender,
   LoginStatus,
   OtpPurpose,
@@ -146,7 +148,9 @@ describe('AuthService', () => {
       createAccountRef: jest.fn().mockResolvedValue('account-ref-1'),
       getAccountRef: jest.fn(),
       deleteAccountRef: jest.fn(),
-      createRegistrationToken: jest.fn().mockResolvedValue('registration-token-1'),
+      createRegistrationToken: jest
+        .fn()
+        .mockResolvedValue('registration-token-1'),
       getRegistrationToken: jest.fn(),
       deleteRegistrationToken: jest.fn(),
     };
@@ -176,6 +180,7 @@ describe('AuthService', () => {
       get: () => 4,
     } as unknown as ConfigService;
 
+    const settingsService = { getNumber: jest.fn().mockResolvedValue(100) };
     authService = new AuthService(
       userRepository as unknown as UserRepository,
       trustedDeviceRepository as unknown as TrustedDeviceRepository,
@@ -186,6 +191,7 @@ describe('AuthService', () => {
       emailService as unknown as EmailService,
       notificationService as unknown as NotificationService,
       configService,
+      settingsService as unknown as SystemSettingsService,
     );
   });
 
@@ -313,6 +319,14 @@ describe('AuthService', () => {
   });
 
   describe('login', () => {
+    it('từ chối tài khoản đã bị khóa với mã ACCOUNT_LOCKED', async () => {
+      const user = buildTestUser({ status: UserStatus.LOCKED });
+      await expect(authService.login(user, 'device-fp-1')).rejects.toThrow(
+        AuthErrorMessage.ACCOUNT_LOCKED,
+      );
+      expect(tokenService.issueTokenPair).not.toHaveBeenCalled();
+    });
+
     it('rejects login when the email has not been verified yet', async () => {
       const user = buildTestUser({ emailVerified: false });
       await expect(authService.login(user, 'device-fp-1')).rejects.toThrow(
@@ -749,7 +763,7 @@ describe('AuthService', () => {
 
       const result = await authService.startRegistration(registrationDto);
 
-      const saved = userRepository.save.mock.calls[0][0] as User;
+      const saved = userRepository.save.mock.calls[0][0];
       expect(saved.email).toBe('an.nguyen@student.iuh.edu.vn');
       expect(saved.fullName).toBe('Nguyễn Văn An');
       expect(saved.gender).toBe(Gender.MALE);
@@ -777,7 +791,7 @@ describe('AuthService', () => {
 
       await authService.startRegistration(registrationDto);
 
-      const saved = userRepository.save.mock.calls[0][0] as User;
+      const saved = userRepository.save.mock.calls[0][0];
       expect(saved.id).toBe(5);
       expect(saved.fullName).toBe('Nguyễn Văn An');
     });

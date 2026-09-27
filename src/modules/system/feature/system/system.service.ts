@@ -46,7 +46,7 @@ export class SystemService {
     }
   }
 
-  async getExportUrl() {
+  getExportUrl() {
     return { url: '/exports/report-123.csv' };
   }
 }

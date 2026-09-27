@@ -27,10 +27,12 @@ import { AuthFlowSessionRepository } from './data-access/auth-flow-session.repos
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { NotificationModule } from '../notification/notification.module';
+import { SystemModule } from '../system/system.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, OtpCode, TrustedDevice]),
+    SystemModule,
     PassportModule,
     JwtModule.register({}),
     MailerModule.forRootAsync({

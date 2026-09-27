@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
 import { DashboardQueryDto } from '../dto/dashboard-query.dto';
+import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 import { DashboardRepository } from '../data-access/dashboard.repository';
 import { DASHBOARD_TIMEZONE } from '../util/dashboard.constants';
 
@@ -29,6 +30,7 @@ describe('DashboardService', () => {
         revenue: 300,
         revenuePrev: 200,
         revenueToday: 50,
+        revenueMonth: 900,
         entries: 10,
         entriesPrev: 8,
         vehiclesParked: 4,
@@ -64,6 +66,9 @@ describe('DashboardService', () => {
     };
     service = new DashboardService(
       repository as unknown as DashboardRepository,
+      {
+        getNumber: jest.fn().mockResolvedValue(500),
+      } as unknown as SystemSettingsService,
     );
   });
 
@@ -115,6 +120,7 @@ describe('DashboardService', () => {
     const result = await service.getGuardStats();
 
     expect(result.kpis.pendingReviews).toBe(2);
+    expect(result.kpis.slotsAvailable).toBe(496);
     expect(repository.hourlyTrafficToday).toHaveBeenCalledWith(
       DASHBOARD_TIMEZONE,
     );

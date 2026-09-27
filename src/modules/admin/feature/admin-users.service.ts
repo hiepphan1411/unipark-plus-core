@@ -1,0 +1,172 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcrypt';
+import { AdminUserRepository } from '../data-access/admin-user.repository';
+import {
+  AccountSearchItemDto,
+  AdminUserDetailDto,
+  AdminUserItemDto,
+  CreateUserDto,
+  ListUsersQueryDto,
+  UpdateUserDto,
+} from '../dto/admin-users.dto';
+import type { Paginated } from '../dto/admin-common.dto';
+import {
+  ACCOUNT_SEARCH_LIMIT,
+  AdminErrorMessage,
+} from '../util/admin.constants';
+import { toAccountSearchItem, toAdminUserItem } from '../util/admin.mapper';
+import { AdminAuditService } from './admin-audit.service';
+import { User } from '../../auth/data-access/user.entity';
+import { UserStatus } from '../../auth/util/auth.constants';
+import { AuthService } from '../../auth/feature/auth.service';
+import { TokenService } from '../../auth/feature/token.service';
+import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
+import type { RequestUser } from '../../../common/decorators/current-user.decorator';
+
+@Injectable()
+export class AdminUsersService {
+  constructor(
+    private readonly repository: AdminUserRepository,
+    private readonly authService: AuthService,
+    private readonly tokenService: TokenService,
+    private readonly settingsService: SystemSettingsService,
+    private readonly configService: ConfigService,
+    private readonly audit: AdminAuditService,
+  ) {}
+
+  async list(query: ListUsersQueryDto): Promise<Paginated<AdminUserItemDto>> {
+    const threshold = await this.settingsService.getNumber(
+      'reputation.warningThreshold',
+    );
+    const [users, total] = await this.repository.findPage(
+      query,
+      query.page,
+      query.limit,
+    );
+    return {
+      items: users.map((user) => toAdminUserItem(user, threshold)),
+      total,
+      page: query.page,
+      limit: query.limit,
+    };
+  }
+
+  async search(q: string): Promise<AccountSearchItemDto[]> {
+    if (!q?.trim()) return [];
+    const users = await this.repository.search(q, ACCOUNT_SEARCH_LIMIT);
+    return users.map(toAccountSearchItem);
+  }
+
+  async detail(id: number): Promise<AdminUserDetailDto> {
+    const user = await this.requireUser(id);
+    const threshold = await this.settingsService.getNumber(
+      'reputation.warningThreshold',
+    );
+    const extras = await this.repository.detailExtras(id);
+    return {
+      ...toAdminUserItem(user, threshold),
+      gender: user.gender,
+      dateOfBirth: user.dateOfBirth,
+      walletBalance: extras.walletBalance ?? '0.00',
+      vehicles: extras.vehicles,
+      rfidCards: extras.rfidCards,
+      stats: {
+        totalSessions: extras.totalSessions,
+        inLot: extras.inLot,
+        violations30d: extras.violations30d,
+        transactions: extras.transactions,
+      },
+      recentReputation: extras.recentReputation,
+    };
+  }
+
+  // Tài khoản do Admin tạo coi như đã xác thực email - người dùng đăng nhập được ngay
+  async create(
+    dto: CreateUserDto,
+    actor: RequestUser,
+  ): Promise<AdminUserDetailDto> {
+    const email = dto.email.trim().toLowerCase();
+    if (await this.repository.existsByEmail(email)) {
+      throw new ConflictException(AdminErrorMessage.EMAIL_TAKEN);
+    }
+    const saltRounds =
+      Number(this.configService.get<number>('BCRYPT_SALT_ROUNDS')) || 10;
+    const user = Object.assign(new User(), {
+      email,
+      pwdHash: await bcrypt.hash(dto.password, saltRounds),
+      fullName: dto.fullName.trim(),
+      phoneNumber: dto.phoneNumber?.trim() || null,
+      userIdNumber: dto.userIdNumber?.trim() || null,
+      role: dto.role,
+      status: UserStatus.ACTIVE,
+      emailVerified: true,
+      reputationPoint: await this.settingsService.getNumber(
+        'reputation.initialPoints',
+      ),
+    });
+    const saved = await this.repository.save(user);
+    void this.audit.log(
+      actor,
+      `tạo tài khoản #${saved.id} (${saved.email}, ${saved.role})`,
+    );
+    return this.detail(saved.id);
+  }
+
+  async update(
+    id: number,
+    dto: UpdateUserDto,
+    actor: RequestUser,
+  ): Promise<AdminUserDetailDto> {
+    const user = await this.requireUser(id);
+    const roleChanged = dto.role !== undefined && dto.role !== user.role;
+    if (roleChanged && id === actor.userId) {
+      throw new BadRequestException('Không thể tự đổi vai trò của chính mình');
+    }
+    if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
+    if (dto.phoneNumber !== undefined)
+      user.phoneNumber = dto.phoneNumber.trim() || null;
+    if (dto.userIdNumber !== undefined)
+      user.userIdNumber = dto.userIdNumber.trim() || null;
+    if (dto.role !== undefined) user.role = dto.role;
+    await this.repository.save(user);
+    // Token cũ còn mang vai trò cũ - thu hồi để lần gọi sau phải đăng nhập lại
+    if (roleChanged) await this.tokenService.invalidateAllSessions(id);
+    void this.audit.log(
+      actor,
+      `cập nhật tài khoản #${id}${roleChanged ? ` (vai trò → ${dto.role})` : ''}`,
+    );
+    return this.detail(id);
+  }
+
+  async setLocked(
+    id: number,
+    locked: boolean,
+    actor: RequestUser,
+  ): Promise<AdminUserDetailDto> {
+    if (locked && id === actor.userId) {
+      throw new BadRequestException(AdminErrorMessage.CANNOT_LOCK_SELF);
+    }
+    await this.requireUser(id);
+    await this.authService.updateUserStatus(
+      id,
+      locked ? UserStatus.LOCKED : UserStatus.ACTIVE,
+    );
+    void this.audit.log(
+      actor,
+      `${locked ? 'khóa' : 'mở khóa'} tài khoản #${id}`,
+    );
+    return this.detail(id);
+  }
+
+  private async requireUser(id: number): Promise<User> {
+    const user = await this.repository.findById(id);
+    if (!user) throw new NotFoundException(AdminErrorMessage.USER_NOT_FOUND);
+    return user;
+  }
+}

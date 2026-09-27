@@ -18,6 +18,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ConfigModule as AppConfigModule } from './modules/config/config.module';
 import { SecurityModule } from './modules/security/security.module';
 import { SystemModule } from './modules/system/system.module';
+import { AdminModule } from './modules/admin/admin.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { SystemModule } from './modules/system/system.module';
     AppConfigModule,
     SecurityModule,
     SystemModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

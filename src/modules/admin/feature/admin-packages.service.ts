@@ -1,0 +1,112 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AdminPackageRepository } from '../data-access/admin-package.repository';
+import {
+  AdminPackageDto,
+  CreatePackageDto,
+  UpdatePackageDto,
+} from '../dto/admin-packages.dto';
+import { AdminErrorMessage } from '../util/admin.constants';
+import { toAdminPackage } from '../util/admin.mapper';
+import { AdminAuditService } from './admin-audit.service';
+import { ServicePackage } from '../../payment/data-access/service-package.entity';
+import type { RequestUser } from '../../../common/decorators/current-user.decorator';
+
+@Injectable()
+export class AdminPackagesService {
+  constructor(
+    private readonly repository: AdminPackageRepository,
+    private readonly audit: AdminAuditService,
+  ) {}
+
+  async list(): Promise<AdminPackageDto[]> {
+    const [packages, usage] = await Promise.all([
+      this.repository.findAll(),
+      this.repository.usageCounts(),
+    ]);
+    return packages.map((p) => toAdminPackage(p, usage.get(p.id) ?? 0));
+  }
+
+  async create(
+    dto: CreatePackageDto,
+    actor: RequestUser,
+  ): Promise<AdminPackageDto> {
+    const servicePackage = Object.assign(new ServicePackage(), {
+      name: dto.name.trim(),
+      price: dto.price.toFixed(2),
+      durationDays: dto.durationDays,
+      targetRole: dto.targetRole,
+      description: dto.description?.trim() || null,
+      isActive: dto.isActive ?? true,
+    });
+    const saved = await this.repository.save(servicePackage);
+    void this.audit.log(actor, `tạo gói dịch vụ #${saved.id} "${saved.name}"`);
+    return toAdminPackage(saved, 0);
+  }
+
+  async update(
+    id: number,
+    dto: UpdatePackageDto,
+    actor: RequestUser,
+  ): Promise<AdminPackageDto> {
+    const servicePackage = await this.requirePackage(id);
+    if (dto.name !== undefined) servicePackage.name = dto.name.trim();
+    if (dto.price !== undefined) servicePackage.price = dto.price.toFixed(2);
+    if (dto.durationDays !== undefined)
+      servicePackage.durationDays = dto.durationDays;
+    if (dto.targetRole !== undefined)
+      servicePackage.targetRole = dto.targetRole;
+    if (dto.description !== undefined)
+      servicePackage.description = dto.description.trim() || null;
+    if (dto.isActive !== undefined) servicePackage.isActive = dto.isActive;
+    const saved = await this.repository.save(servicePackage);
+    void this.audit.log(actor, `sửa gói dịch vụ #${id} "${saved.name}"`);
+    return this.withUsage(saved);
+  }
+
+  async setVisibility(
+    id: number,
+    isActive: boolean,
+    actor: RequestUser,
+  ): Promise<AdminPackageDto> {
+    const servicePackage = await this.requirePackage(id);
+    servicePackage.isActive = isActive;
+    const saved = await this.repository.save(servicePackage);
+    void this.audit.log(
+      actor,
+      `${isActive ? 'hiện' : 'ẩn'} gói dịch vụ #${id}`,
+    );
+    return this.withUsage(saved);
+  }
+
+  // Gói đã dùng cho lượt gửi xe thì giữ lại để tra cứu - chỉ cho ẩn
+  async remove(id: number, actor: RequestUser): Promise<{ status: string }> {
+    const servicePackage = await this.requirePackage(id);
+    const usage = (await this.repository.usageCounts()).get(id) ?? 0;
+    if (usage > 0)
+      throw new ConflictException(AdminErrorMessage.PACKAGE_IN_USE);
+    await this.repository.remove(servicePackage);
+    void this.audit.log(
+      actor,
+      `xóa gói dịch vụ #${id} "${servicePackage.name}"`,
+    );
+    return { status: 'deleted' };
+  }
+
+  private async withUsage(
+    servicePackage: ServicePackage,
+  ): Promise<AdminPackageDto> {
+    const usage = await this.repository.usageCounts();
+    return toAdminPackage(servicePackage, usage.get(servicePackage.id) ?? 0);
+  }
+
+  private async requirePackage(id: number): Promise<ServicePackage> {
+    const servicePackage = await this.repository.findById(id);
+    if (!servicePackage)
+      throw new NotFoundException(AdminErrorMessage.PACKAGE_NOT_FOUND);
+    return servicePackage;
+  }
+}

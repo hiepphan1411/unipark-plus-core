@@ -22,6 +22,7 @@ export interface AdminKpiRow {
   revenue: number;
   revenuePrev: number;
   revenueToday: number;
+  revenueMonth: number;
   entries: number;
   entriesPrev: number;
   vehiclesParked: number;
@@ -62,6 +63,8 @@ export class DashboardRepository {
            FROM transactions WHERE status = 'SUCCESS' AND type IN ${REVENUE_TYPES}) AS "revenuePrev",
         (SELECT COALESCE(SUM(ABS(amount)) FILTER (WHERE ${localTs('created_at')}::date = b.today), 0)::float
            FROM transactions WHERE status = 'SUCCESS' AND type IN ${REVENUE_TYPES}) AS "revenueToday",
+        (SELECT COALESCE(SUM(ABS(amount)) FILTER (WHERE date_trunc('month', ${localTs('created_at')}) = date_trunc('month', b.today::timestamp)), 0)::float
+           FROM transactions WHERE status = 'SUCCESS' AND type IN ${REVENUE_TYPES}) AS "revenueMonth",
         (SELECT COUNT(*) FILTER (WHERE ${localTs('entry_time')}::date BETWEEN b.cur_from AND b.cur_to)::int FROM checkin_sessions) AS "entries",
         (SELECT COUNT(*) FILTER (WHERE ${localTs('entry_time')}::date BETWEEN b.prev_from AND b.cur_from - 1)::int FROM checkin_sessions) AS "entriesPrev",
         (SELECT COUNT(*)::int FROM checkin_sessions WHERE status = 'checked_in') AS "vehiclesParked",

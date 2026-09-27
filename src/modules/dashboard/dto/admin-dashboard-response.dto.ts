@@ -19,6 +19,18 @@ export class AdminKpisDto {
   @ApiProperty({ example: 350000 })
   revenueToday!: number;
 
+  @ApiProperty({
+    example: 9800000,
+    description: 'Từ ngày 1 tháng này tới nay (giờ VN)',
+  })
+  revenueMonth!: number;
+
+  @ApiProperty({ example: 500, description: 'Sức chứa trong Cài đặt' })
+  totalSlots!: number;
+
+  @ApiProperty({ example: 458 })
+  slotsAvailable!: number;
+
   @ApiProperty({ type: PeriodMetricDto, description: 'Lượt xe vào trong kỳ' })
   entries!: PeriodMetricDto;
 

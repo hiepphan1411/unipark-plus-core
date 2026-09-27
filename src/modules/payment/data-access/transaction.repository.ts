@@ -59,7 +59,10 @@ export class TransactionRepository {
     });
   }
 
-  findAllPaginated(page: number, limit: number): Promise<[Transaction[], number]> {
+  findAllPaginated(
+    page: number,
+    limit: number,
+  ): Promise<[Transaction[], number]> {
     return this.repository.findAndCount({
       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
