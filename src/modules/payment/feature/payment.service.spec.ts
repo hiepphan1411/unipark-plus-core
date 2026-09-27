@@ -7,6 +7,8 @@ import { TransactionRepository } from '../data-access/transaction.repository';
 import { ServicePackageRepository } from '../data-access/service-package.repository';
 import { UserPackageRepository } from '../data-access/user-package.repository';
 import { UserPackage } from '../data-access/user-package.entity';
+import { NotificationService } from '../../notification/feature/notification.service';
+import { NotificationType } from '../../notification/util/notification.constants';
 import { QrCodeService } from './qr-code.service';
 import { WalletGateway } from './wallet.gateway';
 import { VehicleCheckinService } from '../../vehicle-checkin/feature/vehicle-checkin.service';
@@ -77,6 +79,7 @@ describe('PaymentService', () => {
       | 'findBySepayTransactionId'
       | 'findPendingTopupByReferenceCode'
       | 'findPendingByReferenceCode'
+      | 'findByReferenceCode'
       | 'create'
       | 'createWithManager'
       | 'saveWithManager'
@@ -98,6 +101,7 @@ describe('PaymentService', () => {
   >;
   let qrCodeService: jest.Mocked<Pick<QrCodeService, 'generateVietQr'>>;
   let walletGateway: jest.Mocked<Pick<WalletGateway, 'emitWalletUpdate'>>;
+  let notificationService: jest.Mocked<Pick<NotificationService, 'send'>>;
   let vehicleCheckinService: jest.Mocked<
     Pick<VehicleCheckinService, 'confirmSepayPayment'>
   >;
@@ -125,6 +129,7 @@ describe('PaymentService', () => {
       findBySepayTransactionId: jest.fn(),
       findPendingTopupByReferenceCode: jest.fn(),
       findPendingByReferenceCode: jest.fn(),
+      findByReferenceCode: jest.fn(),
       create: jest.fn(),
       createWithManager: jest.fn(),
       saveWithManager: jest.fn(),
@@ -141,6 +146,7 @@ describe('PaymentService', () => {
     qrCodeService = { generateVietQr: jest.fn() };
     walletGateway = { emitWalletUpdate: jest.fn() };
     vehicleCheckinService = { confirmSepayPayment: jest.fn() };
+    notificationService = { send: jest.fn().mockResolvedValue(undefined) };
     configService = {
       get: jest.fn(),
       getOrThrow: jest.fn((key: string) => `env-${key}`),
@@ -160,6 +166,7 @@ describe('PaymentService', () => {
       walletGateway as unknown as WalletGateway,
       configService as ConfigService,
       vehicleCheckinService as unknown as VehicleCheckinService,
+      notificationService as unknown as NotificationService,
     );
   });
 
@@ -449,6 +456,46 @@ describe('PaymentService', () => {
     });
   });
 
+  describe('devSimulateTransfer (trang Test nạp tiền)', () => {
+    it('không có yêu cầu nạp: NotFoundException', async () => {
+      transactionRepository.findByReferenceCode.mockResolvedValue(null);
+      await expect(
+        service.devSimulateTransfer('UPXXXXXXXX', {}),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('chuyển lệch tiền: đi qua webhook thật, giao dịch vẫn PENDING, ví không đổi', async () => {
+      const pending = buildTransaction({ amount: '50000.00' });
+      transactionRepository.findByReferenceCode.mockResolvedValue(pending);
+      transactionRepository.findBySepayTransactionId.mockResolvedValue(null);
+      transactionRepository.findPendingByReferenceCode.mockResolvedValue(
+        pending,
+      );
+      vehicleCheckinService.confirmSepayPayment.mockResolvedValue(false);
+
+      const result = await service.devSimulateTransfer(pending.referenceCode!, {
+        transferAmount: 10000,
+      });
+
+      expect(result.transferAmount).toBe(10000);
+      expect(result.transaction?.status).toBe(TransactionStatus.PENDING);
+      expect(walletRepository.lockById).not.toHaveBeenCalled();
+    });
+
+    it('gửi lại cùng sepayTransactionId: webhook bị coi là trùng, không cộng lần 2', async () => {
+      const done = buildTransaction({ status: TransactionStatus.SUCCESS });
+      transactionRepository.findByReferenceCode.mockResolvedValue(done);
+      transactionRepository.findBySepayTransactionId.mockResolvedValue(done);
+
+      const result = await service.devSimulateTransfer(done.referenceCode!, {
+        sepayTransactionId: 92704,
+      });
+
+      expect(result.sepayTransactionId).toBe(92704);
+      expect(walletRepository.lockById).not.toHaveBeenCalled();
+    });
+  });
+
   describe('hasActivePackage', () => {
     it('trả về true khi user còn ít nhất 1 gói chưa hết hạn', async () => {
       userPackageRepository.existsActiveByUserId.mockResolvedValue(true);
@@ -622,6 +669,29 @@ describe('PaymentService', () => {
         wallet.userId,
         wallet,
         pendingTransaction,
+      );
+    });
+
+    it('nạp thành công: gửi thông báo PAYMENT_TOPUP_SUCCESS kèm số dư mới', async () => {
+      const wallet = buildWallet({ balance: '20000.00' });
+      transactionRepository.findBySepayTransactionId.mockResolvedValue(null);
+      transactionRepository.findPendingByReferenceCode.mockResolvedValue(
+        buildTransaction({ amount: '50000.00' }),
+      );
+      walletRepository.lockById.mockResolvedValue(wallet);
+      walletRepository.save.mockImplementation((_m, w) => Promise.resolve(w));
+      transactionRepository.saveWithManager.mockImplementation((_m, t) =>
+        Promise.resolve(t),
+      );
+
+      await service.handleSepayWebhook(buildWebhookPayload());
+
+      expect(notificationService.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: wallet.userId,
+          type: NotificationType.PAYMENT_TOPUP_SUCCESS,
+          body: expect.stringContaining('70.000đ') as unknown,
+        }),
       );
     });
 

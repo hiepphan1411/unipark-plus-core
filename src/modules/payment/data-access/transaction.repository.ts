@@ -46,6 +46,11 @@ export class TransactionRepository {
     });
   }
 
+  /** Mọi trạng thái - trang test nạp tiền xem yêu cầu nạp đang ở đâu. */
+  findByReferenceCode(referenceCode: string): Promise<Transaction | null> {
+    return this.repository.findOne({ where: { referenceCode } });
+  }
+
   findPendingByReferenceCode(
     referenceCode: string,
   ): Promise<Transaction | null> {

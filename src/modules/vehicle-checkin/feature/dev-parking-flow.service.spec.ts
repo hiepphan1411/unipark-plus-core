@@ -142,6 +142,38 @@ describe('DevParkingFlowService', () => {
       expect(checkinService.openSession).not.toHaveBeenCalled();
     });
 
+    it('AI không phát hiện được biển: hiện đúng lý do AI trả về + gợi ý', async () => {
+      ai.recognizePlate.mockResolvedValue({
+        success: false,
+        plate_text: null,
+        confidence: null,
+        detection: null,
+        processing_time_ms: 150,
+        message: 'Không phát hiện được biển số',
+        annotated_image: null,
+      });
+
+      const result = await service.checkin(7, {
+        userId: 42,
+        runId: 'run-ai',
+        image,
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toContain('Không phát hiện được biển số');
+      }
+      expect(result.events).toContainEqual(
+        expect.objectContaining({
+          kind: 'log',
+          level: 'warn',
+          message: expect.stringContaining(
+            'DETECTION_CONFIDENCE_THRESHOLD',
+          ) as unknown,
+        }),
+      );
+    });
+
     it('biển không thuộc tài khoản: dừng ở bước MATCH', async () => {
       ai.recognizePlate.mockResolvedValue({
         success: true,

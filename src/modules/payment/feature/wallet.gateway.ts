@@ -2,17 +2,24 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
+  ConnectedSocket,
+  MessageBody,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  SubscribeMessage,
   WebSocketGateway,
+  WebSocketServer,
 } from '@nestjs/websockets';
-import type { Socket } from 'socket.io';
+import type { Namespace, Socket } from 'socket.io';
 import type { AccessTokenPayload } from '../../auth/feature/token.service';
+import { UserRole } from '../../auth/util/auth.constants';
 import { Transaction } from '../data-access/transaction.entity';
 import { Wallet } from '../data-access/wallet.entity';
 import { toTransactionResponseDto } from '../util/payment.mapper';
 
 export interface WalletUpdateEvent {
+  /** Chủ ví - admin đang theo dõi nhiều ví dựa vào đây để lọc. */
+  userId: number;
   balance: string;
   transaction: ReturnType<typeof toTransactionResponseDto>;
 }
@@ -28,6 +35,10 @@ export class WalletGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly socketsByUserId = new Map<number, Set<Socket>>();
   // Tránh phải ép kiểu `any` trên Socket.data - theo dõi userId của mỗi socket riêng.
   private readonly userIdBySocket = new WeakMap<Socket, number>();
+  private readonly roleBySocket = new WeakMap<Socket, UserRole>();
+
+  @WebSocketServer()
+  private readonly server!: Namespace;
 
   constructor(
     private readonly jwtService: JwtService,
@@ -35,11 +46,13 @@ export class WalletGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {}
 
   async handleConnection(client: Socket): Promise<void> {
-    const userId = await this.authenticate(client);
-    if (userId === null) {
+    const payload = await this.authenticate(client);
+    if (payload === null) {
       client.disconnect(true);
       return;
     }
+    const userId = payload.sub;
+    this.roleBySocket.set(client, payload.role);
 
     this.userIdBySocket.set(client, userId);
     const sockets = this.socketsByUserId.get(userId) ?? new Set<Socket>();
@@ -65,21 +78,50 @@ export class WalletGateway implements OnGatewayConnection, OnGatewayDisconnect {
     wallet: Wallet,
     transaction: Transaction,
   ): void {
-    const sockets = this.socketsByUserId.get(userId);
-    if (!sockets || sockets.size === 0) {
-      return;
-    }
-
     const payload: WalletUpdateEvent = {
+      userId,
       balance: wallet.balance,
       transaction: toTransactionResponseDto(transaction),
     };
-    for (const socket of sockets) {
+    for (const socket of this.socketsByUserId.get(userId) ?? []) {
       socket.emit('wallet:update', payload);
     }
+    // Admin đang mở trang "Test nạp tiền" cho ví này (xem watchWallet)
+    this.server?.to(watchRoom(userId)).emit('wallet:update', payload);
   }
 
-  private async authenticate(client: Socket): Promise<number | null> {
+  /**
+   * CHỈ ADMIN: theo dõi ví của 1 user khác - trang "Test nạp tiền" của web nhận realtime lúc
+   * SePay báo tiền vào mà không phải hỏi lại liên tục. Người dùng thường bị từ chối.
+   */
+  @SubscribeMessage('wallet:watch')
+  watchWallet(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { userId?: number },
+  ): { ok: boolean } {
+    const userId = Number(body?.userId);
+    if (
+      this.roleBySocket.get(client) !== UserRole.ADMIN ||
+      !Number.isInteger(userId)
+    ) {
+      return { ok: false };
+    }
+    void client.join(watchRoom(userId));
+    return { ok: true };
+  }
+
+  @SubscribeMessage('wallet:unwatch')
+  unwatchWallet(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { userId?: number },
+  ): { ok: boolean } {
+    void client.leave(watchRoom(Number(body?.userId)));
+    return { ok: true };
+  }
+
+  private async authenticate(
+    client: Socket,
+  ): Promise<AccessTokenPayload | null> {
     const token = this.extractToken(client);
     if (!token) {
       return null;
@@ -90,7 +132,7 @@ export class WalletGateway implements OnGatewayConnection, OnGatewayDisconnect {
         token,
         { secret: this.configService.get<string>('JWT_ACCESS_SECRET') },
       );
-      return payload.sub;
+      return payload;
     } catch (error) {
       this.logger.warn(
         `Wallet socket auth rejected: ${(error as Error).message}`,
@@ -117,4 +159,8 @@ export class WalletGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     return null;
   }
+}
+
+function watchRoom(userId: number): string {
+  return `watch:wallet:${userId}`;
 }

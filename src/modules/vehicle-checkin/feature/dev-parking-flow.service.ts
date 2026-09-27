@@ -92,6 +92,13 @@ class FlowRun {
   }
 }
 
+/** Gợi ý cho dev tuỳ AI dừng ở bước nào (khoanh vùng hay đọc ký tự). */
+function aiFailureHint(detected: boolean): string {
+  return detected
+    ? 'Đã khoanh được vùng biển nhưng OCR không đọc ra ký tự - thử ảnh nét hơn, biển không bị loá/che.'
+    : 'Model không thấy vùng nào đủ tin cậy là biển số (ngưỡng DETECTION_CONFIDENCE_THRESHOLD trong .env của AI service) - thử ảnh chụp gần, thẳng, biển chiếm phần lớn khung hình.';
+}
+
 function now(): string {
   return new Date().toISOString();
 }
@@ -362,9 +369,18 @@ export class DevParkingFlowService {
     const minConfidence = this.vehicleCheckinService.getMinPlateConfidence();
 
     if (!result.success || !result.plate_text) {
-      throw new FlowStopped(`AI không đọc được biển số (${tookMs}ms)`, {
-        cause: 'AI',
+      // Giữ nguyên lý do AI trả về - "không phát hiện được" và "không đọc được ký tự" cần xử lý khác nhau
+      const reason = result.message ?? 'AI không trả lý do';
+      run.log('warn', aiFailureHint(result.detection !== null), 'AI', {
+        processingTimeMs: result.processing_time_ms,
+        detection: result.detection,
       });
+      throw new FlowStopped(
+        `AI không đọc được biển số: ${reason} (${tookMs}ms)`,
+        {
+          cause: 'AI',
+        },
+      );
     }
     const confidence = result.confidence ?? 0;
     if (confidence < minConfidence) {

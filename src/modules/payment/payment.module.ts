@@ -5,6 +5,7 @@ import { VehicleCheckinModule } from '../vehicle-checkin/vehicle-checkin.module'
 import { NotificationModule } from '../notification/notification.module';
 import { PaymentController } from './feature/payment.controller';
 import { SepayWebhookController } from './feature/sepay-webhook.controller';
+import { DevWalletFlowController } from './feature/dev-wallet-flow.controller';
 import { PaymentService } from './feature/payment.service';
 import { PackageAutoRenewCron } from './feature/package-auto-renew.cron';
 import { QrCodeService } from './feature/qr-code.service';
@@ -37,7 +38,11 @@ import { UserPackageRepository } from './data-access/user-package.repository';
     // Báo kết quả tự gia hạn gói. NotificationModule không import ngược PaymentModule.
     NotificationModule,
   ],
-  controllers: [PaymentController, SepayWebhookController],
+  controllers: [
+    PaymentController,
+    SepayWebhookController,
+    DevWalletFlowController,
+  ],
   providers: [
     PaymentService,
     PackageAutoRenewCron,

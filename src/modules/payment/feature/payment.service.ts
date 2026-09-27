@@ -50,6 +50,8 @@ import {
 import { InsufficientBalanceException } from '../exceptions/insufficient-balance.exception';
 import { QrCodeService } from './qr-code.service';
 import { WalletGateway } from './wallet.gateway';
+import { NotificationService } from '../../notification/feature/notification.service';
+import { NotificationType } from '../../notification/util/notification.constants';
 
 /** Kết quả 1 lần tự gia hạn - cron dựa vào đây để báo cho user. */
 export type AutoRenewResult =
@@ -82,6 +84,7 @@ export class PaymentService {
     // mã của 1 phiên gửi xe) tạo circular dependency thật sự, phải dùng forwardRef.
     @Inject(forwardRef(() => VehicleCheckinService))
     private readonly vehicleCheckinService: VehicleCheckinService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   ping(): { status: string; module: string } {
@@ -211,6 +214,11 @@ export class PaymentService {
           `Webhook SePay xử lý TOPUP thành công: referenceCode=${referenceCode} amount=${payload.transferAmount} walletId=${wallet.id}`,
         );
         this.walletGateway.emitWalletUpdate(wallet.userId, wallet, transaction);
+        this.notifyTopupSuccess(
+          wallet.userId,
+          payload.transferAmount,
+          wallet.balance,
+        );
         return;
       }
 
@@ -679,6 +687,78 @@ export class PaymentService {
     }));
   }
 
+  /** Push + in-app + WebSocket; không await để webhook SePay trả 200 ngay (send tự nuốt lỗi). */
+  private notifyTopupSuccess(
+    userId: number,
+    amount: number,
+    balance: string,
+  ): void {
+    void this.notificationService.send({
+      userId,
+      type: NotificationType.PAYMENT_TOPUP_SUCCESS,
+      title: 'Nạp tiền thành công',
+      body: `Ví đã được cộng ${formatVnd(amount)}. Số dư hiện tại: ${formatVnd(balance)}.`,
+      data: { amount: String(amount), balance },
+    });
+  }
+
+  /**
+   * CHỈ DÙNG KHI DEV (trang "Test nạp tiền" của web): giả lập SePay gọi webhook cho 1 yêu cầu nạp,
+   * cho chỉnh số tiền chuyển (test lệch tiền) và id giao dịch SePay (gửi lại cùng id = test chống
+   * trùng). Đi qua ĐÚNG handleSepayWebhook như webhook thật; controller chặn production.
+   */
+  async devSimulateTransfer(
+    referenceCode: string,
+    options: { transferAmount?: number; sepayTransactionId?: number },
+  ) {
+    const transaction =
+      await this.transactionRepository.findByReferenceCode(referenceCode);
+    if (!transaction) {
+      throw new NotFoundException(PaymentErrorMessage.TRANSACTION_NOT_FOUND);
+    }
+    const sepayTransactionId =
+      options.sepayTransactionId ??
+      Date.now() + Math.floor(Math.random() * 1000);
+    const transferAmount = options.transferAmount ?? Number(transaction.amount);
+
+    await this.handleSepayWebhook(
+      Object.assign(new SepayWebhookPayloadDto(), {
+        id: sepayTransactionId,
+        gateway: 'DevSandbox',
+        transactionDate: new Date().toISOString(),
+        accountNumber:
+          this.configService.get<string>('SEPAY_BANK_ACCOUNT_NUMBER') ??
+          '0000000000',
+        code: null,
+        content: `DEV SIMULATE ${referenceCode}`,
+        transferType: 'in' as const,
+        transferAmount,
+        accumulated: 0,
+        subAccount: null,
+        referenceCode: null,
+        description: 'Giả lập từ trang Test nạp tiền (dev).',
+      }),
+    );
+
+    const after =
+      await this.transactionRepository.findByReferenceCode(referenceCode);
+    return {
+      sepayTransactionId,
+      transferAmount,
+      transaction: after ? toTransactionResponseDto(after) : null,
+    };
+  }
+
+  /** Trạng thái 1 yêu cầu nạp - trang test tải lại khi mất kết nối realtime. */
+  async devGetTopup(referenceCode: string): Promise<TransactionResponseDto> {
+    const transaction =
+      await this.transactionRepository.findByReferenceCode(referenceCode);
+    if (!transaction) {
+      throw new NotFoundException(PaymentErrorMessage.TRANSACTION_NOT_FOUND);
+    }
+    return toTransactionResponseDto(transaction);
+  }
+
   async getWallet(userId: number): Promise<WalletResponseDto> {
     const wallet = await this.walletRepository.findOrCreateByUserId(userId);
     return toWalletResponseDto(wallet);
@@ -809,4 +889,8 @@ export class PaymentService {
       await queryRunner.release();
     }
   }
+}
+
+function formatVnd(amount: number | string): string {
+  return `${Number(amount).toLocaleString('vi-VN')}đ`;
 }
