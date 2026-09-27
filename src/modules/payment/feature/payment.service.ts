@@ -1,21 +1,27 @@
 import {
   ForbiddenException,
+  forwardRef,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import Decimal from 'decimal.js';
 import { DataSource, EntityManager } from 'typeorm';
+import { VehicleCheckinService } from '../../vehicle-checkin/feature/vehicle-checkin.service';
 import { WalletRepository } from '../data-access/wallet.repository';
 import { TransactionRepository } from '../data-access/transaction.repository';
 import { ServicePackageRepository } from '../data-access/service-package.repository';
+import { UserPackageRepository } from '../data-access/user-package.repository';
 import { Wallet } from '../data-access/wallet.entity';
 import { Transaction } from '../data-access/transaction.entity';
 import {
   isPackageForRole,
   PAYMENT_MODULE_NAME,
+  PaymentMethod,
   PaymentErrorMessage,
   TransactionStatus,
   TransactionType,
@@ -52,9 +58,15 @@ export class PaymentService {
     private readonly walletRepository: WalletRepository,
     private readonly transactionRepository: TransactionRepository,
     private readonly servicePackageRepository: ServicePackageRepository,
+    private readonly userPackageRepository: UserPackageRepository,
     private readonly qrCodeService: QrCodeService,
     private readonly walletGateway: WalletGateway,
     private readonly configService: ConfigService,
+    // VehicleCheckinModule đã import PaymentModule (cần PaymentService để trừ ví/kiểm tra
+    // gói) - chiều ngược lại này (PaymentService cần gọi confirmSepayPayment khi webhook khớp
+    // mã của 1 phiên gửi xe) tạo circular dependency thật sự, phải dùng forwardRef.
+    @Inject(forwardRef(() => VehicleCheckinService))
+    private readonly vehicleCheckinService: VehicleCheckinService,
   ) {}
 
   ping(): { status: string; module: string } {
@@ -132,7 +144,7 @@ export class PaymentService {
     }
 
     const pendingTransaction =
-      await this.transactionRepository.findPendingTopupByReferenceCode(
+      await this.transactionRepository.findPendingByReferenceCode(
         referenceCode,
       );
     const amountMatches =
@@ -141,53 +153,100 @@ export class PaymentService {
         new Decimal(payload.transferAmount),
       );
 
-    if (!pendingTransaction || !amountMatches) {
-      this.logger.warn(
-        `Webhook SePay: không tìm thấy giao dịch PENDING khớp referenceCode=${referenceCode} amount=${payload.transferAmount}. payload=${JSON.stringify(payload)}`,
-      );
-      return;
+    if (pendingTransaction && amountMatches) {
+      if (pendingTransaction.type === TransactionType.TOPUP) {
+        const { wallet, transaction } = await this.withTransaction(
+          async (manager) => {
+            const lockedWallet = await this.walletRepository.lockById(
+              manager,
+              pendingTransaction.walletId,
+            );
+            if (!lockedWallet) {
+              throw new Error(
+                `Wallet ${pendingTransaction.walletId} không tồn tại khi xử lý webhook SePay`,
+              );
+            }
+
+            lockedWallet.balance = new Decimal(lockedWallet.balance)
+              .plus(payload.transferAmount)
+              .toFixed(2);
+            const savedWallet = await this.walletRepository.save(
+              manager,
+              lockedWallet,
+            );
+
+            pendingTransaction.status = TransactionStatus.SUCCESS;
+            pendingTransaction.method = PaymentMethod.BANK_TRANSFER;
+            pendingTransaction.sepayTransactionId = String(payload.id);
+            pendingTransaction.sepayRawPayload = payload as unknown as Record<
+              string,
+              unknown
+            >;
+            const savedTransaction =
+              await this.transactionRepository.saveWithManager(
+                manager,
+                pendingTransaction,
+              );
+
+            return { wallet: savedWallet, transaction: savedTransaction };
+          },
+        );
+
+        this.logger.log(
+          `Webhook SePay xử lý TOPUP thành công: referenceCode=${referenceCode} amount=${payload.transferAmount} walletId=${wallet.id}`,
+        );
+        this.walletGateway.emitWalletUpdate(wallet.userId, wallet, transaction);
+        return;
+      }
+
+      if (pendingTransaction.type === TransactionType.PARKING_FEE) {
+        const { wallet, transaction } = await this.withTransaction(
+          async (manager) => {
+            const wallet = await this.walletRepository.findById(
+              pendingTransaction.walletId,
+            );
+            if (!wallet) {
+              throw new Error(
+                `Wallet ${pendingTransaction.walletId} không tồn tại khi xử lý webhook SePay`,
+              );
+            }
+
+            pendingTransaction.status = TransactionStatus.SUCCESS;
+            pendingTransaction.method = PaymentMethod.BANK_TRANSFER;
+            pendingTransaction.sepayTransactionId = String(payload.id);
+            pendingTransaction.sepayRawPayload = payload as unknown as Record<
+              string,
+              unknown
+            >;
+            const savedTransaction =
+              await this.transactionRepository.saveWithManager(
+                manager,
+                pendingTransaction,
+              );
+
+            return { wallet, transaction: savedTransaction };
+          },
+        );
+
+        this.logger.log(
+          `Webhook SePay xử lý trả nợ PARKING_FEE thành công: referenceCode=${referenceCode} amount=${payload.transferAmount} transactionId=${transaction.id}`,
+        );
+        this.walletGateway.emitWalletUpdate(wallet.userId, wallet, transaction);
+        return;
+      }
     }
 
-    const { wallet, transaction } = await this.withTransaction(
-      async (manager) => {
-        const lockedWallet = await this.walletRepository.lockById(
-          manager,
-          pendingTransaction.walletId,
-        );
-        if (!lockedWallet) {
-          throw new Error(
-            `Wallet ${pendingTransaction.walletId} không tồn tại khi xử lý webhook SePay`,
-          );
-        }
-
-        lockedWallet.balance = new Decimal(lockedWallet.balance)
-          .plus(payload.transferAmount)
-          .toFixed(2);
-        const savedWallet = await this.walletRepository.save(
-          manager,
-          lockedWallet,
-        );
-
-        pendingTransaction.status = TransactionStatus.SUCCESS;
-        pendingTransaction.sepayTransactionId = String(payload.id);
-        pendingTransaction.sepayRawPayload = payload as unknown as Record<
-          string,
-          unknown
-        >;
-        const savedTransaction =
-          await this.transactionRepository.saveWithManager(
-            manager,
-            pendingTransaction,
-          );
-
-        return { wallet: savedWallet, transaction: savedTransaction };
-      },
+    // Không khớp giao dịch TOPUP/PARKING_FEE nào - thử xem có phải khách vãng lai đang trả phí gửi xe
+    // qua QR checkout không (ParkingSession.paymentReferenceCode, xem confirmSepayPayment).
+    const confirmed = await this.vehicleCheckinService.confirmSepayPayment(
+      referenceCode,
+      payload.transferAmount,
     );
-
-    this.logger.log(
-      `Webhook SePay xử lý thành công: referenceCode=${referenceCode} amount=${payload.transferAmount} walletId=${wallet.id}`,
-    );
-    this.walletGateway.emitWalletUpdate(wallet.userId, wallet, transaction);
+    if (!confirmed) {
+      this.logger.warn(
+        `Webhook SePay: không tìm thấy giao dịch/phiên PENDING khớp referenceCode=${referenceCode} amount=${payload.transferAmount}. payload=${JSON.stringify(payload)}`,
+      );
+    }
   }
 
   /**
@@ -241,16 +300,21 @@ export class PaymentService {
     userId: number,
     amount: number | string,
     _sessionId?: number,
-  ): Promise<void> {
+  ): Promise<TransactionResponseDto> {
     const { wallet, transaction } = await this.debitWallet(
       userId,
       new Decimal(amount),
       TransactionType.PARKING_FEE,
     );
     this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
+    return toTransactionResponseDto(transaction);
   }
 
-  /** 4.4 - Mua gói tháng bằng số dư ví (tương tự deductFromWallet, gọi qua endpoint công khai). */
+  /**
+   * 4.4 - Mua gói tháng bằng số dư ví (tương tự deductFromWallet, gọi qua endpoint công khai).
+   * Mỗi lần gọi thành công tạo thêm 1 bản ghi UserPackage mới (không gộp với gói cũ) - user có
+   * thể sở hữu nhiều gói cùng lúc, cộng dồn thời hạn thay vì nối dài 1 gói duy nhất.
+   */
   async purchasePackage(
     userId: number,
     packageId: number,
@@ -265,13 +329,190 @@ export class PaymentService {
       throw new ForbiddenException(PaymentErrorMessage.PACKAGE_NOT_FOR_ROLE);
     }
 
+    const purchasedAt = new Date();
+    const expiresAt = new Date(purchasedAt);
+    expiresAt.setDate(expiresAt.getDate() + servicePackage.durationDays);
+
     const { wallet, transaction } = await this.debitWallet(
       userId,
       new Decimal(servicePackage.price),
       TransactionType.PACKAGE_PURCHASE,
+      (manager) =>
+        this.userPackageRepository
+          .createWithManager(manager, {
+            userId,
+            packageId: servicePackage.id,
+            expiresAt,
+          })
+          .then(() => undefined),
     );
     this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
     return toTransactionResponseDto(transaction);
+  }
+
+  /**
+   * Dùng bởi VehicleCheckinService lúc checkout: user có ÍT NHẤT 1 gói còn hiệu lực thì được
+   * miễn phí gửi xe, bất kể mua gói nào/bao nhiêu lần - nhiều gói cộng dồn không bị gộp.
+   */
+  async hasActivePackage(userId: number): Promise<boolean> {
+    return this.userPackageRepository.existsActiveByUserId(userId);
+  }
+
+  /**
+   * Sinh QR SePay cho phí gửi xe khi checkout khách vãng lai - không tạo Wallet/Transaction
+   * nào vì khách chưa có tài khoản, addInfo dùng thẳng paymentReferenceCode của ParkingSession
+   * (xem VehicleCheckinService.confirmSepayPayment đối soát khi webhook về).
+   */
+  async generateParkingFeeQr(
+    amount: number,
+    referenceCode: string,
+  ): Promise<{ qrDataUrl: string; emvPayload: string }> {
+    const bankAccountNumber = this.configService.getOrThrow<string>(
+      'SEPAY_BANK_ACCOUNT_NUMBER',
+    );
+    const bankBin = this.configService.getOrThrow<string>('SEPAY_BANK_BIN');
+    const bankAccountName =
+      this.configService.get<string>('SEPAY_BANK_ACCOUNT_NAME') ??
+      'UNIPARK PLUS';
+
+    return this.qrCodeService.generateVietQr({
+      bankBin,
+      accountNumber: bankAccountNumber,
+      accountName: bankAccountName,
+      amount,
+      addInfo: referenceCode,
+    });
+  }
+
+  /**
+   * Ghi nợ phí gửi xe khi khách đã đăng ký nhưng ví không đủ tiền: tạo 1 Transaction PENDING
+   * gắn với ví của họ, KHÔNG trừ balance - chỉ ghi nhận để xem lại sau (chưa có cơ chế tự
+   * động thu hồi ở lần nạp tiếp theo).
+   */
+  async recordUnpaidParkingFee(
+    userId: number,
+    amount: number,
+  ): Promise<TransactionResponseDto> {
+    const wallet = await this.walletRepository.findOrCreateByUserId(userId);
+    const transaction = await this.transactionRepository.create({
+      walletId: wallet.id,
+      userId,
+      amount: amount.toFixed(2),
+      type: TransactionType.PARKING_FEE,
+      status: TransactionStatus.PENDING,
+      referenceCode: null,
+      method: PaymentMethod.WALLET,
+    });
+    return toTransactionResponseDto(transaction);
+  }
+
+  async payParkingFeeDebt(
+    userId: number,
+    transactionId: number,
+  ): Promise<TransactionResponseDto> {
+    await this.walletRepository.findOrCreateByUserId(userId);
+
+    const { wallet, transaction } = await this.withTransaction(
+      async (manager) => {
+        const wallet = await this.walletRepository.lockByUserId(
+          manager,
+          userId,
+        );
+        if (!wallet) {
+          throw new Error(`Wallet not found for user ${userId}`);
+        }
+
+        const transaction = await manager.findOne(Transaction, {
+          where: { id: transactionId },
+          lock: { mode: 'pessimistic_write' },
+        });
+
+        if (!transaction || transaction.walletId !== wallet.id) {
+          throw new NotFoundException(PaymentErrorMessage.TRANSACTION_NOT_FOUND);
+        }
+        if (
+          transaction.type !== TransactionType.PARKING_FEE ||
+          transaction.status !== TransactionStatus.PENDING
+        ) {
+          throw new UnprocessableEntityException(
+            'Khoản phí gửi xe này không ở trạng thái chờ thanh toán',
+          );
+        }
+
+        const amount = new Decimal(transaction.amount);
+        const currentBalance = new Decimal(wallet.balance);
+        if (currentBalance.lessThan(amount)) {
+          throw new InsufficientBalanceException();
+        }
+
+        wallet.balance = currentBalance.minus(amount).toFixed(2);
+        const savedWallet = await this.walletRepository.save(manager, wallet);
+
+        transaction.status = TransactionStatus.SUCCESS;
+        transaction.method = PaymentMethod.WALLET;
+        const savedTransaction =
+          await this.transactionRepository.saveWithManager(
+            manager,
+            transaction,
+          );
+
+        return { wallet: savedWallet, transaction: savedTransaction };
+      },
+    );
+
+    this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
+    return toTransactionResponseDto(transaction);
+  }
+
+  async generateParkingFeeDebtQr(
+    userId: number,
+    transactionId: number,
+  ): Promise<TopupResponseDto & { transactionId: number }> {
+    const wallet = await this.walletRepository.findOrCreateByUserId(userId);
+    const transaction = await this.transactionRepository.findById(transactionId);
+    if (!transaction || transaction.walletId !== wallet.id) {
+      throw new NotFoundException(PaymentErrorMessage.TRANSACTION_NOT_FOUND);
+    }
+    if (
+      transaction.type !== TransactionType.PARKING_FEE ||
+      transaction.status !== TransactionStatus.PENDING
+    ) {
+      throw new UnprocessableEntityException(
+        'Khoản phí gửi xe này không ở trạng thái chờ thanh toán',
+      );
+    }
+
+    if (!transaction.referenceCode) {
+      transaction.referenceCode = generateReferenceCode();
+      await this.transactionRepository.save(transaction);
+    }
+
+    const bankAccountNumber = this.configService.getOrThrow<string>(
+      'SEPAY_BANK_ACCOUNT_NUMBER',
+    );
+    const bankBin = this.configService.getOrThrow<string>('SEPAY_BANK_BIN');
+    const bankAccountName =
+      this.configService.get<string>('SEPAY_BANK_ACCOUNT_NAME') ??
+      'UNIPARK PLUS';
+
+    const amount = Number(transaction.amount);
+    const { qrDataUrl } = await this.qrCodeService.generateVietQr({
+      bankBin,
+      accountNumber: bankAccountNumber,
+      accountName: bankAccountName,
+      amount,
+      addInfo: transaction.referenceCode,
+    });
+
+    return {
+      transactionId: transaction.id,
+      referenceCode: transaction.referenceCode,
+      amount,
+      bankAccountNumber,
+      bankAccountName,
+      bankBin,
+      qrCode: qrDataUrl,
+    };
   }
 
   /** Danh mục gói dịch vụ đang mở bán - dùng ở bước mời mua gói khi đăng ký và màn Ví. */
@@ -324,6 +565,10 @@ export class PaymentService {
     userId: number,
     amount: Decimal,
     type: TransactionType,
+    afterDebit?: (
+      manager: EntityManager,
+      transaction: Transaction,
+    ) => Promise<void>,
   ): Promise<{ wallet: Wallet; transaction: Transaction }> {
     await this.walletRepository.findOrCreateByUserId(userId);
 
@@ -348,12 +593,18 @@ export class PaymentService {
         manager,
         {
           walletId: wallet.id,
+          userId,
           amount: amount.toFixed(2),
           type,
           status: TransactionStatus.SUCCESS,
           referenceCode: null,
+          method: PaymentMethod.WALLET,
         },
       );
+
+      if (afterDebit) {
+        await afterDebit(manager, transaction);
+      }
 
       return { wallet: savedWallet, transaction };
     });

@@ -5,8 +5,10 @@ import { PaymentService } from './payment.service';
 import { WalletRepository } from '../data-access/wallet.repository';
 import { TransactionRepository } from '../data-access/transaction.repository';
 import { ServicePackageRepository } from '../data-access/service-package.repository';
+import { UserPackageRepository } from '../data-access/user-package.repository';
 import { QrCodeService } from './qr-code.service';
 import { WalletGateway } from './wallet.gateway';
+import { VehicleCheckinService } from '../../vehicle-checkin/feature/vehicle-checkin.service';
 import { Wallet } from '../data-access/wallet.entity';
 import { Transaction } from '../data-access/transaction.entity';
 import { ServicePackage } from '../data-access/service-package.entity';
@@ -73,6 +75,7 @@ describe('PaymentService', () => {
       TransactionRepository,
       | 'findBySepayTransactionId'
       | 'findPendingTopupByReferenceCode'
+      | 'findPendingByReferenceCode'
       | 'create'
       | 'createWithManager'
       | 'saveWithManager'
@@ -82,8 +85,14 @@ describe('PaymentService', () => {
   let servicePackageRepository: jest.Mocked<
     Pick<ServicePackageRepository, 'findActiveById'>
   >;
+  let userPackageRepository: jest.Mocked<
+    Pick<UserPackageRepository, 'existsActiveByUserId' | 'createWithManager'>
+  >;
   let qrCodeService: jest.Mocked<Pick<QrCodeService, 'generateVietQr'>>;
   let walletGateway: jest.Mocked<Pick<WalletGateway, 'emitWalletUpdate'>>;
+  let vehicleCheckinService: jest.Mocked<
+    Pick<VehicleCheckinService, 'confirmSepayPayment'>
+  >;
   let configService: Pick<ConfigService, 'get' | 'getOrThrow'>;
 
   const fakeQueryRunner = {
@@ -107,14 +116,20 @@ describe('PaymentService', () => {
     transactionRepository = {
       findBySepayTransactionId: jest.fn(),
       findPendingTopupByReferenceCode: jest.fn(),
+      findPendingByReferenceCode: jest.fn(),
       create: jest.fn(),
       createWithManager: jest.fn(),
       saveWithManager: jest.fn(),
       findByWalletIdPaginated: jest.fn(),
     };
     servicePackageRepository = { findActiveById: jest.fn() };
+    userPackageRepository = {
+      existsActiveByUserId: jest.fn(),
+      createWithManager: jest.fn(),
+    };
     qrCodeService = { generateVietQr: jest.fn() };
     walletGateway = { emitWalletUpdate: jest.fn() };
+    vehicleCheckinService = { confirmSepayPayment: jest.fn() };
     configService = {
       get: jest.fn(),
       getOrThrow: jest.fn((key: string) => `env-${key}`),
@@ -129,9 +144,11 @@ describe('PaymentService', () => {
       walletRepository as unknown as WalletRepository,
       transactionRepository as unknown as TransactionRepository,
       servicePackageRepository as unknown as ServicePackageRepository,
+      userPackageRepository as unknown as UserPackageRepository,
       qrCodeService as unknown as QrCodeService,
       walletGateway as unknown as WalletGateway,
       configService as ConfigService,
+      vehicleCheckinService as unknown as VehicleCheckinService,
     );
   });
 
@@ -238,6 +255,7 @@ describe('PaymentService', () => {
       transactionRepository.createWithManager.mockImplementation((_m, data) =>
         Promise.resolve(buildTransaction(data)),
       );
+      userPackageRepository.createWithManager.mockResolvedValue({} as never);
 
       const result = await service.purchasePackage(
         wallet.userId,
@@ -247,6 +265,91 @@ describe('PaymentService', () => {
       expect(wallet.balance).toBe('750000.00');
       expect(result.type).toBe(TransactionType.PACKAGE_PURCHASE);
       expect(result.status).toBe(TransactionStatus.SUCCESS);
+    });
+
+    it('tạo thêm 1 bản ghi UserPackage với expiresAt = purchasedAt + durationDays', async () => {
+      const wallet = buildWallet({ balance: '900000.00' });
+      const servicePackage = Object.assign(new ServicePackage(), {
+        id: 1,
+        name: 'Gói tháng - Xe máy',
+        price: '150000.00',
+        durationDays: 30,
+        isActive: true,
+        createdAt: new Date(),
+      });
+      servicePackageRepository.findActiveById.mockResolvedValue(servicePackage);
+      walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
+      walletRepository.lockByUserId.mockResolvedValue(wallet);
+      walletRepository.save.mockImplementation((_m, w) => Promise.resolve(w));
+      transactionRepository.createWithManager.mockImplementation((_m, data) =>
+        Promise.resolve(buildTransaction(data)),
+      );
+      userPackageRepository.createWithManager.mockResolvedValue({} as never);
+
+      await service.purchasePackage(wallet.userId, servicePackage.id);
+
+      expect(userPackageRepository.createWithManager).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          userId: wallet.userId,
+          packageId: servicePackage.id,
+        }),
+      );
+      const [, data] = userPackageRepository.createWithManager.mock.calls[0];
+      expect(data.expiresAt).toBeInstanceOf(Date);
+      expect((data.expiresAt as Date).getTime()).toBeGreaterThan(Date.now());
+    });
+  });
+
+  describe('hasActivePackage', () => {
+    it('trả về true khi user còn ít nhất 1 gói chưa hết hạn', async () => {
+      userPackageRepository.existsActiveByUserId.mockResolvedValue(true);
+      await expect(service.hasActivePackage(42)).resolves.toBe(true);
+    });
+
+    it('trả về false khi user không có gói nào còn hiệu lực', async () => {
+      userPackageRepository.existsActiveByUserId.mockResolvedValue(false);
+      await expect(service.hasActivePackage(42)).resolves.toBe(false);
+    });
+  });
+
+  describe('generateParkingFeeQr', () => {
+    it('sinh QR dùng cấu hình ngân hàng + referenceCode truyền vào, không tạo Wallet/Transaction', async () => {
+      qrCodeService.generateVietQr.mockResolvedValue({
+        qrDataUrl: 'data:image/png;base64,fake',
+        emvPayload: 'fake-payload',
+      });
+
+      const result = await service.generateParkingFeeQr(15000, 'UP7K9QXZ2B');
+
+      expect(qrCodeService.generateVietQr).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 15000, addInfo: 'UP7K9QXZ2B' }),
+      );
+      expect(result.qrDataUrl).toBe('data:image/png;base64,fake');
+      expect(walletRepository.findOrCreateByUserId).not.toHaveBeenCalled();
+      expect(transactionRepository.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('recordUnpaidParkingFee', () => {
+    it('tạo 1 Transaction PENDING gắn với ví, KHÔNG trừ balance', async () => {
+      const wallet = buildWallet({ balance: '5000.00' });
+      walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
+      transactionRepository.create.mockImplementation((data) =>
+        Promise.resolve(buildTransaction(data)),
+      );
+
+      await service.recordUnpaidParkingFee(wallet.userId, 15000);
+
+      expect(transactionRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          walletId: wallet.id,
+          amount: '15000.00',
+          type: TransactionType.PARKING_FEE,
+          status: TransactionStatus.PENDING,
+        }),
+      );
+      expect(wallet.balance).toBe('5000.00'); // không đổi
     });
   });
 
@@ -280,18 +383,37 @@ describe('PaymentService', () => {
         ),
       ).resolves.toBeUndefined();
       expect(
-        transactionRepository.findPendingTopupByReferenceCode,
+        transactionRepository.findPendingByReferenceCode,
       ).not.toHaveBeenCalled();
     });
 
-    it('acks silently when the reference code has no matching PENDING topup or the amount mismatches', async () => {
+    it('acks silently when the reference code has no matching PENDING topup or the amount mismatches, and no ParkingSession claims it either', async () => {
       transactionRepository.findBySepayTransactionId.mockResolvedValue(null);
-      transactionRepository.findPendingTopupByReferenceCode.mockResolvedValue(
+      transactionRepository.findPendingByReferenceCode.mockResolvedValue(
         buildTransaction({ amount: '999999.00' }), // amount mismatch vs. payload's 50000
       );
+      vehicleCheckinService.confirmSepayPayment.mockResolvedValue(false);
 
       await service.handleSepayWebhook(buildWebhookPayload());
 
+      expect(walletRepository.lockById).not.toHaveBeenCalled();
+    });
+
+    it('falls back to VehicleCheckinService.confirmSepayPayment when no TOPUP matches (checkout QR khách vãng lai)', async () => {
+      transactionRepository.findBySepayTransactionId.mockResolvedValue(null);
+      transactionRepository.findPendingByReferenceCode.mockResolvedValue(null);
+      vehicleCheckinService.confirmSepayPayment.mockResolvedValue(true);
+
+      const payload = buildWebhookPayload({
+        content: 'NGUYEN VAN A chuyen tien UPABCDEFGH',
+        transferAmount: 50000,
+      });
+      await service.handleSepayWebhook(payload);
+
+      expect(vehicleCheckinService.confirmSepayPayment).toHaveBeenCalledWith(
+        'UPABCDEFGH',
+        50000,
+      );
       expect(walletRepository.lockById).not.toHaveBeenCalled();
     });
 
@@ -299,7 +421,7 @@ describe('PaymentService', () => {
       const wallet = buildWallet({ balance: '20000.00' });
       const pendingTransaction = buildTransaction({ amount: '50000.00' });
       transactionRepository.findBySepayTransactionId.mockResolvedValue(null);
-      transactionRepository.findPendingTopupByReferenceCode.mockResolvedValue(
+      transactionRepository.findPendingByReferenceCode.mockResolvedValue(
         pendingTransaction,
       );
       walletRepository.lockById.mockResolvedValue(wallet);
@@ -325,7 +447,7 @@ describe('PaymentService', () => {
     it('never double-credits when the exact same webhook is delivered twice', async () => {
       const wallet = buildWallet({ balance: '20000.00' });
       const pendingTransaction = buildTransaction({ amount: '50000.00' });
-      transactionRepository.findPendingTopupByReferenceCode.mockResolvedValue(
+      transactionRepository.findPendingByReferenceCode.mockResolvedValue(
         pendingTransaction,
       );
       walletRepository.lockById.mockResolvedValue(wallet);

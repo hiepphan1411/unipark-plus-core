@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -53,6 +54,8 @@ import {
   OtpSentResponseDto,
   RequestPasswordResetOtpDto,
 } from '../dto/password-reset-flow.dto';
+import { SearchAccountsQueryDto } from '../dto/search-accounts-query.dto';
+import { AccountSearchResultDto } from '../dto/account-search-result.dto';
 import {
   AuthSessionResponseDto,
   CompleteRegistrationDto,
@@ -329,6 +332,28 @@ export class AuthController {
   })
   lookupAccounts(@Body() dto: AccountLookupDto) {
     return this.authService.lookupAccounts(dto.email);
+  }
+
+  // ============================================================
+  // Bảo vệ gán thẻ RFID thủ công (chưa có mạch quét RFID riêng cho chức năng này)
+  // ============================================================
+
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @Get('search-accounts')
+  @ApiOperation({
+    summary: 'Tìm tài khoản theo họ tên/email/SĐT (tìm tương đối, 1 từ khoá)',
+    description:
+      'Dùng cho màn bảo vệ gán thẻ RFID thủ công. Chỉ trả tài khoản còn hiệu lực (is_delete=false).',
+  })
+  @ApiOkResponse({ type: AccountSearchResultDto, isArray: true })
+  @ApiForbiddenResponse({
+    description: 'Người gọi không có vai trò SECURITY/ADMIN.',
+  })
+  searchAccounts(@Query() query: SearchAccountsQueryDto) {
+    return this.authService.searchAccounts(query.q);
   }
 
   @Public()

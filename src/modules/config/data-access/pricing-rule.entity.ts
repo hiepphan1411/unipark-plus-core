@@ -17,6 +17,16 @@ export class PricingRuleEntity {
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
   overtimeFee!: number;
 
+  // Giá ban đêm - dùng thay basePrice khi giờ checkout rơi vào khung [nightStartHour, nightEndHour).
+  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  nightPrice!: number;
+
+  @Column({ type: 'int', default: 22 })
+  nightStartHour!: number;
+
+  @Column({ type: 'int', default: 6 })
+  nightEndHour!: number;
+
   @CreateDateColumn()
   createdAt!: Date;
 

@@ -1,7 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString } from 'class-validator';
-import { CheckinStatus } from '../util/vehicle-checkin.constants';
+import {
+  CheckinStatus,
+  CheckoutPaymentMethod,
+} from '../util/vehicle-checkin.constants';
 
 export class CreateParkingSessionDto {
   @ApiPropertyOptional({
@@ -71,6 +74,30 @@ export class ParkingSessionResponseDto {
   })
   feeToBePaid!: number | null;
   feeCharged?: string | null;
+
+  @ApiPropertyOptional({
+    enum: CheckoutPaymentMethod,
+    nullable: true,
+    description:
+      'CÃ¡ch xá»­ lÃ½ thanh toÃ¡n khi checkout: gÃ³i, trừ vÃ­, ghi ná»£, hoáº·c chá» SePay.',
+  })
+  checkoutPaymentMethod?: CheckoutPaymentMethod | null;
+
+  @ApiPropertyOptional({
+    example: 123,
+    nullable: true,
+    description:
+      'ID giao dá»‹ch vÃ­ liÃªn quan, cÃ³ giÃ¡ trá»‹ vá»›i WALLET_DEDUCTED/WALLET_DEBT.',
+  })
+  paymentTransactionId?: number | null;
+
+  @ApiPropertyOptional({
+    example: 192,
+    nullable: true,
+    description:
+      'Tá»•ng thá»i gian gá»­i xe theo phÃºt. PhiÃªn Ä‘ang gá»­i xe cÃ³ thá»ƒ null.',
+  })
+  durationMinutes?: number | null;
 }
 
 export { ParkingSessionResponseDto as CheckinSessionResponseDto };

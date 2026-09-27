@@ -7,6 +7,7 @@ import { PricingRuleEntity } from './data-access/pricing-rule.entity';
 @Module({
   imports: [TypeOrmModule.forFeature([PricingRuleEntity])],
   controllers: [PricingController],
-  providers: [PricingService]
+  providers: [PricingService],
+  exports: [PricingService],
 })
 export class ConfigModule {}

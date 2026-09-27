@@ -46,6 +46,17 @@ export class TransactionRepository {
     });
   }
 
+  findPendingByReferenceCode(
+    referenceCode: string,
+  ): Promise<Transaction | null> {
+    return this.repository.findOne({
+      where: {
+        referenceCode,
+        status: TransactionStatus.PENDING,
+      },
+    });
+  }
+
   findByWalletIdPaginated(
     walletId: number,
     page: number,

@@ -4,6 +4,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  forwardRef,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -16,10 +18,17 @@ import {
   RecognizableImage,
 } from './ai-recognition.service';
 import { CameraCaptureService } from './camera-capture.service';
+import { GateMonitorGateway } from './gate-monitor.gateway';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
+import { RfidRecognitionAttemptRepository } from '../data-access/rfid-recognition-attempt.repository';
 import { Vehicle } from '../data-access/vehicle.entity';
 import { ParkingSession } from '../data-access/parking-session.entity';
 import { RfidCard } from '../data-access/rfid-card.entity';
+import { UserRepository } from '../../auth/data-access/user.repository';
+import { PaymentService } from '../../payment/feature/payment.service';
+import { generateReferenceCode } from '../../payment/util/reference-code.util';
+import { InsufficientBalanceException } from '../../payment/exceptions/insufficient-balance.exception';
+import { PricingService } from '../../config/feature/pricing/pricing.service';
 import {
   CreateParkingSessionDto,
   ParkingSessionResponseDto,
@@ -30,19 +39,34 @@ import {
 } from '../dto/my-vehicle.dto';
 import {
   toParkingSessionResponseDto,
+  toRfidCardAssignResponseDto,
   toVehicleResponseDto,
+  toGateResponseDto,
 } from '../util/vehicle-checkin.mapper';
+import { GateResponseDto } from '../dto/gate-response.dto';
 import {
   CardCheckinDto,
   CardCheckinResponseDto,
 } from '../dto/card-checkin.dto';
 import { ManualCheckinOverrideDto } from '../dto/manual-checkin-override.dto';
-import { ManualCheckoutOverrideDto } from '../dto/manual-checkout-override.dto';
+import {
+  ManualCheckoutOverrideDto,
+  ManualCheckoutOverrideResponseDto,
+} from '../dto/manual-checkout-override.dto';
+import {
+  AssignRfidCardDto,
+  RfidCardAssignResponseDto,
+} from '../dto/assign-rfid-card.dto';
+import { RfidCardLookupResponseDto } from '../dto/rfid-card-lookup.dto';
+import { PlateRecognitionResponseDto } from '../dto/plate-recognition.dto';
 import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
+import { VehicleOwnerLookupResponseDto } from '../dto/vehicle-owner-lookup.dto';
+import { GateMonitorCardOwner } from '../dto/gate-monitor-event.dto';
 import { normalizePlate } from '../util/plate-normalizer.util';
 import {
   CameraType,
   CheckinStatus,
+  CheckoutPaymentMethod,
   VEHICLE_CHECKIN_MODULE_NAME,
   VEHICLE_CHECKIN_MQTT_TOPICS,
   VehicleCheckinErrorMessage,
@@ -64,7 +88,15 @@ export class VehicleCheckinService {
     private readonly aiRecognitionService: AiRecognitionService,
     private readonly cameraCaptureService: CameraCaptureService,
     private readonly vehicleCheckinRepository: VehicleCheckinRepository,
+    private readonly userRepository: UserRepository,
     private readonly configService: ConfigService,
+    private readonly rfidRecognitionAttemptRepository: RfidRecognitionAttemptRepository,
+    private readonly gateMonitorGateway: GateMonitorGateway,
+    // forwardRef: PaymentService giờ cũng cần gọi ngược lại VehicleCheckinService (webhook
+    // SePay xác nhận thanh toán QR checkout) - xem comment tương ứng ở payment.service.ts.
+    @Inject(forwardRef(() => PaymentService))
+    private readonly paymentService: PaymentService,
+    private readonly pricingService: PricingService,
   ) {}
 
   ping(): { status: string; module: string } {
@@ -122,6 +154,51 @@ export class VehicleCheckinService {
     return toVehicleResponseDto(saved);
   }
 
+  /**
+   * Nhận diện biển số từ ảnh khách hàng tự chụp/chọn để đăng ký xe (mobile). Tự động gọi
+   * lại AI service tối đa PLATE_RECOGNITION_MAX_RETRIES lần nếu độ tin cậy chưa đạt ngưỡng
+   * (AI_MIN_PLATE_CONFIDENCE). CHƯA lưu gì vào DB - chỉ trả biển số gợi ý để khách hàng xem/
+   * sửa rồi xác nhận qua registerMyVehicle (POST /vehicle-checkin/vehicles) ở bước sau.
+   */
+  async recognizeVehiclePlate(
+    image: Express.Multer.File,
+  ): Promise<PlateRecognitionResponseDto> {
+    if (!image) {
+      throw new BadRequestException(VehicleCheckinErrorMessage.IMAGE_REQUIRED);
+    }
+
+    const maxAttempts =
+      this.configService.get<number>('PLATE_RECOGNITION_MAX_RETRIES') ?? 3;
+    const minConfidence = this.getMinPlateConfidence();
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const result = await this.aiRecognitionService.recognizePlate(image);
+      this.logger.warn(
+        `[PLATE REGISTER] lan ${attempt}/${maxAttempts}: plate_text=${result.plate_text ?? 'null'} confidence=${result.confidence ?? 'null'}`,
+      );
+
+      if (
+        result.success &&
+        result.plate_text &&
+        result.confidence != null &&
+        result.confidence >= minConfidence
+      ) {
+        return {
+          // Trước mắt comment phần format lại ở core, dùng trực tiếp dữ liệu từ ai-service:
+          // plate: normalizePlate(result.plate_text),
+          plate: result.plate_text,
+          confidence: result.confidence,
+          annotatedImage: result.annotated_image ?? null,
+          attemptsUsed: attempt,
+        };
+      }
+    }
+
+    throw new UnprocessableEntityException(
+      VehicleCheckinErrorMessage.PLATE_RECOGNITION_FAILED,
+    );
+  }
+
   async setDefaultVehicle(
     userId: number,
     vehicleId: number,
@@ -166,6 +243,12 @@ export class VehicleCheckinService {
     return vehicle;
   }
 
+  /**
+   * Check-in khách vãng lai: KHÔNG cần tài khoản hay thẻ RFID, chỉ cần ảnh chụp biển số tại
+   * cổng vào - đây là luồng CHÍNH cho khách vãng lai (walk-in), không phải chỉ là phương án dự
+   * phòng. Cũng dùng được khi luồng quẹt thẻ RFID + đối chiếu biển số (checkinByCard) thất bại,
+   * vì không đòi hỏi đối chiếu với xe đã đăng ký.
+   */
   async createParkingSession(
     dto: CreateParkingSessionDto,
     image: Express.Multer.File,
@@ -199,6 +282,7 @@ export class VehicleCheckinService {
     const session = new ParkingSession();
     session.vehicleId = vehicle.id;
     session.userId = dto.userId ?? null;
+    session.entryTime = new Date();
     session.entryPlate = result.plate_text;
     session.exitPlate = null;
     session.entryImage = result.annotated_image;
@@ -252,11 +336,13 @@ export class VehicleCheckinService {
   }
 
   /**
-   * Check-in thủ công: nhân viên tự xác nhận biển số bằng mắt (qua camera) khi AI đã từ
-   * chối quá nhiều lần, gõ tay biển số thay cho AI. Vẫn đối chiếu với các xe đã đăng ký của
-   * chủ thẻ (không bỏ qua bước xác thực quyền sở hữu, chỉ thay AI bằng mắt người).
-   * Không publish MQTT mở barrier - barrier đã được firmware mở ngay khi nhân viên bấm nút
-   * khẩn cấp tại cổng, độc lập với endpoint này (chỉ để ghi nhận dữ liệu).
+   * Check-in thủ công (nút "Khẩn cấp" trên màn giám sát cổng, hoặc nút vật lý tại cổng): nhân
+   * viên tự xác nhận biển số bằng mắt khi AI đã thất bại quá nhiều lần, gõ tay biển số thay
+   * cho AI. Vẫn đối chiếu với các xe đã đăng ký của chủ thẻ (không bỏ qua bước xác thực quyền
+   * sở hữu, chỉ thay AI bằng mắt người). Ảnh vẫn được ghi nhận - lấy từ ảnh cuối cùng camera
+   * chụp được (cache trong Redis bởi matchPlateAndCheckin) dù AI không đọc ra biển số từ đó.
+   * LUÔN publish MQTT mở barrier: khác với nút vật lý tại cổng (mạch đã tự mở barrier độc lập
+   * với endpoint này), nút trên web không có mạch vật lý nào mở hộ - bắt buộc phải tự publish.
    */
   async manualCheckinOverride(
     dto: ManualCheckinOverrideDto,
@@ -285,11 +371,15 @@ export class VehicleCheckinService {
       throw new ForbiddenException(VehicleCheckinErrorMessage.PLATE_MISMATCH);
     }
 
+    const cachedImage =
+      await this.rfidRecognitionAttemptRepository.getLastImage(card.cardUid);
+
     const session = new ParkingSession();
     session.vehicleId = matchedVehicle.id;
     session.userId = card.userId;
+    session.entryTime = new Date();
     session.entryPlate = dto.plate;
-    session.entryImage = null;
+    session.entryImage = cachedImage;
     session.exitPlate = null;
     session.exitImage = null;
     session.exitTime = null;
@@ -298,6 +388,34 @@ export class VehicleCheckinService {
     session.status = CheckinStatus.CHECKED_IN;
 
     const saved = await this.vehicleCheckinRepository.saveSession(session);
+    await this.rfidRecognitionAttemptRepository.clear(card.cardUid);
+
+    this.mqttService.publish(
+      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND,
+      {
+        action: 'OPEN',
+        sessionId: saved.id,
+        cardUid: card.cardUid,
+        plate: dto.plate,
+      },
+    );
+
+    const cardOwner = await this.getCardOwnerInfo(card.userId);
+    this.gateMonitorGateway.broadcastEntryAttempt({
+      cardUid: card.cardUid,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate: dto.plate,
+      entryImage: cachedImage,
+      requiresEmergency: false,
+      cardOwner,
+      session: {
+        id: saved.id,
+        entryPlate: saved.entryPlate,
+        entryTime: saved.entryTime.toISOString(),
+      },
+    });
+
     this.logger.warn(
       `[MANUAL OVERRIDE] Check-in thu cong the ${card.cardUid}, bien so nhan vien nhap: ${dto.plate}`,
     );
@@ -308,13 +426,18 @@ export class VehicleCheckinService {
   }
 
   /**
-   * Check-out thủ công: tương tự manualCheckinOverride nhưng cho chiều ra - tìm xe theo
-   * biển số nhân viên nhập, đóng phiên gửi xe đang mở của xe đó. Chưa tính phí (chưa có quy
-   * tắc tính phí nào được định nghĩa trong hệ thống).
+   * Check-out thủ công: tìm xe theo biển số nhân viên nhập, tính phí rồi rẽ 1 trong 4 nhánh:
+   * - Khách đã đăng ký, còn gói hiệu lực: miễn phí, đóng phiên ngay.
+   * - Khách đã đăng ký, hết gói, ví đủ tiền: trừ thẳng ví UniPark+, đóng phiên ngay.
+   * - Khách đã đăng ký, hết gói, ví KHÔNG đủ: ghi nợ (Transaction PENDING, không đụng ví),
+   *   vẫn đóng phiên ngay - khách đã có tài khoản định danh được nên không cần giữ xe lại.
+   * - Khách vãng lai (userId=null, không ví): sinh QR SePay cho toàn bộ phí, session chuyển
+   *   AWAITING_PAYMENT (CHƯA đóng) - chỉ thực sự CHECKED_OUT khi confirmSepayPayment xác nhận
+   *   qua webhook.
    */
   async manualCheckoutOverride(
     dto: ManualCheckoutOverrideDto,
-  ): Promise<ParkingSessionResponseDto> {
+  ): Promise<ManualCheckoutOverrideResponseDto> {
     const normalized = normalizePlate(dto.plate);
     const vehicle =
       await this.vehicleCheckinRepository.findVehicleByNormalizedPlate(
@@ -332,14 +455,338 @@ export class VehicleCheckinService {
       throw new NotFoundException(VehicleCheckinErrorMessage.SESSION_NOT_FOUND);
     }
 
-    session.status = CheckinStatus.CHECKED_OUT;
+    const exitTime = new Date();
+    const {
+      fee,
+      paymentMethod,
+      referenceCode,
+      qrCode,
+      closeNow,
+      transactionId,
+    } = await this.resolveCheckoutFee(session, exitTime);
+
     session.exitPlate = dto.plate;
-    session.exitTime = new Date();
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
-    this.logger.warn(
-      `[MANUAL OVERRIDE] Check-out thu cong xe ${vehicle.plate} (session ${session.id})`,
+    session.exitTime = exitTime;
+    session.feeToBePaid = fee;
+    session.checkoutPaymentMethod = paymentMethod;
+    session.paymentTransactionId = transactionId ?? null;
+    session.durationMinutes = this.calculateDurationMinutes(
+      session.entryTime,
+      exitTime,
     );
-    return toParkingSessionResponseDto(saved);
+    session.status = closeNow
+      ? CheckinStatus.CHECKED_OUT
+      : CheckinStatus.AWAITING_PAYMENT;
+    if (referenceCode) {
+      session.paymentReferenceCode = referenceCode;
+    }
+
+    // Có cardUid = submit này đi kèm 1 lượt quẹt thẻ lúc ra ở màn hình gộp checkin/checkout -
+    // gắn ảnh đã cache từ lượt quét đó, publish lệnh mở barrier + báo WebSocket giống hệt
+    // nhánh quẹt thẻ tự động (handleExitRfidScanned/matchPlateAndCheckout). Không có cardUid
+    // (khách vãng lai gõ tay, hành vi cũ) thì không đổi gì thêm.
+    if (dto.cardUid) {
+      session.exitImage =
+        await this.rfidRecognitionAttemptRepository.getLastImage(
+          dto.cardUid,
+          'exit',
+        );
+    }
+
+    const saved = await this.vehicleCheckinRepository.saveSession(session);
+
+    if (dto.cardUid) {
+      await this.rfidRecognitionAttemptRepository.clear(dto.cardUid, 'exit');
+    }
+
+    if (closeNow) {
+      this.publishExitBarrierOpenCommand({
+        sessionId: saved.id,
+        plate: dto.plate,
+        cardUid: dto.cardUid,
+        source: 'WEB_MANUAL_CHECKOUT',
+      });
+    }
+
+    if (dto.cardUid) {
+      // await this.rfidRecognitionAttemptRepository.clear(dto.cardUid, 'exit');
+      // if (closeNow) {
+      //   this.mqttService.publish(VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND, {
+      //     action: 'OPEN',
+      //     sessionId: saved.id,
+      //     cardUid: dto.cardUid,
+      //     plate: dto.plate,
+      //   });
+      // }
+      const card = await this.vehicleCheckinRepository.findActiveCardByUid(
+        dto.cardUid,
+      );
+      const cardOwner = card ? await this.getCardOwnerInfo(card.userId) : null;
+      this.gateMonitorGateway.broadcastExitAttempt({
+        cardUid: dto.cardUid,
+        outcome: 'MATCHED',
+        attemptCount: 0,
+        detectedPlate: dto.plate,
+        exitImage: saved.exitImage ?? null,
+        requiresEmergency: false,
+        cardOwner,
+        session: {
+          id: saved.id,
+          exitPlate: saved.exitPlate!,
+          exitTime: saved.exitTime!.toISOString(),
+          feeToBePaid: saved.feeToBePaid,
+          paymentMethod,
+          paymentTransactionId: saved.paymentTransactionId ?? undefined,
+          durationMinutes: saved.durationMinutes ?? undefined,
+          qrCode,
+          referenceCode,
+        },
+      });
+    }
+
+    this.logger.warn(
+      `[MANUAL OVERRIDE] Check-out thu cong xe ${vehicle.plate} (session ${session.id}), phi=${fee}, paymentMethod=${paymentMethod}`,
+    );
+    return {
+      ...toParkingSessionResponseDto(saved),
+      paymentMethod,
+      qrCode,
+      referenceCode,
+    };
+  }
+
+  private publishExitBarrierOpenCommand(params: {
+    sessionId: string | number;
+    plate: string;
+    cardUid?: string;
+    source: 'WEB_MANUAL_CHECKOUT' | 'SEPAY_CONFIRMED' | 'EXIT_RFID_AI_MATCHED';
+  }): void {
+    this.mqttService.publish(VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND, {
+      action: 'OPEN',
+      sessionId: params.sessionId,
+      plate: params.plate,
+      ...(params.cardUid ? { cardUid: params.cardUid } : {}),
+      source: params.source,
+    });
+
+    this.logger.log(
+      `Sent exit barrier OPEN command for session=${params.sessionId}, plate=${params.plate}, source=${params.source}`,
+    );
+  }
+
+  private async resolveCheckoutFee(
+    session: ParkingSession,
+    exitTime: Date,
+  ): Promise<{
+    fee: number;
+    paymentMethod: CheckoutPaymentMethod;
+    referenceCode?: string;
+    qrCode?: string;
+    transactionId?: number;
+    closeNow: boolean;
+  }> {
+    const fee = await this.pricingService.calculateFee(
+      session.entryTime,
+      exitTime,
+    );
+
+    if (!session.userId) {
+      // Khach vang lai: khong co vi - sinh QR SePay cho toan bo phi, giu xe lai cho thanh toan.
+      const referenceCode = generateReferenceCode();
+      const { qrDataUrl } = await this.paymentService.generateParkingFeeQr(
+        fee,
+        referenceCode,
+      );
+      return {
+        fee,
+        paymentMethod: CheckoutPaymentMethod.SEPAY_PENDING,
+        referenceCode,
+        qrCode: qrDataUrl,
+        closeNow: false,
+      };
+    }
+
+    const hasActivePackage = await this.paymentService.hasActivePackage(
+      session.userId,
+    );
+    if (hasActivePackage) {
+      return {
+        fee: 0,
+        paymentMethod: CheckoutPaymentMethod.ACTIVE_PACKAGE,
+        closeNow: true,
+      };
+    }
+
+    try {
+      const transaction = await this.paymentService.deductFromWallet(
+        session.userId,
+        fee,
+      );
+      return {
+        fee,
+        paymentMethod: CheckoutPaymentMethod.WALLET_DEDUCTED,
+        transactionId: transaction.id,
+        closeNow: true,
+      };
+    } catch (error) {
+      if (!(error instanceof InsufficientBalanceException)) {
+        throw error;
+      }
+      // Vi khong du: khac voi khach vang lai, khach da dang ky da dinh danh duoc nen KHONG
+      // giu xe lai - dong phien ngay, chi ghi no de xem lai sau (chua tu dong thu hoi).
+      const transaction = await this.paymentService.recordUnpaidParkingFee(
+        session.userId,
+        fee,
+      );
+      return {
+        fee,
+        paymentMethod: CheckoutPaymentMethod.WALLET_DEBT,
+        transactionId: transaction.id,
+        closeNow: true,
+      };
+    }
+  }
+
+  /**
+   * Gọi từ PaymentService.handleSepayWebhook khi 1 khoản chuyển khoản khớp
+   * paymentReferenceCode của 1 ParkingSession đang AWAITING_PAYMENT (khách vãng lai quét QR
+   * checkout). Trả false nếu không tìm thấy phiên khớp/số tiền không đúng - PaymentService sẽ
+   * log warn như trường hợp không nhận diện được giao dịch.
+   */
+  async confirmSepayPayment(
+    referenceCode: string,
+    transferAmount: number,
+  ): Promise<boolean> {
+    const session =
+      await this.vehicleCheckinRepository.findSessionByPaymentReferenceCode(
+        referenceCode,
+      );
+    if (!session || session.status !== CheckinStatus.AWAITING_PAYMENT) {
+      return false;
+    }
+    if (Number(session.feeToBePaid) !== transferAmount) {
+      this.logger.warn(
+        `SePay checkout: so tien khong khop referenceCode=${referenceCode} can=${session.feeToBePaid} nhan=${transferAmount}`,
+      );
+      return false;
+    }
+
+    session.status = CheckinStatus.CHECKED_OUT;
+    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    this.gateMonitorGateway.broadcastCheckoutPaymentConfirmed({
+      sessionId: saved.id,
+      referenceCode,
+      exitPlate: saved.exitPlate!,
+    });
+    this.logger.warn(
+      `[SEPAY CHECKOUT] Da xac nhan thanh toan session ${saved.id}, referenceCode=${referenceCode}`,
+    );
+    return true;
+  }
+
+  /**
+   * Gán thẻ RFID vật lý cho tài khoản (bảo vệ nhập tay UID, chưa có mạch quét riêng cho
+   * chức năng này). Nếu thẻ đang thuộc tài khoản khác còn hiệu lực (is_delete=false) thì
+   * CHẶN HẲN (409) - không có đường "gán đè", phải hủy thẻ đó trước (revokeRfidCard) mới
+   * gán được cho người khác. Chủ cũ đã bị xoá tài khoản thì gán thẳng không cần hỏi. Gán
+   * thẻ mới tự động vô hiệu hoá các thẻ active khác của cùng tài khoản đích (1 tài khoản
+   * chỉ có đúng 1 thẻ active tại một thời điểm).
+   */
+  async assignRfidCard(
+    dto: AssignRfidCardDto,
+  ): Promise<RfidCardAssignResponseDto> {
+    const targetUser = await this.userRepository.findById(dto.userId);
+    if (!targetUser || targetUser.isDelete) {
+      throw new NotFoundException(
+        VehicleCheckinErrorMessage.ACCOUNT_NOT_FOUND_OR_DELETED,
+      );
+    }
+
+    const existingCard =
+      await this.vehicleCheckinRepository.findCardByUidWithOwner(dto.cardUid);
+
+    if (existingCard && existingCard.userId !== dto.userId) {
+      const currentOwnerStillActive =
+        existingCard.user && !existingCard.user.isDelete;
+      if (currentOwnerStillActive) {
+        throw new ConflictException({
+          errorCode: 'CARD_ALREADY_OWNED',
+          message: VehicleCheckinErrorMessage.CARD_ALREADY_OWNED,
+          currentOwner: {
+            id: existingCard.user!.id,
+            fullName: existingCard.user!.fullName,
+            email: existingCard.user!.email,
+            phoneNumber: existingCard.user!.phoneNumber,
+          },
+        });
+      }
+    }
+
+    const card = existingCard ?? new RfidCard();
+    card.cardUid = dto.cardUid;
+    card.userId = dto.userId;
+    card.isActive = true;
+    // existingCard (nếu có) được nạp kèm relation `user` (chủ CŨ) để kiểm tra xung đột ở
+    // trên - phải xoá relation đó trước khi save, nếu không TypeORM sẽ ghi lại user_id theo
+    // user.id cũ (đã nạp) thay vì theo card.userId vừa gán, do cả 2 cùng map 1 cột user_id.
+    card.user = undefined;
+    const saved = await this.vehicleCheckinRepository.saveCard(card);
+
+    await this.vehicleCheckinRepository.deactivateOtherActiveCards(
+      dto.userId,
+      saved.id,
+    );
+
+    this.logger.warn(
+      `[RFID ASSIGN] The ${dto.cardUid} da duoc gan cho user #${dto.userId}`,
+    );
+    return toRfidCardAssignResponseDto(saved, targetUser);
+  }
+
+  /**
+   * Tra cứu trạng thái 1 thẻ RFID theo UID - dùng chung cho màn gán thẻ (kiểm tra thẻ có
+   * tự do không trước khi tìm tài khoản) và màn hủy thẻ (xem ai đang giữ trước khi hủy).
+   */
+  async lookupRfidCard(cardUid: string): Promise<RfidCardLookupResponseDto> {
+    const card =
+      await this.vehicleCheckinRepository.findCardByUidWithOwner(cardUid);
+    if (!card) {
+      return { cardUid, exists: false, isActive: false, owner: null };
+    }
+
+    const ownerStillActive = card.user && !card.user.isDelete;
+    return {
+      cardUid,
+      exists: true,
+      isActive: card.isActive,
+      owner: ownerStillActive
+        ? {
+            id: card.user!.id,
+            fullName: card.user!.fullName,
+            email: card.user!.email,
+            phoneNumber: card.user!.phoneNumber,
+          }
+        : null,
+    };
+  }
+
+  /**
+   * Hủy thẻ RFID: xoá hẳn bản ghi để gỡ liên kết chủ sở hữu - dùng khi thẻ bị mất được nhặt
+   * trả lại phòng quản lý, hoặc cần vô hiệu hoá vì lý do khác. UID có thể được gán lại cho
+   * bất kỳ ai sau đó (không cần migration vì ParkingSession.cardUid chỉ là snapshot varchar,
+   * không phải khoá ngoại tới rfid_cards.id).
+   */
+  async revokeRfidCard(cardUid: string): Promise<void> {
+    const card = await this.vehicleCheckinRepository.findCardByUid(cardUid);
+    if (!card) {
+      throw new NotFoundException(
+        VehicleCheckinErrorMessage.CARD_UID_NOT_FOUND,
+      );
+    }
+    await this.vehicleCheckinRepository.deleteCard(card.id);
+    this.logger.warn(
+      `[RFID REVOKE] The ${cardUid} da bi huy (go lien ket chu so huu)`,
+    );
   }
 
   /**
@@ -392,6 +839,179 @@ export class VehicleCheckinService {
     }
   }
 
+  /**
+   * Luồng tự động qua MQTT lúc RA: firmware chỉ publish cardUid khi quẹt thẻ ở đầu đọc cổng ra
+   * (không kèm ảnh). Core tự tìm phiên đang mở của đúng thẻ đó, chụp ảnh từ camera EXIT_GATE,
+   * rồi mới đối chiếu biển số - mô phỏng đúng handleRfidScanned phía trên.
+   */
+  async handleExitRfidScanned(cardUid: string): Promise<void> {
+    const card =
+      await this.vehicleCheckinRepository.findActiveCardByUid(cardUid);
+    if (!card) {
+      this.logger.warn(
+        `The RFID khong hop le hoac da bi vo hieu hoa: ${cardUid}`,
+      );
+      return;
+    }
+
+    const session =
+      await this.vehicleCheckinRepository.findActiveSessionByCardUid(cardUid);
+    if (!session) {
+      this.logger.warn(
+        `The ${cardUid} chua co phien dang gui xe nao de checkout`,
+      );
+      return;
+    }
+
+    const camera = await this.vehicleCheckinRepository.findCameraByType(
+      CameraType.EXIT_GATE,
+    );
+    if (!camera?.ipCamera) {
+      this.logger.error('Chua cau hinh CameraConfig.ipCamera cho cong ra');
+      return;
+    }
+
+    const buffer = await this.cameraCaptureService.capturePhoto(
+      camera.ipCamera,
+    );
+    if (!buffer) {
+      return; // CameraCaptureService da log chi tiet loi
+    }
+
+    const outcome = await this.matchPlateAndCheckout(card, session, {
+      buffer,
+      originalname: 'exit-capture.jpg',
+    });
+    if (outcome !== 'MATCHED') {
+      this.logger.warn(
+        `Tu choi mo barrier cong ra cho the ${cardUid}: ${outcome}`,
+      );
+    }
+  }
+
+  /**
+   * So biển số AI đọc được lúc ra với ĐÚNG entryPlate của phiên đang mở (không so với toàn bộ
+   * xe đã đăng ký của chủ thẻ như lúc vào) - câu hỏi lúc ra là "có đúng xe đang trong bãi
+   * không", khác câu hỏi lúc vào ("xe này có phải của chủ thẻ không").
+   */
+  private async matchPlateAndCheckout(
+    card: RfidCard,
+    session: ParkingSession,
+    image: RecognizableImage,
+  ): Promise<'MATCHED' | 'AI_LOW_CONFIDENCE' | 'PLATE_MISMATCH'> {
+    const result = await this.aiRecognitionService.recognizePlate(image);
+    const minConfidence = this.getMinPlateConfidence();
+    const cardOwner = await this.getCardOwnerInfo(card.userId);
+
+    if (
+      !result.success ||
+      !result.plate_text ||
+      result.confidence == null ||
+      result.confidence < minConfidence
+    ) {
+      const capturedImage =
+        result.annotated_image ?? this.bufferToDataUri(image.buffer);
+      const attemptCount =
+        await this.rfidRecognitionAttemptRepository.registerFailure(
+          card.cardUid,
+          capturedImage,
+          'exit',
+        );
+      this.gateMonitorGateway.broadcastExitAttempt({
+        cardUid: card.cardUid,
+        outcome: 'AI_LOW_CONFIDENCE',
+        attemptCount,
+        detectedPlate: null,
+        exitImage: capturedImage,
+        requiresEmergency: attemptCount >= 3,
+        cardOwner,
+      });
+      return 'AI_LOW_CONFIDENCE';
+    }
+
+    const normalizedDetected = normalizePlate(result.plate_text);
+    if (normalizePlate(session.entryPlate) !== normalizedDetected) {
+      const capturedImage =
+        result.annotated_image ?? this.bufferToDataUri(image.buffer);
+      const attemptCount =
+        await this.rfidRecognitionAttemptRepository.registerFailure(
+          card.cardUid,
+          capturedImage,
+          'exit',
+        );
+      this.gateMonitorGateway.broadcastExitAttempt({
+        cardUid: card.cardUid,
+        outcome: 'PLATE_MISMATCH',
+        attemptCount,
+        detectedPlate: result.plate_text,
+        exitImage: capturedImage,
+        requiresEmergency: attemptCount >= 3,
+        cardOwner,
+      });
+      return 'PLATE_MISMATCH';
+    }
+
+    const exitTime = new Date();
+    const { fee, paymentMethod, closeNow, transactionId } =
+      await this.resolveCheckoutFee(session, exitTime);
+    session.exitPlate = result.plate_text;
+    session.exitTime = exitTime;
+    session.feeToBePaid = fee;
+    session.exitImage = result.annotated_image;
+    session.checkoutPaymentMethod = paymentMethod;
+    session.paymentTransactionId = transactionId ?? null;
+    session.durationMinutes = this.calculateDurationMinutes(
+      session.entryTime,
+      exitTime,
+    );
+    session.status = closeNow
+      ? CheckinStatus.CHECKED_OUT
+      : CheckinStatus.AWAITING_PAYMENT;
+    const saved = await this.vehicleCheckinRepository.saveSession(session);
+
+    await this.rfidRecognitionAttemptRepository.clear(card.cardUid, 'exit');
+    if (closeNow) {
+      this.mqttService.publish(
+        VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
+        {
+          action: 'OPEN',
+          sessionId: saved.id,
+          cardUid: card.cardUid,
+          plate: result.plate_text,
+        },
+      );
+    }
+    this.gateMonitorGateway.broadcastExitAttempt({
+      cardUid: card.cardUid,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate: result.plate_text,
+      exitImage: saved.exitImage ?? null,
+      requiresEmergency: false,
+      cardOwner,
+      session: {
+        id: saved.id,
+        exitPlate: saved.exitPlate!,
+        exitTime: saved.exitTime!.toISOString(),
+        feeToBePaid: saved.feeToBePaid,
+        paymentMethod,
+        paymentTransactionId: saved.paymentTransactionId ?? undefined,
+        durationMinutes: saved.durationMinutes ?? undefined,
+      },
+    });
+
+    this.logger.warn(
+      `[EXIT RFID] Checkout xe ${result.plate_text} (session ${saved.id}), phi=${fee}, paymentMethod=${paymentMethod}`,
+    );
+    return 'MATCHED';
+  }
+
+  /** Danh sách gate (cổng vật lý) kèm cặp camera vào/ra - dùng cho màn hình gộp checkin/checkout. */
+  async listGates(): Promise<GateResponseDto[]> {
+    const gates = await this.vehicleCheckinRepository.findAllGatesWithCameras();
+    return gates.map(toGateResponseDto);
+  }
+
   getGateConfig(): GateConfigResponseDto {
     return {
       distanceThresholdCm:
@@ -411,6 +1031,11 @@ export class VehicleCheckinService {
       this.configService.get<number>('AI_MIN_PLATE_CONFIDENCE') ??
       MIN_PLATE_CONFIDENCE
     );
+  }
+
+  private calculateDurationMinutes(entryTime: Date, exitTime: Date): number {
+    const diffMs = exitTime.getTime() - entryTime.getTime();
+    return Math.max(0, Math.round(diffMs / 60_000));
   }
 
   private saveDebugCapture(cardUid: string, dataUri: string): string | null {
@@ -458,12 +1083,30 @@ export class VehicleCheckinService {
       }
     }
 
+    const cardOwner = await this.getCardOwnerInfo(card.userId);
+
     if (
       !result.success ||
       !result.plate_text ||
       result.confidence == null ||
       result.confidence < minConfidence
     ) {
+      const capturedImage =
+        result.annotated_image ?? this.bufferToDataUri(image.buffer);
+      const attemptCount =
+        await this.rfidRecognitionAttemptRepository.registerFailure(
+          card.cardUid,
+          capturedImage,
+        );
+      this.gateMonitorGateway.broadcastEntryAttempt({
+        cardUid: card.cardUid,
+        outcome: 'AI_LOW_CONFIDENCE',
+        attemptCount,
+        detectedPlate: null,
+        entryImage: capturedImage,
+        requiresEmergency: attemptCount >= 3,
+        cardOwner,
+      });
       return { outcome: 'AI_LOW_CONFIDENCE' };
     }
 
@@ -472,12 +1115,29 @@ export class VehicleCheckinService {
       (vehicle) => normalizePlate(vehicle.plate) === normalizedDetected,
     );
     if (!matchedVehicle) {
+      const capturedImage =
+        result.annotated_image ?? this.bufferToDataUri(image.buffer);
+      const attemptCount =
+        await this.rfidRecognitionAttemptRepository.registerFailure(
+          card.cardUid,
+          capturedImage,
+        );
+      this.gateMonitorGateway.broadcastEntryAttempt({
+        cardUid: card.cardUid,
+        outcome: 'PLATE_MISMATCH',
+        attemptCount,
+        detectedPlate: result.plate_text,
+        entryImage: capturedImage,
+        requiresEmergency: attemptCount >= 3,
+        cardOwner,
+      });
       return { outcome: 'PLATE_MISMATCH' };
     }
 
     const session = new ParkingSession();
     session.vehicleId = matchedVehicle.id;
     session.userId = card.userId;
+    session.entryTime = new Date();
     session.entryPlate = result.plate_text;
     session.exitPlate = null;
     session.entryImage = result.annotated_image;
@@ -499,6 +1159,22 @@ export class VehicleCheckinService {
       },
     );
 
+    await this.rfidRecognitionAttemptRepository.clear(card.cardUid);
+    this.gateMonitorGateway.broadcastEntryAttempt({
+      cardUid: card.cardUid,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate: result.plate_text,
+      entryImage: saved.entryImage ?? null,
+      requiresEmergency: false,
+      cardOwner,
+      session: {
+        id: saved.id,
+        entryPlate: saved.entryPlate,
+        entryTime: saved.entryTime.toISOString(),
+      },
+    });
+
     return {
       outcome: 'MATCHED',
       session: saved,
@@ -506,11 +1182,62 @@ export class VehicleCheckinService {
     };
   }
 
+  private bufferToDataUri(buffer: Buffer, mime = 'image/jpeg'): string {
+    return `data:${mime};base64,${buffer.toString('base64')}`;
+  }
+
+  private async getCardOwnerInfo(
+    userId: number,
+  ): Promise<GateMonitorCardOwner | null> {
+    const user = await this.userRepository.findById(userId);
+    if (!user || user.isDelete) {
+      return null;
+    }
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+    };
+  }
+
+  /**
+   * Tra cứu chủ xe theo biển số - dùng cho màn giám sát cổng vào để hiển thị "chủ xe đã đăng
+   * ký biển số này" mỗi khi bảo vệ gõ/sửa ô biển số (không phụ thuộc sự kiện WebSocket vì
+   * người dùng có thể tự sửa giá trị khác với biển số AI ban đầu gửi lên).
+   */
+  async lookupOwnerByPlate(
+    plate: string,
+  ): Promise<VehicleOwnerLookupResponseDto> {
+    const normalized = normalizePlate(plate);
+    const vehicle =
+      await this.vehicleCheckinRepository.findVehicleByNormalizedPlateWithOwner(
+        normalized,
+      );
+    if (!vehicle) {
+      return { plate, exists: false, owner: null };
+    }
+
+    const ownerStillActive = vehicle.user && !vehicle.user.isDelete;
+    return {
+      plate,
+      exists: true,
+      owner: ownerStillActive
+        ? {
+            id: vehicle.user!.id,
+            fullName: vehicle.user!.fullName,
+            email: vehicle.user!.email,
+            phoneNumber: vehicle.user!.phoneNumber,
+          }
+        : null,
+    };
+  }
+
   // TODO: implement checkout flow (exitTime/exitPlate/exitImage) driven by MQTT gate events
 
   async getActiveSessions(): Promise<any[]> {
     const sessions = await this.vehicleCheckinRepository.findActiveSessions();
-    return sessions.map(s => ({
+    return sessions.map((s) => ({
       id: s.id,
       plate: s.entryPlate,
       type: s.userId ? 'student' : 'guest', // Demo mapping
@@ -521,7 +1248,7 @@ export class VehicleCheckinService {
 
   async getSessionHistory(): Promise<any[]> {
     const sessions = await this.vehicleCheckinRepository.findSessionHistory();
-    return sessions.map(s => ({
+    return sessions.map((s) => ({
       id: s.id,
       plate: s.entryPlate,
       type: s.userId ? 'student' : 'guest',
@@ -532,8 +1259,9 @@ export class VehicleCheckinService {
   }
 
   async getActiveGuests(): Promise<any[]> {
-    const sessions = await this.vehicleCheckinRepository.findActiveGuestSessions();
-    return sessions.map(s => ({
+    const sessions =
+      await this.vehicleCheckinRepository.findActiveGuestSessions();
+    return sessions.map((s) => ({
       id: s.id,
       plate: s.entryPlate,
       entryTime: s.entryTime,
@@ -541,8 +1269,11 @@ export class VehicleCheckinService {
     }));
   }
 
-  async getMyCurrentSession(userId: number): Promise<ParkingSessionResponseDto | null> {
-    const session = await this.vehicleCheckinRepository.findCurrentSessionByUserId(userId);
+  async getMyCurrentSession(
+    userId: number,
+  ): Promise<ParkingSessionResponseDto | null> {
+    const session =
+      await this.vehicleCheckinRepository.findCurrentSessionByUserId(userId);
     return session ? toParkingSessionResponseDto(session) : null;
   }
 
@@ -550,10 +1281,20 @@ export class VehicleCheckinService {
     userId: number,
     page: number = 1,
     limit: number = 10,
-  ): Promise<{ data: ParkingSessionResponseDto[]; total: number; page: number; limit: number }> {
-    const result = await this.vehicleCheckinRepository.findSessionHistoryByUserId(userId, page, limit);
+  ): Promise<{
+    items: ParkingSessionResponseDto[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    const result =
+      await this.vehicleCheckinRepository.findSessionHistoryByUserId(
+        userId,
+        page,
+        limit,
+      );
     return {
-      data: result.data.map(toParkingSessionResponseDto),
+      items: result.data.map(toParkingSessionResponseDto),
       total: result.total,
       page,
       limit,

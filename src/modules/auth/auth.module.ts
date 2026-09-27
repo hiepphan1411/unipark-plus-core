@@ -80,6 +80,6 @@ import { SystemModule } from '../system/system.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [AuthService, TokenService],
+  exports: [AuthService, TokenService, UserRepository],
 })
 export class AuthModule {}

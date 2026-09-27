@@ -39,12 +39,23 @@ import {
   CardCheckinResponseDto,
 } from '../dto/card-checkin.dto';
 import { ManualCheckinOverrideDto } from '../dto/manual-checkin-override.dto';
-import { ManualCheckoutOverrideDto } from '../dto/manual-checkout-override.dto';
+import {
+  ManualCheckoutOverrideDto,
+  ManualCheckoutOverrideResponseDto,
+} from '../dto/manual-checkout-override.dto';
+import {
+  AssignRfidCardDto,
+  RfidCardAssignResponseDto,
+} from '../dto/assign-rfid-card.dto';
+import { RfidCardLookupResponseDto } from '../dto/rfid-card-lookup.dto';
+import { GateResponseDto } from '../dto/gate-response.dto';
+import { PlateRecognitionResponseDto } from '../dto/plate-recognition.dto';
 import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
+import { VehicleOwnerLookupResponseDto } from '../dto/vehicle-owner-lookup.dto';
 import { Public } from '../../../common/decorators/public.decorator';
+import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
-import { Roles } from '../../../common/decorators/roles.decorator';
 import { UserRole } from '../../auth/util/auth.constants';
 
 @ApiTags('Vehicle & Checkin')
@@ -104,6 +115,46 @@ export class VehicleCheckinController {
   }
 
   @ApiBearerAuth('access-token')
+  @Post('vehicles/recognize-plate')
+  @UseInterceptors(FileInterceptor('image'))
+  @ApiOperation({
+    summary: 'Nhận diện biển số từ ảnh (đăng ký xe qua AI)',
+    description:
+      'Khách hàng chụp/chọn ảnh biển số xe của mình; server gọi AI service, tự động thử lại ' +
+      'tối đa PLATE_RECOGNITION_MAX_RETRIES lần nếu độ tin cậy chưa đạt ngưỡng. Chỉ trả biển ' +
+      'số gợi ý để khách hàng xem/sửa và xác nhận - CHƯA lưu vehicle, bước lưu dùng lại ' +
+      'POST /vehicle-checkin/vehicles.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        image: {
+          type: 'string',
+          format: 'binary',
+          description: 'Ảnh biển số xe.',
+        },
+      },
+      required: ['image'],
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Nhận diện thành công.',
+    type: PlateRecognitionResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Thiếu ảnh (field "image").' })
+  @ApiResponse({
+    status: 422,
+    description: 'Không nhận diện đủ tin cậy sau khi đã thử lại.',
+  })
+  @ApiResponse({ status: 503, description: 'Không gọi được AI service.' })
+  recognizeVehiclePlate(@UploadedFile() image: Express.Multer.File) {
+    return this.vehicleCheckinService.recognizeVehiclePlate(image);
+  }
+
+  @ApiBearerAuth('access-token')
   @Patch('vehicles/:vehicleId/default')
   @ApiOperation({
     summary: 'Đặt xe mặc định',
@@ -145,12 +196,18 @@ export class VehicleCheckinController {
   @Get('sessions/current')
   @ApiOperation({
     summary: 'Lấy phiên đỗ xe hiện tại của tôi',
-    description: 'Trả về phiên gửi xe đang active (chưa check-out) của tài khoản đăng nhập.',
+    description:
+      'Trả về phiên gửi xe đang active (chưa check-out) của tài khoản đăng nhập.',
   })
-  @ApiOkResponse({ description: 'Phiên gửi xe hiện tại.', type: ParkingSessionResponseDto })
+  @ApiOkResponse({
+    description: 'Phiên gửi xe hiện tại.',
+    type: ParkingSessionResponseDto,
+  })
   @ApiNotFoundResponse({ description: 'Không có xe nào đang gửi.' })
   async getMyCurrentSession(@CurrentUser() user: RequestUser) {
-    const session = await this.vehicleCheckinService.getMyCurrentSession(user.userId);
+    const session = await this.vehicleCheckinService.getMyCurrentSession(
+      user.userId,
+    );
     if (!session) {
       throw new NotFoundException('Không có phiên gửi xe nào đang diễn ra');
     }
@@ -180,11 +237,13 @@ export class VehicleCheckinController {
   @Post('sessions')
   @UseInterceptors(FileInterceptor('image'))
   @ApiOperation({
-    summary: 'Tạo phiên check-in xe (nhận diện biển số bằng AI)',
+    summary: 'Check-in khách vãng lai (nhận diện biển số bằng AI, không cần thẻ/tài khoản)',
     description:
-      'Gọi bởi thiết bị camera cổng vào (không qua JWT người dùng). Nhận ảnh xe, gọi AI ' +
-      'service nhận diện biển số; nếu độ tin cậy >= 0.8 thì tạo (hoặc tái sử dụng) Vehicle và ' +
-      'tạo ParkingSession với trạng thái CHECKED_IN.',
+      'Luồng check-in cho khách KHÔNG có tài khoản/thẻ RFID (xe vãng lai) - gọi bởi thiết bị ' +
+      'camera cổng vào khi phát hiện xe chưa quẹt thẻ. Nhận ảnh xe, gọi AI service nhận diện ' +
+      'biển số; nếu độ tin cậy >= 0.8 thì tạo (hoặc tái sử dụng) Vehicle và tạo ParkingSession ' +
+      'với userId=null, trạng thái CHECKED_IN. Cũng dùng được như phương án dự phòng khi luồng ' +
+      'quẹt thẻ RFID + đối chiếu biển số thất bại.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -278,15 +337,18 @@ export class VehicleCheckinController {
     return this.vehicleCheckinService.checkinByCard(dto, image);
   }
 
-  @Public()
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
   @Post('checkin/manual-override')
   @ApiOperation({
-    summary: 'Check-in thủ công (nhân viên xác nhận biển số bằng mắt)',
+    summary:
+      'Check-in thủ công / nút "Khẩn cấp" (bảo vệ xác nhận biển số bằng mắt)',
     description:
-      'Dùng khi khách quẹt thẻ quá 3 lần mà AI không nhận diện được biển số. Nhân viên quan ' +
-      'sát camera, tự xác nhận biển số rồi bấm nút khẩn cấp tại cổng để mở barrier ngay ' +
-      '(không qua endpoint này), sau đó gọi endpoint này để ghi nhận biển số nhập tay. Vẫn ' +
-      'đối chiếu với các xe đã đăng ký của chủ thẻ, chỉ thay bước AI bằng mắt người.',
+      'Dùng khi khách quẹt thẻ quá 3 lần mà AI không nhận diện được biển số (màn "Giám sát ' +
+      'cổng" tự cảnh báo khi đủ 3 lần) hoặc khi bảo vệ đã bấm nút khẩn cấp vật lý tại cổng. ' +
+      'Bảo vệ quan sát camera, tự xác nhận biển số rồi gọi endpoint này: tạo phiên check-in ' +
+      'với biển số nhập tay, ảnh lấy từ ảnh cuối camera đã chụp được, và LUÔN publish MQTT mở ' +
+      'barrier (khác nút vật lý, gọi endpoint này qua web không có mạch nào tự mở barrier).',
   })
   @ApiResponse({
     status: 201,
@@ -309,27 +371,123 @@ export class VehicleCheckinController {
     return this.vehicleCheckinService.manualCheckinOverride(dto);
   }
 
-  @Public()
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
   @Post('checkout/manual-override')
   @ApiOperation({
-    summary: 'Check-out thủ công (nhân viên xác nhận biển số bằng mắt)',
+    summary: 'Check-out thủ công (nhân viên xác nhận biển số bằng mắt) - tính phí và trừ ví',
     description:
-      'Dùng khi khách quẹt thẻ quá 3 lần mà AI không nhận diện được biển số lúc ra. Nhân ' +
-      'viên xác nhận biển số bằng mắt, bấm nút khẩn cấp cổng ra để mở barrier ngay (không ' +
-      'qua endpoint này), sau đó gọi endpoint này để đóng phiên gửi xe đang mở.',
+      'Tính phí gửi xe theo bảng giá (config/pricing-rules): khách đã đăng ký còn gói hiệu lực ' +
+      'thì miễn phí; hết gói/không có gói thì trừ thẳng vào ví UniPark+ (422 nếu không đủ số ' +
+      'dư, phiên KHÔNG bị đóng); khách vãng lai (chưa có tài khoản) thì chỉ ghi nhận số tiền ' +
+      'cần thu tiền mặt tại cổng, không trừ ví.',
   })
   @ApiResponse({
     status: 201,
-    description: 'Đã đóng phiên gửi xe (chuyển CHECKED_OUT).',
-    type: ParkingSessionResponseDto,
+    description:
+      'Đã đóng phiên gửi xe (chuyển CHECKED_OUT) và xác định xong cách thanh toán.',
+    type: ManualCheckoutOverrideResponseDto,
   })
   @ApiResponse({
     status: 404,
     description:
       'Không tìm thấy xe theo biển số, hoặc xe không có phiên gửi đang mở.',
   })
+  @ApiResponse({
+    status: 422,
+    description:
+      'Số dư ví không đủ để trừ phí gửi xe - phiên vẫn giữ nguyên CHECKED_IN.',
+  })
   manualCheckoutOverride(@Body() dto: ManualCheckoutOverrideDto) {
     return this.vehicleCheckinService.manualCheckoutOverride(dto);
+  }
+
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
+  @Get('gates')
+  @ApiOperation({
+    summary: 'Danh sách gate (cổng vật lý) kèm cặp camera vào/ra',
+    description:
+      'Dùng cho màn hình gộp checkin/checkout: mỗi gate gồm tối đa 1 camera vào + 1 camera ra ' +
+      '(bảng gates), cột trái/phải của màn hình hiển thị đúng camera của gate đang chọn.',
+  })
+  @ApiOkResponse({ description: 'Danh sách gate còn hoạt động.', type: [GateResponseDto] })
+  listGates() {
+    return this.vehicleCheckinService.listGates();
+  }
+
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
+  @Get('rfid-cards/:cardUid')
+  @ApiOperation({
+    summary: 'Tra cứu trạng thái 1 thẻ RFID theo UID',
+    description:
+      'Dùng cho cả màn gán thẻ (kiểm tra thẻ có tự do không trước khi tìm tài khoản) và màn ' +
+      'hủy thẻ (xem ai đang giữ trước khi hủy).',
+  })
+  @ApiParam({ name: 'cardUid', example: 'A1B2C3D4' })
+  @ApiOkResponse({ type: RfidCardLookupResponseDto })
+  lookupRfidCard(@Param('cardUid') cardUid: string) {
+    return this.vehicleCheckinService.lookupRfidCard(cardUid);
+  }
+
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
+  @Post('rfid-cards/assign')
+  @ApiOperation({
+    summary: 'Gán thẻ RFID vật lý cho tài khoản',
+    description:
+      'Bảo vệ nhập tay UID thẻ và chọn tài khoản từ kết quả tìm kiếm (GET /auth/search-accounts) ' +
+      'để gán thủ công (chưa có mạch quét RFID riêng cho chức năng này). Tạo mới hoặc cập nhật ' +
+      'rfid_cards; trả 409 kèm currentOwner nếu thẻ đang thuộc tài khoản khác còn hiệu lực - ' +
+      'CHẶN HẲN, không có tuỳ chọn gán đè, phải hủy thẻ đó trước (DELETE rfid-cards/:cardUid).',
+  })
+  @ApiOkResponse({
+    description: 'Gán thẻ thành công.',
+    type: RfidCardAssignResponseDto,
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Thẻ đang thuộc tài khoản khác còn hiệu lực - cần hủy thẻ đó trước.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Không tìm thấy tài khoản hoặc tài khoản đã bị xoá.',
+  })
+  assignRfidCard(@Body() dto: AssignRfidCardDto) {
+    return this.vehicleCheckinService.assignRfidCard(dto);
+  }
+
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
+  @Delete('rfid-cards/:cardUid')
+  @ApiOperation({
+    summary: 'Hủy thẻ RFID (gỡ liên kết chủ sở hữu)',
+    description:
+      'Dùng khi thẻ bị mất được nhặt trả lại phòng quản lý, hoặc cần vô hiệu hoá. Xoá hẳn ' +
+      'bản ghi - UID có thể được gán lại cho bất kỳ ai sau đó.',
+  })
+  @ApiParam({ name: 'cardUid', example: 'A1B2C3D4' })
+  @ApiOkResponse({ description: 'Đã hủy thẻ.' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy thẻ với UID này.' })
+  async revokeRfidCard(@Param('cardUid') cardUid: string) {
+    await this.vehicleCheckinService.revokeRfidCard(cardUid);
+    return { status: 'ok' };
+  }
+
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
+  @Get('vehicles/by-plate/:plate')
+  @ApiOperation({
+    summary: 'Tra cứu chủ xe theo biển số',
+    description:
+      'Dùng cho màn "Giám sát cổng": mỗi khi bảo vệ gõ/sửa ô biển số, tra ngay chủ xe đã đăng ' +
+      'ký đúng biển số đó (nếu có) để đối chiếu trước khi bấm khẩn cấp.',
+  })
+  @ApiParam({ name: 'plate', example: '51H-123.45' })
+  @ApiOkResponse({ type: VehicleOwnerLookupResponseDto })
+  lookupOwnerByPlate(@Param('plate') plate: string) {
+    return this.vehicleCheckinService.lookupOwnerByPlate(plate);
   }
 
   @Public()
@@ -371,9 +529,30 @@ export class VehicleCheckinController {
   @ApiOperation({ summary: 'Quản lý cấu hình camera' })
   getCameraConfig() {
     return [
-      { id: 1, cameraId: 'CAM-IN-01', ipAddress: '192.168.1.101', role: 'entry', status: 'online', angleThreshold: null },
-      { id: 2, cameraId: 'CAM-OUT-01', ipAddress: '192.168.1.102', role: 'exit', status: 'online', angleThreshold: null },
-      { id: 3, cameraId: 'CAM-SURV-01', ipAddress: '192.168.1.103', role: 'surveillance', status: 'offline', angleThreshold: 15 },
+      {
+        id: 1,
+        cameraId: 'CAM-IN-01',
+        ipAddress: '192.168.1.101',
+        role: 'entry',
+        status: 'online',
+        angleThreshold: null,
+      },
+      {
+        id: 2,
+        cameraId: 'CAM-OUT-01',
+        ipAddress: '192.168.1.102',
+        role: 'exit',
+        status: 'online',
+        angleThreshold: null,
+      },
+      {
+        id: 3,
+        cameraId: 'CAM-SURV-01',
+        ipAddress: '192.168.1.103',
+        role: 'surveillance',
+        status: 'offline',
+        angleThreshold: 15,
+      },
     ];
   }
 
@@ -382,9 +561,33 @@ export class VehicleCheckinController {
   @ApiOperation({ summary: 'Quản lý thẻ RFID' })
   getRfidCards() {
     return [
-      { id: 1, rfidUid: 'E2000019', ownerType: 'student', ownerName: 'Nguyễn Văn A', status: 'active', issuedAt: '2026-01-10', lastUsed: '2026-09-14 07:30' },
-      { id: 2, rfidUid: 'E2000020', ownerType: 'guest', ownerName: null, status: 'available', issuedAt: '2026-02-15', lastUsed: null },
-      { id: 3, rfidUid: 'E2000021', ownerType: 'lecturer', ownerName: 'Lê Văn C', status: 'locked', issuedAt: '2025-11-20', lastUsed: '2026-08-30 17:00' },
+      {
+        id: 1,
+        rfidUid: 'E2000019',
+        ownerType: 'student',
+        ownerName: 'Nguyễn Văn A',
+        status: 'active',
+        issuedAt: '2026-01-10',
+        lastUsed: '2026-09-14 07:30',
+      },
+      {
+        id: 2,
+        rfidUid: 'E2000020',
+        ownerType: 'guest',
+        ownerName: null,
+        status: 'available',
+        issuedAt: '2026-02-15',
+        lastUsed: null,
+      },
+      {
+        id: 3,
+        rfidUid: 'E2000021',
+        ownerType: 'lecturer',
+        ownerName: 'Lê Văn C',
+        status: 'locked',
+        issuedAt: '2025-11-20',
+        lastUsed: '2026-08-30 17:00',
+      },
     ];
   }
 }

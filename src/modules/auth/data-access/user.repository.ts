@@ -30,6 +30,22 @@ export class UserRepository {
     return this.repository.findOne({ where: { id } });
   }
 
+  /**
+   * Tìm tương đối theo họ tên/email/SĐT trên 1 từ khoá duy nhất - dùng cho màn bảo vệ gán
+   * thẻ RFID thủ công. Chỉ trả tài khoản còn hiệu lực (is_delete=false).
+   */
+  searchActiveAccounts(term: string, limit = 20): Promise<User[]> {
+    return this.repository
+      .createQueryBuilder('user')
+      .where('user.isDelete = false')
+      .andWhere(
+        '(user.fullName ILIKE :term OR user.email ILIKE :term OR user.phoneNumber ILIKE :term)',
+        { term: `%${term}%` },
+      )
+      .take(limit)
+      .getMany();
+  }
+
   save(user: User): Promise<User> {
     return this.repository.save(user);
   }

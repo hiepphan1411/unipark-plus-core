@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../../../mqtt/mqtt.service';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
 import { VehicleCheckinService } from './vehicle-checkin.service';
+import { GateMonitorGateway } from './gate-monitor.gateway';
 import { VEHICLE_CHECKIN_MQTT_TOPICS } from '../util/vehicle-checkin.constants';
 
 interface BarrierStatusPayload {
@@ -27,6 +28,7 @@ export class GateEventListenerService implements OnModuleInit {
     private readonly mqttService: MqttService,
     private readonly vehicleCheckinRepository: VehicleCheckinRepository,
     private readonly vehicleCheckinService: VehicleCheckinService,
+    private readonly gateMonitorGateway: GateMonitorGateway,
   ) {}
 
   onModuleInit(): void {
@@ -39,6 +41,21 @@ export class GateEventListenerService implements OnModuleInit {
           .handleRfidScanned(cardUid)
           .catch((error: Error) =>
             this.logger.error(`Loi xu ly su kien quet the: ${error.message}`),
+          );
+      },
+    );
+
+    this.mqttService.subscribe(
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_RFID,
+      (payload) => {
+        const cardUid = (payload as RfidScannedPayload).cardUid;
+        if (!cardUid) return;
+        this.vehicleCheckinService
+          .handleExitRfidScanned(cardUid)
+          .catch((error: Error) =>
+            this.logger.error(
+              `Loi xu ly su kien quet the luc ra: ${error.message}`,
+            ),
           );
       },
     );
@@ -62,6 +79,10 @@ export class GateEventListenerService implements OnModuleInit {
         this.logger.warn(
           `[MANUAL OVERRIDE] Nut khan cap cong ${gate ?? '?'} duoc bam (${reason ?? 'khong ro ly do'})`,
         );
+        this.gateMonitorGateway.broadcastManualOverridePressed({
+          gate: gate ?? 'entry',
+          reason: reason ?? null,
+        });
       },
     );
   }
