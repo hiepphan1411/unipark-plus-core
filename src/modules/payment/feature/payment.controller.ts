@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
@@ -118,6 +126,74 @@ export class PaymentController {
     @Param() params: PurchasePackageDto,
   ) {
     return this.paymentService.purchasePackage(user.userId, params.packageId);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Post('parking-fees/:transactionId/pay')
+  @ApiOperation({
+    summary: 'Thanh toÃ¡n khoáº£n ná»£ phÃ­ gá»­i xe báº±ng vÃ­',
+    description:
+      'DÃ¹ng cho mobile sau khi user Ä‘Ã£ náº¡p vÃ­. Chá»‰ thanh toÃ¡n giao dá»‹ch PARKING_FEE ' +
+      'PENDING thuá»™c vÃ­ cá»§a chÃ­nh user Ä‘ang Ä‘Äƒng nháº­p.',
+  })
+  @ApiParam({
+    name: 'transactionId',
+    example: 123,
+    description: 'ID giao dá»‹ch PARKING_FEE Ä‘ang PENDING.',
+  })
+  @ApiOkResponse({
+    description: 'Thanh toÃ¡n khoáº£n ná»£ thÃ nh cÃ´ng.',
+    type: TransactionResponseDto,
+  })
+  @ApiUnauthorizedResponse({
+    description: 'ChÆ°a Ä‘Äƒng nháº­p / token khÃ´ng há»£p lá»‡.',
+  })
+  @ApiNotFoundResponse({
+    description: 'KhÃ´ng tÃ¬m tháº¥y khoáº£n ná»£ phÃ­ gá»­i xe cá»§a user nÃ y.',
+  })
+  @ApiResponse({
+    status: 422,
+    description:
+      'Giao dá»‹ch khÃ´ng pháº£i PARKING_FEE/PENDING hoáº·c sá»‘ dÆ° vÃ­ khÃ´ng Ä‘á»§.',
+  })
+  payParkingFeeDebt(
+    @CurrentUser() user: RequestUser,
+    @Param('transactionId', ParseIntPipe) transactionId: number,
+  ) {
+    return this.paymentService.payParkingFeeDebt(user.userId, transactionId);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Post('parking-fees/:transactionId/qr')
+  @ApiOperation({
+    summary: 'Sinh mã QR SePay để thanh toán nợ phí gửi xe',
+    description:
+      'Sinh mã VietQR động gắn với reference_code của giao dịch nợ phí gửi xe. ' +
+      'User có thể quét mã trực tiếp trên app ngân hàng để thanh toán.',
+  })
+  @ApiParam({
+    name: 'transactionId',
+    example: 18,
+    description: 'ID giao dịch PARKING_FEE đang PENDING.',
+  })
+  @ApiOkResponse({
+    description: 'Sinh mã VietQR SePay thành công.',
+    type: TopupResponseDto,
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Chưa đăng nhập / token không hợp lệ.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Không tìm thấy khoản nợ phí gửi xe của user này.',
+  })
+  generateParkingFeeDebtQr(
+    @CurrentUser() user: RequestUser,
+    @Param('transactionId', ParseIntPipe) transactionId: number,
+  ) {
+    return this.paymentService.generateParkingFeeDebtQr(
+      user.userId,
+      transactionId,
+    );
   }
 
   @ApiBearerAuth('access-token')

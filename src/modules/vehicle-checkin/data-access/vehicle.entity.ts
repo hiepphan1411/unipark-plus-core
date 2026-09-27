@@ -9,7 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../../auth/data-access/user.entity';
-import { CheckinSession } from './checkin-session.entity';
+import { ParkingSession } from './parking-session.entity';
 
 @Entity('vehicles')
 export class Vehicle {
@@ -56,6 +56,6 @@ export class Vehicle {
   @JoinColumn({ name: 'user_id' })
   user?: User;
 
-  @OneToMany(() => CheckinSession, (session) => session.vehicle)
-  checkinSessions?: CheckinSession[];
+  @OneToMany(() => ParkingSession, (session) => session.vehicle)
+  parkingSessions?: ParkingSession[];
 }

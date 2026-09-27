@@ -3,6 +3,9 @@ export const VEHICLE_CHECKIN_MODULE_NAME = 'vehicle-checkin';
 export enum CheckinStatus {
   CHECKED_IN = 'checked_in',
   CHECKED_OUT = 'checked_out',
+  // Đã ghi nhận giờ ra + tính phí, nhưng đang chờ khách vãng lai quét QR SePay chuyển khoản -
+  // chỉ chuyển sang CHECKED_OUT khi webhook xác nhận đủ tiền (xem confirmSepayPayment).
+  AWAITING_PAYMENT = 'awaiting_payment',
 }
 
 // Danh mục loại phương tiện được nhận gửi trong bãi.
@@ -37,10 +40,23 @@ export enum VehicleCheckinErrorMessage {
   PLATE_RECOGNITION_FAILED = 'Không nhận diện được biển số đủ tin cậy sau nhiều lần thử, vui lòng chụp lại ảnh rõ nét hơn',
 }
 
+// Cách xử lý phí khi checkout - trả về cho client biết đã miễn phí, đã trừ ví, đã ghi nợ hay
+// đang chờ khách vãng lai quét QR SePay.
+export enum CheckoutPaymentMethod {
+  ACTIVE_PACKAGE = 'ACTIVE_PACKAGE',
+  WALLET_DEDUCTED = 'WALLET_DEDUCTED',
+  // Khách đã đăng ký nhưng ví không đủ - đã ghi nợ (Transaction PENDING), xe vẫn được rời bãi.
+  WALLET_DEBT = 'WALLET_DEBT',
+  // Khách vãng lai (không tài khoản) - đã sinh QR SePay, đang chờ chuyển khoản đủ tiền mới
+  // đóng phiên (xem confirmSepayPayment).
+  SEPAY_PENDING = 'SEPAY_PENDING',
+}
+
 export const VEHICLE_CHECKIN_MQTT_TOPICS = {
   ENTRY_RFID: 'unipark/gate/entry/rfid',
   EXIT_RFID: 'unipark/gate/exit/rfid',
   ENTRY_BARRIER_COMMAND: 'unipark/gate/entry/barrier/command',
+  EXIT_BARRIER_COMMAND: 'unipark/gate/exit/barrier/command',
   ENTRY_BARRIER_STATUS: 'unipark/gate/entry/barrier/status',
   ALERT_MANUAL_OVERRIDE: 'unipark/alert/manual-override',
 } as const;

@@ -10,6 +10,10 @@ export class WalletRepository {
     private readonly repository: Repository<Wallet>,
   ) {}
 
+  findById(id: number): Promise<Wallet | null> {
+    return this.repository.findOne({ where: { id } });
+  }
+
   findByUserId(userId: number): Promise<Wallet | null> {
     return this.repository.findOne({ where: { userId } });
   }

@@ -5,6 +5,7 @@ import { Vehicle } from './vehicle.entity';
 import { ParkingSession } from './parking-session.entity';
 import { RfidCard } from './rfid-card.entity';
 import { CameraConfig } from './camera-config.entity';
+import { Gate } from './gate.entity';
 import { CheckinStatus, CameraType } from '../util/vehicle-checkin.constants';
 
 @Injectable()
@@ -18,6 +19,8 @@ export class VehicleCheckinRepository {
     private readonly rfidCardRepository: Repository<RfidCard>,
     @InjectRepository(CameraConfig)
     private readonly cameraConfigRepository: Repository<CameraConfig>,
+    @InjectRepository(Gate)
+    private readonly gateRepository: Repository<Gate>,
   ) {}
 
   findVehicleByPlate(plate: string): Promise<Vehicle | null> {
@@ -25,33 +28,32 @@ export class VehicleCheckinRepository {
   }
 
   /** Tìm xe kèm chủ xe theo biển số đã chuẩn hoá - dùng cho màn giám sát cổng vào để hiển thị
-   * "chủ xe đã đăng ký biển số này" khi bảo vệ gõ/sửa biển số (cùng cách chuẩn hoá với
-   * findVehicleByNormalizedPlate vì đây cũng là biển số gõ tay/AI, có thể khác định dạng lưu
-   * trong DB). */
+   * "chủ xe đã đăng ký biển số này" khi bảo vệ gõ/sửa biển số. Chuẩn hoá khớp đúng với
+   * plate-normalizer.util.ts (chỉ trim + uppercase, GIỮ NGUYÊN dấu "-"/"." vì AI/nhập tay đều
+   * trả biển số đã đúng định dạng) - KHÔNG dùng REGEXP_REPLACE strip ký tự nữa, vì sẽ lệch với
+   * chuẩn hoá phía JS. */
   findVehicleByNormalizedPlateWithOwner(
     normalizedPlate: string,
   ): Promise<Vehicle | null> {
     return this.vehicleRepository
       .createQueryBuilder('vehicle')
       .leftJoinAndSelect('vehicle.user', 'user')
-      .where(
-        `UPPER(REGEXP_REPLACE(vehicle.plate, '[^A-Za-z0-9]', '', 'g')) = :normalizedPlate`,
-        { normalizedPlate },
-      )
+      .where(`UPPER(TRIM(vehicle.plate)) = :normalizedPlate`, {
+        normalizedPlate,
+      })
       .getOne();
   }
 
-  /** Tìm xe theo biển số đã chuẩn hoá - dùng cho check-out thủ công (nhân viên gõ tay có thể
-   * khác định dạng lưu trong DB, vd thiếu dấu "-"/"."). */
+  /** Tìm xe theo biển số đã chuẩn hoá - dùng cho check-out thủ công. Xem ghi chú chuẩn hoá ở
+   * findVehicleByNormalizedPlateWithOwner phía trên. */
   findVehicleByNormalizedPlate(
     normalizedPlate: string,
   ): Promise<Vehicle | null> {
     return this.vehicleRepository
       .createQueryBuilder('vehicle')
-      .where(
-        `UPPER(REGEXP_REPLACE(vehicle.plate, '[^A-Za-z0-9]', '', 'g')) = :normalizedPlate`,
-        { normalizedPlate },
-      )
+      .where(`UPPER(TRIM(vehicle.plate)) = :normalizedPlate`, {
+        normalizedPlate,
+      })
       .getOne();
   }
 
@@ -83,6 +85,16 @@ export class VehicleCheckinRepository {
   ): Promise<ParkingSession | null> {
     return this.parkingSessionRepository.findOne({
       where: { vehicleId, status: CheckinStatus.CHECKED_IN },
+    });
+  }
+
+  /** Dùng khi webhook SePay báo có chuyển khoản khớp mã tham chiếu QR checkout của khách
+   * vãng lai (xem VehicleCheckinService.confirmSepayPayment). */
+  findSessionByPaymentReferenceCode(
+    code: string,
+  ): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository.findOne({
+      where: { paymentReferenceCode: code },
     });
   }
 
@@ -148,6 +160,23 @@ export class VehicleCheckinRepository {
 
   saveCameraConfig(camera: CameraConfig): Promise<CameraConfig> {
     return this.cameraConfigRepository.save(camera);
+  }
+
+  /** Danh sách gate còn hoạt động kèm camera vào/ra - dùng cho màn hình gộp checkin/checkout. */
+  findAllGatesWithCameras(): Promise<Gate[]> {
+    return this.gateRepository.find({
+      where: { isActive: true },
+      relations: { entryCamera: true, exitCamera: true },
+      order: { name: 'ASC' },
+    });
+  }
+
+  /** Phiên đang checked_in của đúng thẻ RFID này - dùng khi quẹt thẻ lúc RA để biết xe nào cần
+   * checkout (khác findActiveSessionByVehicleId vốn tra theo vehicleId từ biển số gõ tay). */
+  findActiveSessionByCardUid(cardUid: string): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository.findOne({
+      where: { cardUid, status: CheckinStatus.CHECKED_IN },
+    });
   }
 
   findActiveSessions(): Promise<ParkingSession[]> {

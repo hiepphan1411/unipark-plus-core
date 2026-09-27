@@ -10,7 +10,7 @@ import {
   WALLET_MONEY_COLUMN_PRECISION,
   WALLET_MONEY_COLUMN_SCALE,
 } from '../util/payment.constants';
-import { CheckinSession } from '../../vehicle-checkin/data-access/checkin-session.entity';
+import { ParkingSession } from '../../vehicle-checkin/data-access/parking-session.entity';
 
 @Entity('service_packages')
 export class ServicePackage {
@@ -70,6 +70,6 @@ export class ServicePackage {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt!: Date;
 
-  @OneToMany(() => CheckinSession, (session) => session.servicePackage)
-  checkinSessions?: CheckinSession[];
+  @OneToMany(() => ParkingSession, (session) => session.servicePackage)
+  parkingSessions?: ParkingSession[];
 }

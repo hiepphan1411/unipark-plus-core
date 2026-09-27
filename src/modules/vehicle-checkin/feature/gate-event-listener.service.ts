@@ -46,6 +46,21 @@ export class GateEventListenerService implements OnModuleInit {
     );
 
     this.mqttService.subscribe(
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_RFID,
+      (payload) => {
+        const cardUid = (payload as RfidScannedPayload).cardUid;
+        if (!cardUid) return;
+        this.vehicleCheckinService
+          .handleExitRfidScanned(cardUid)
+          .catch((error: Error) =>
+            this.logger.error(
+              `Loi xu ly su kien quet the luc ra: ${error.message}`,
+            ),
+          );
+      },
+    );
+
+    this.mqttService.subscribe(
       VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_STATUS,
       (payload) => {
         this.handleEntryBarrierStatus(payload as BarrierStatusPayload).catch(

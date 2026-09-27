@@ -11,12 +11,14 @@ import type { AccessTokenPayload } from '../../auth/feature/token.service';
 import { UserRole } from '../../auth/util/auth.constants';
 import {
   GateEntryAttemptPayload,
+  GateExitAttemptPayload,
   ManualOverridePressedPayload,
 } from '../dto/gate-monitor-event.dto';
 
-// Namespace riêng cho màn "Giám sát cổng vào" của bảo vệ - khác WalletGateway ở chỗ broadcast
-// cho MỌI client đang xem màn (không map theo userId) vì đây là 1 màn giám sát dùng chung,
-// không phải dữ liệu riêng từng người dùng. Chỉ role SECURITY/ADMIN được kết nối.
+// Namespace phục vụ màn hình gộp checkin/checkout của bảo vệ (2 cột trái/phải theo cặp camera
+// vào/ra của 1 gate) - broadcast cho MỌI client đang xem màn (không map theo userId) vì đây là
+// 1 màn giám sát dùng chung, không phải dữ liệu riêng từng người dùng. Chỉ role SECURITY/ADMIN
+// được kết nối.
 @WebSocketGateway({
   namespace: '/ws/gate-monitor',
   cors: { origin: true, credentials: true },
@@ -53,11 +55,29 @@ export class GateMonitorGateway
     }
   }
 
+  broadcastExitAttempt(payload: GateExitAttemptPayload): void {
+    for (const socket of this.sockets) {
+      socket.emit('gate:exit-attempt', payload);
+    }
+  }
+
   broadcastManualOverridePressed(
     payload: ManualOverridePressedPayload,
   ): void {
     for (const socket of this.sockets) {
       socket.emit('gate:manual-override-pressed', payload);
+    }
+  }
+
+  /** Báo cho màn "Ra bãi" biết khách vãng lai vừa quét QR SePay chuyển khoản đủ tiền, để tự
+   * chuyển UI từ "đang chờ thanh toán" sang "đã thanh toán" mà không cần tải lại trang. */
+  broadcastCheckoutPaymentConfirmed(payload: {
+    sessionId: string;
+    referenceCode: string;
+    exitPlate: string;
+  }): void {
+    for (const socket of this.sockets) {
+      socket.emit('checkout:payment-confirmed', payload);
     }
   }
 

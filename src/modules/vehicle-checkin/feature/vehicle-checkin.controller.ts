@@ -39,12 +39,16 @@ import {
   CardCheckinResponseDto,
 } from '../dto/card-checkin.dto';
 import { ManualCheckinOverrideDto } from '../dto/manual-checkin-override.dto';
-import { ManualCheckoutOverrideDto } from '../dto/manual-checkout-override.dto';
+import {
+  ManualCheckoutOverrideDto,
+  ManualCheckoutOverrideResponseDto,
+} from '../dto/manual-checkout-override.dto';
 import {
   AssignRfidCardDto,
   RfidCardAssignResponseDto,
 } from '../dto/assign-rfid-card.dto';
 import { RfidCardLookupResponseDto } from '../dto/rfid-card-lookup.dto';
+import { GateResponseDto } from '../dto/gate-response.dto';
 import { PlateRecognitionResponseDto } from '../dto/plate-recognition.dto';
 import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
 import { VehicleOwnerLookupResponseDto } from '../dto/vehicle-owner-lookup.dto';
@@ -233,11 +237,13 @@ export class VehicleCheckinController {
   @Post('sessions')
   @UseInterceptors(FileInterceptor('image'))
   @ApiOperation({
-    summary: 'Tạo phiên check-in xe (nhận diện biển số bằng AI)',
+    summary: 'Check-in khách vãng lai (nhận diện biển số bằng AI, không cần thẻ/tài khoản)',
     description:
-      'Gọi bởi thiết bị camera cổng vào (không qua JWT người dùng). Nhận ảnh xe, gọi AI ' +
-      'service nhận diện biển số; nếu độ tin cậy >= 0.8 thì tạo (hoặc tái sử dụng) Vehicle và ' +
-      'tạo ParkingSession với trạng thái CHECKED_IN.',
+      'Luồng check-in cho khách KHÔNG có tài khoản/thẻ RFID (xe vãng lai) - gọi bởi thiết bị ' +
+      'camera cổng vào khi phát hiện xe chưa quẹt thẻ. Nhận ảnh xe, gọi AI service nhận diện ' +
+      'biển số; nếu độ tin cậy >= 0.8 thì tạo (hoặc tái sử dụng) Vehicle và tạo ParkingSession ' +
+      'với userId=null, trạng thái CHECKED_IN. Cũng dùng được như phương án dự phòng khi luồng ' +
+      'quẹt thẻ RFID + đối chiếu biển số thất bại.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -369,24 +375,45 @@ export class VehicleCheckinController {
   @ApiBearerAuth('access-token')
   @Post('checkout/manual-override')
   @ApiOperation({
-    summary: 'Check-out thủ công (nhân viên xác nhận biển số bằng mắt)',
+    summary: 'Check-out thủ công (nhân viên xác nhận biển số bằng mắt) - tính phí và trừ ví',
     description:
-      'Dùng khi khách quẹt thẻ quá 3 lần mà AI không nhận diện được biển số lúc ra. Nhân ' +
-      'viên xác nhận biển số bằng mắt, bấm nút khẩn cấp cổng ra để mở barrier ngay (không ' +
-      'qua endpoint này), sau đó gọi endpoint này để đóng phiên gửi xe đang mở.',
+      'Tính phí gửi xe theo bảng giá (config/pricing-rules): khách đã đăng ký còn gói hiệu lực ' +
+      'thì miễn phí; hết gói/không có gói thì trừ thẳng vào ví UniPark+ (422 nếu không đủ số ' +
+      'dư, phiên KHÔNG bị đóng); khách vãng lai (chưa có tài khoản) thì chỉ ghi nhận số tiền ' +
+      'cần thu tiền mặt tại cổng, không trừ ví.',
   })
   @ApiResponse({
     status: 201,
-    description: 'Đã đóng phiên gửi xe (chuyển CHECKED_OUT).',
-    type: ParkingSessionResponseDto,
+    description:
+      'Đã đóng phiên gửi xe (chuyển CHECKED_OUT) và xác định xong cách thanh toán.',
+    type: ManualCheckoutOverrideResponseDto,
   })
   @ApiResponse({
     status: 404,
     description:
       'Không tìm thấy xe theo biển số, hoặc xe không có phiên gửi đang mở.',
   })
+  @ApiResponse({
+    status: 422,
+    description:
+      'Số dư ví không đủ để trừ phí gửi xe - phiên vẫn giữ nguyên CHECKED_IN.',
+  })
   manualCheckoutOverride(@Body() dto: ManualCheckoutOverrideDto) {
     return this.vehicleCheckinService.manualCheckoutOverride(dto);
+  }
+
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
+  @Get('gates')
+  @ApiOperation({
+    summary: 'Danh sách gate (cổng vật lý) kèm cặp camera vào/ra',
+    description:
+      'Dùng cho màn hình gộp checkin/checkout: mỗi gate gồm tối đa 1 camera vào + 1 camera ra ' +
+      '(bảng gates), cột trái/phải của màn hình hiển thị đúng camera của gate đang chọn.',
+  })
+  @ApiOkResponse({ description: 'Danh sách gate còn hoạt động.', type: [GateResponseDto] })
+  listGates() {
+    return this.vehicleCheckinService.listGates();
   }
 
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
