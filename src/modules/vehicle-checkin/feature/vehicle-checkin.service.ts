@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 import { MqttService } from '../../../mqtt/mqtt.service';
 import {
   AiRecognitionService,
+  PlateRecognitionResult,
   RecognizableImage,
 } from './ai-recognition.service';
 import { CameraCaptureService } from './camera-capture.service';
@@ -453,22 +454,41 @@ export class VehicleCheckinService {
     // gắn ảnh đã cache từ lượt quét đó, publish lệnh mở barrier + báo WebSocket giống hệt
     // nhánh quẹt thẻ tự động (handleExitRfidScanned/matchPlateAndCheckout). Không có cardUid
     // (khách vãng lai gõ tay, hành vi cũ) thì không đổi gì thêm.
-    const exitImage = dto.cardUid
-      ? await this.rfidRecognitionAttemptRepository.getLastImage(
+    let exitImage: string | undefined;
+    if (dto.exitScanId) {
+      const cached =
+        await this.rfidRecognitionAttemptRepository.getExitScanImage(
+          dto.exitScanId,
+        );
+      if (!cached) {
+        throw new BadRequestException(
+          'Anh emergency scan da het han, vui long bam nut scan lai',
+        );
+      }
+      exitImage = cached;
+    } else if (dto.cardUid) {
+      exitImage =
+        (await this.rfidRecognitionAttemptRepository.getLastImage(
           dto.cardUid,
           'exit',
-        )
-      : undefined;
+        )) ?? undefined;
+    }
 
+    const outcome = await this.closeSession(session, {
+      exitTime: new Date(),
+      exitPlate: dto.plate,
+      exitImage,
+    });
     const { saved, fee, paymentMethod, referenceCode, qrCode, closeNow } =
-      await this.closeSession(session, {
-        exitTime: new Date(),
-        exitPlate: dto.plate,
-        exitImage,
-      });
+      outcome;
 
     if (dto.cardUid) {
       await this.rfidRecognitionAttemptRepository.clear(dto.cardUid, 'exit');
+    }
+    if (dto.exitScanId) {
+      await this.rfidRecognitionAttemptRepository.clearExitScanImage(
+        dto.exitScanId,
+      );
     }
 
     if (closeNow) {
@@ -504,6 +524,7 @@ export class VehicleCheckinService {
         cardOwner,
         session: {
           id: saved.id,
+          entryTime: saved.entryTime.toISOString(),
           exitPlate: saved.exitPlate!,
           exitTime: saved.exitTime!.toISOString(),
           feeToBePaid: saved.feeToBePaid,
@@ -512,6 +533,8 @@ export class VehicleCheckinService {
           durationMinutes: saved.durationMinutes ?? undefined,
           qrCode,
           referenceCode,
+          coveredByPackage: outcome.coveredByPackage,
+          charge: outcome.charge,
         },
       });
     }
@@ -522,6 +545,8 @@ export class VehicleCheckinService {
     return {
       ...toParkingSessionResponseDto(saved),
       paymentMethod,
+      coveredByPackage: outcome.coveredByPackage,
+      charge: outcome.charge,
       qrCode,
       referenceCode,
     };
@@ -531,7 +556,11 @@ export class VehicleCheckinService {
     sessionId: string | number;
     plate: string;
     cardUid?: string;
-    source: 'WEB_MANUAL_CHECKOUT' | 'SEPAY_CONFIRMED' | 'EXIT_RFID_AI_MATCHED';
+    source:
+      | 'WEB_MANUAL_CHECKOUT'
+      | 'SEPAY_CONFIRMED'
+      | 'EXIT_RFID_AI_MATCHED'
+      | 'EXIT_EMERGENCY_SCAN';
   }): void {
     this.mqttService.publish(VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND, {
       action: 'OPEN',
@@ -826,6 +855,12 @@ export class VehicleCheckinService {
       referenceCode,
       exitPlate: saved.exitPlate!,
     });
+    this.publishExitBarrierOpenCommand({
+      sessionId: saved.id,
+      plate: saved.exitPlate ?? saved.entryPlate,
+      cardUid: saved.cardUid ?? undefined,
+      source: 'SEPAY_CONFIRMED',
+    });
     this.logger.warn(
       `[SEPAY CHECKOUT] Da xac nhan thanh toan session ${saved.id}, referenceCode=${referenceCode}`,
     );
@@ -942,6 +977,7 @@ export class VehicleCheckinService {
    * Core tự tìm camera cổng vào, chụp ảnh, rồi mới đối chiếu biển số.
    */
   async handleRfidScanned(cardUid: string): Promise<void> {
+    this.logger.log(`[ENTRY RFID] Bat dau xu ly cardUid=${cardUid}`);
     const card =
       await this.vehicleCheckinRepository.findActiveCardByUid(cardUid);
     if (!card) {
@@ -950,9 +986,15 @@ export class VehicleCheckinService {
       );
       return;
     }
+    this.logger.log(
+      `[ENTRY RFID] Tim thay the cardUid=${card.cardUid}, userId=${card.userId}`,
+    );
 
     const vehicles = await this.vehicleCheckinRepository.findVehiclesByUserId(
       card.userId,
+    );
+    this.logger.log(
+      `[ENTRY RFID] userId=${card.userId} co ${vehicles.length} xe dang ky`,
     );
     if (vehicles.length === 0) {
       this.logger.warn(
@@ -968,6 +1010,9 @@ export class VehicleCheckinService {
       this.logger.error('Chua cau hinh CameraConfig.ipCamera cho cong vao');
       return;
     }
+    this.logger.log(
+      `[ENTRY RFID] Su dung camera vao ${camera.cameraCode} (${camera.ipCamera})`,
+    );
 
     const buffer = await this.cameraCaptureService.capturePhoto(
       camera.ipCamera,
@@ -975,11 +1020,15 @@ export class VehicleCheckinService {
     if (!buffer) {
       return; // CameraCaptureService da log chi tiet loi
     }
+    this.logger.log(`[ENTRY RFID] Da chup anh cong vao, bytes=${buffer.length}`);
 
     const result = await this.matchPlateAndCheckin(card, vehicles, {
       buffer,
       originalname: 'entry-capture.jpg',
     });
+    this.logger.log(
+      `[ENTRY RFID] Ket qua AI/checkin cardUid=${cardUid}: ${result.outcome}`,
+    );
     if (result.outcome !== 'MATCHED') {
       this.logger.warn(
         `Tu choi mo barrier cong vao cho the ${cardUid}: ${result.outcome}`,
@@ -1042,6 +1091,245 @@ export class VehicleCheckinService {
    * xe đã đăng ký của chủ thẻ như lúc vào) - câu hỏi lúc ra là "có đúng xe đang trong bãi
    * không", khác câu hỏi lúc vào ("xe này có phải của chủ thẻ không").
    */
+  async handleEntryEmergencyScan(requestId?: string): Promise<void> {
+    const recognition = await this.captureAndRecognizeFromGate({
+      cameraType: CameraType.ENTRY_GATE,
+      originalname: 'entry-emergency-capture.jpg',
+      context: 'ENTRY EMERGENCY SCAN',
+      requestId,
+    });
+
+    if (!this.isAcceptedPlate(recognition.result)) {
+      this.broadcastEntryEmergencyScanFailed(recognition.image);
+      return;
+    }
+
+    const detectedPlate = recognition.result.plate_text;
+    const normalized = normalizePlate(detectedPlate);
+    let vehicle =
+      await this.vehicleCheckinRepository.findVehicleByNormalizedPlateWithOwner(
+        normalized,
+      );
+
+    if (!vehicle) {
+      vehicle = new Vehicle();
+      vehicle.plate = detectedPlate;
+      vehicle.userId = null;
+      vehicle.isDefault = false;
+      vehicle.isDelete = false;
+      vehicle = await this.vehicleCheckinRepository.saveVehicle(vehicle);
+    }
+
+    const ownerUserId =
+      vehicle.user && vehicle.user.isDelete ? null : (vehicle.userId ?? null);
+    const cardOwner = ownerUserId
+      ? await this.getCardOwnerInfo(ownerUserId)
+      : null;
+
+    const saved = await this.openSession({
+      vehicleId: vehicle.id,
+      userId: cardOwner ? ownerUserId : null,
+      plate: detectedPlate,
+      entryImage: recognition.image,
+      cardUid: null,
+    });
+
+    this.mqttService.publish(
+      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND,
+      {
+        action: 'OPEN',
+        sessionId: saved.id,
+        plate: detectedPlate,
+        source: 'ENTRY_EMERGENCY_SCAN',
+      },
+    );
+
+    this.gateMonitorGateway.broadcastEntryAttempt({
+      cardUid: null,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate,
+      entryImage: saved.entryImage ?? null,
+      requiresEmergency: false,
+      cardOwner,
+      session: {
+        id: saved.id,
+        entryPlate: saved.entryPlate,
+        entryTime: saved.entryTime.toISOString(),
+      },
+    });
+    this.logger.log(
+      `[ENTRY EMERGENCY SCAN] requestId=${requestId ?? '-'} plate=${detectedPlate} confidence=${recognition.result.confidence}`,
+    );
+  }
+
+  async handleExitEmergencyScan(requestId?: string): Promise<void> {
+    const recognition = await this.captureAndRecognizeFromGate({
+      cameraType: CameraType.EXIT_GATE,
+      originalname: 'exit-emergency-capture.jpg',
+      context: 'EXIT EMERGENCY SCAN',
+      requestId,
+    });
+
+    if (!this.isAcceptedPlate(recognition.result)) {
+      this.broadcastExitEmergencyScanFailed(recognition.image);
+      return;
+    }
+
+    const detectedPlate = recognition.result.plate_text;
+    const session =
+      await this.vehicleCheckinRepository.findActiveSessionByNormalizedPlate(
+        normalizePlate(detectedPlate),
+      );
+
+    if (!session) {
+      this.gateMonitorGateway.broadcastExitAttempt({
+        cardUid: null,
+        outcome: 'SESSION_NOT_FOUND',
+        attemptCount: 0,
+        detectedPlate,
+        exitImage: recognition.image,
+        requiresEmergency: true,
+        cardOwner: null,
+      });
+      this.logger.warn(
+        `[EXIT EMERGENCY SCAN] Khong tim thay session dang gui cho bien so ${detectedPlate}`,
+      );
+      return;
+    }
+
+    const cardOwner = session.userId
+      ? await this.getCardOwnerInfo(session.userId)
+      : null;
+    const outcome = await this.closeSession(session, {
+      exitTime: new Date(),
+      exitPlate: detectedPlate,
+      exitImage: recognition.image,
+    });
+    const { saved, fee, paymentMethod, referenceCode, qrCode, closeNow } =
+      outcome;
+
+    if (closeNow) {
+      this.publishExitBarrierOpenCommand({
+        sessionId: saved.id,
+        plate: detectedPlate,
+        cardUid: saved.cardUid ?? undefined,
+        source: 'EXIT_EMERGENCY_SCAN',
+      });
+    }
+
+    this.gateMonitorGateway.broadcastExitAttempt({
+      cardUid: saved.cardUid ?? null,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate,
+      exitImage: saved.exitImage ?? null,
+      requiresEmergency: false,
+      cardOwner,
+      session: {
+        id: saved.id,
+        entryTime: saved.entryTime.toISOString(),
+        exitPlate: saved.exitPlate!,
+        exitTime: saved.exitTime!.toISOString(),
+        feeToBePaid: saved.feeToBePaid,
+        paymentMethod,
+        paymentTransactionId: saved.paymentTransactionId ?? undefined,
+        durationMinutes: saved.durationMinutes ?? undefined,
+        qrCode,
+        referenceCode,
+        coveredByPackage: outcome.coveredByPackage,
+        charge: outcome.charge,
+      },
+    });
+    this.logger.log(
+      `[EXIT EMERGENCY SCAN] requestId=${requestId ?? '-'} plate=${detectedPlate} confidence=${recognition.result.confidence}, phi=${fee}, paymentMethod=${paymentMethod}`,
+    );
+  }
+
+  private async captureAndRecognizeFromGate(params: {
+    cameraType: CameraType;
+    originalname: string;
+    context: string;
+    requestId?: string;
+  }): Promise<{
+    result: PlateRecognitionResult | null;
+    image: string | null;
+  }> {
+    const camera = await this.vehicleCheckinRepository.findCameraByType(
+      params.cameraType,
+    );
+    if (!camera?.ipCamera) {
+      this.logger.error(
+        `[${params.context}] Chua cau hinh CameraConfig.ipCamera cho ${params.cameraType}`,
+      );
+      return { result: null, image: null };
+    }
+
+    const buffer = await this.cameraCaptureService.capturePhoto(
+      camera.ipCamera,
+    );
+    if (!buffer) {
+      return { result: null, image: null };
+    }
+
+    const capturedImage = this.bufferToDataUri(buffer);
+    try {
+      const result = await this.aiRecognitionService.recognizePlate({
+        buffer,
+        originalname: params.originalname,
+      });
+      return {
+        result,
+        image: result.annotated_image ?? capturedImage,
+      };
+    } catch (error) {
+      this.logger.error(
+        `[${params.context}] Goi AI that bai (${params.requestId ?? 'no-request-id'}): ${
+          (error as Error).message
+        }`,
+      );
+      return { result: null, image: capturedImage };
+    }
+  }
+
+  private isAcceptedPlate(
+    result: PlateRecognitionResult | null,
+  ): result is PlateRecognitionResult & {
+    plate_text: string;
+    confidence: number;
+  } {
+    return (
+      !!result?.success &&
+      !!result.plate_text &&
+      result.confidence != null &&
+      result.confidence >= this.getMinPlateConfidence()
+    );
+  }
+
+  private broadcastEntryEmergencyScanFailed(entryImage: string | null): void {
+    this.gateMonitorGateway.broadcastEntryAttempt({
+      cardUid: null,
+      outcome: 'AI_LOW_CONFIDENCE',
+      attemptCount: 1,
+      detectedPlate: null,
+      entryImage,
+      requiresEmergency: true,
+      cardOwner: null,
+    });
+  }
+
+  private broadcastExitEmergencyScanFailed(exitImage: string | null): void {
+    this.gateMonitorGateway.broadcastExitAttempt({
+      cardUid: null,
+      outcome: 'AI_LOW_CONFIDENCE',
+      attemptCount: 1,
+      detectedPlate: null,
+      exitImage,
+      requiresEmergency: true,
+      cardOwner: null,
+    });
+  }
+
   private async matchPlateAndCheckout(
     card: RfidCard,
     session: ParkingSession,
@@ -1099,26 +1387,21 @@ export class VehicleCheckinService {
       return 'PLATE_MISMATCH';
     }
 
-    const { saved, fee, paymentMethod, closeNow } = await this.closeSession(
-      session,
-      {
-        exitTime: new Date(),
-        exitPlate: result.plate_text,
-        exitImage: result.annotated_image,
-      },
-    );
+    const outcome = await this.closeSession(session, {
+      exitTime: new Date(),
+      exitPlate: result.plate_text,
+      exitImage: result.annotated_image,
+    });
+    const { saved, fee, paymentMethod, closeNow } = outcome;
 
     await this.rfidRecognitionAttemptRepository.clear(card.cardUid, 'exit');
     if (closeNow) {
-      this.mqttService.publish(
-        VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
-        {
-          action: 'OPEN',
-          sessionId: saved.id,
-          cardUid: card.cardUid,
-          plate: result.plate_text,
-        },
-      );
+      this.publishExitBarrierOpenCommand({
+        sessionId: saved.id,
+        plate: result.plate_text,
+        cardUid: card.cardUid,
+        source: 'EXIT_RFID_AI_MATCHED',
+      });
     }
     this.gateMonitorGateway.broadcastExitAttempt({
       cardUid: card.cardUid,
@@ -1130,12 +1413,15 @@ export class VehicleCheckinService {
       cardOwner,
       session: {
         id: saved.id,
+        entryTime: saved.entryTime.toISOString(),
         exitPlate: saved.exitPlate!,
         exitTime: saved.exitTime!.toISOString(),
         feeToBePaid: saved.feeToBePaid,
         paymentMethod,
         paymentTransactionId: saved.paymentTransactionId ?? undefined,
         durationMinutes: saved.durationMinutes ?? undefined,
+        coveredByPackage: outcome.coveredByPackage,
+        charge: outcome.charge,
       },
     });
 
@@ -1285,6 +1571,9 @@ export class VehicleCheckinService {
           card.cardUid,
           capturedImage,
         );
+      this.logger.log(
+        `[ENTRY BROADCAST] outcome=AI_LOW_CONFIDENCE cardUid=${card.cardUid} hasImage=${capturedImage.length > 0} imageLength=${capturedImage.length}`,
+      );
       this.gateMonitorGateway.broadcastEntryAttempt({
         cardUid: card.cardUid,
         outcome: 'AI_LOW_CONFIDENCE',
@@ -1309,6 +1598,9 @@ export class VehicleCheckinService {
           card.cardUid,
           capturedImage,
         );
+      this.logger.log(
+        `[ENTRY BROADCAST] outcome=PLATE_MISMATCH cardUid=${card.cardUid} detectedPlate=${result.plate_text} hasImage=${capturedImage.length > 0} imageLength=${capturedImage.length}`,
+      );
       this.gateMonitorGateway.broadcastEntryAttempt({
         cardUid: card.cardUid,
         outcome: 'PLATE_MISMATCH',
@@ -1340,12 +1632,16 @@ export class VehicleCheckinService {
     );
 
     await this.rfidRecognitionAttemptRepository.clear(card.cardUid);
+    const savedEntryImage = saved.entryImage ?? null;
+    this.logger.log(
+      `[ENTRY BROADCAST] outcome=MATCHED cardUid=${card.cardUid} detectedPlate=${result.plate_text} hasImage=${!!savedEntryImage} imageLength=${savedEntryImage?.length ?? 0}`,
+    );
     this.gateMonitorGateway.broadcastEntryAttempt({
       cardUid: card.cardUid,
       outcome: 'MATCHED',
       attemptCount: 0,
       detectedPlate: result.plate_text,
-      entryImage: saved.entryImage ?? null,
+      entryImage: savedEntryImage,
       requiresEmergency: false,
       cardOwner,
       session: {

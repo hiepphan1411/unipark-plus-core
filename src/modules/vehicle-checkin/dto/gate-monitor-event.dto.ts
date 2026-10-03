@@ -23,7 +23,7 @@ export type GateEntryAttemptOutcome =
   | 'PLATE_MISMATCH';
 
 export interface GateEntryAttemptPayload {
-  cardUid: string;
+  cardUid: string | null;
   outcome: GateEntryAttemptOutcome;
   // Số lần AI thất bại liên tiếp tính đến thời điểm này (0 khi outcome = MATCHED).
   attemptCount: number;
@@ -40,6 +40,7 @@ export interface GateEntryAttemptPayload {
 
 export interface GateExitAttemptSessionInfo {
   id: string | number;
+  entryTime: string;
   exitPlate: string;
   exitTime: string;
   feeToBePaid: number | null;
@@ -48,26 +49,31 @@ export interface GateExitAttemptSessionInfo {
   durationMinutes?: number;
   qrCode?: string;
   referenceCode?: string;
+  coveredByPackage?: boolean;
+  charge?: {
+    baseFee: number;
+    overnightPenalty: number;
+    isOvernight: boolean;
+    total: number;
+  };
 }
 
 export type GateExitAttemptOutcome =
+  | 'PLATE_DETECTED'
   | 'MATCHED'
   | 'AI_LOW_CONFIDENCE'
-  | 'PLATE_MISMATCH';
+  | 'PLATE_MISMATCH'
+  | 'SESSION_NOT_FOUND';
 
 export interface GateExitAttemptPayload {
-  cardUid: string;
+  cardUid: string | null;
   outcome: GateExitAttemptOutcome;
   attemptCount: number;
   detectedPlate: string | null;
   exitImage: string | null;
+  exitScanId?: string;
   requiresEmergency: boolean;
   cardOwner: GateMonitorCardOwner | null;
   session?: GateExitAttemptSessionInfo;
   gateId?: string;
-}
-
-export interface ManualOverridePressedPayload {
-  gate: string;
-  reason: string | null;
 }

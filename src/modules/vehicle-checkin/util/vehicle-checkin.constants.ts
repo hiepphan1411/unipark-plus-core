@@ -58,5 +58,8 @@ export const VEHICLE_CHECKIN_MQTT_TOPICS = {
   ENTRY_BARRIER_COMMAND: 'unipark/gate/entry/barrier/command',
   EXIT_BARRIER_COMMAND: 'unipark/gate/exit/barrier/command',
   ENTRY_BARRIER_STATUS: 'unipark/gate/entry/barrier/status',
+  EXIT_BARRIER_STATUS: 'unipark/gate/exit/barrier/status',
+  ENTRY_EMERGENCY_SCAN: 'unipark/gate/entry/emergency-scan',
+  EXIT_EMERGENCY_SCAN: 'unipark/gate/exit/emergency-scan',
   ALERT_MANUAL_OVERRIDE: 'unipark/alert/manual-override',
 } as const;

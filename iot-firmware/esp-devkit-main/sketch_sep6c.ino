@@ -4,8 +4,8 @@
  * Cổng vào: quẹt thẻ RFID -> publish MQTT cho BE xác thực biển số (qua ảnh AI service) ->
  * chờ lệnh OPEN thật từ BE -> mở barrier -> dùng HC-SR04 xác nhận xe đã qua het -> tự đóng
  * barrier -> publish MQTT xac nhan da dong.
- * Cổng ra: giữ nguyên logic cũ (tự mở khi quét thẻ, còn chỗ trống thì mở), không thuộc phạm vi
- * luồng check-in bằng AI nên chưa đổi.
+ * Cong ra: quet the RFID hoac nut emergency -> publish MQTT cho BE xu ly checkout/camera/AI ->
+ * chi mo barrier khi BE gui lenh OPEN qua MQTT.
  */
 
 #include <SPI.h>
@@ -37,12 +37,17 @@ PubSubClient mqttClient(espClient);
 const char *TOPIC_ENTRY_RFID = "unipark/gate/entry/rfid";
 const char *TOPIC_EXIT_RFID = "unipark/gate/exit/rfid";
 const char *TOPIC_ENTRY_BARRIER_COMMAND = "unipark/gate/entry/barrier/command";
+const char *TOPIC_EXIT_BARRIER_COMMAND = "unipark/gate/exit/barrier/command";
 const char *TOPIC_ENTRY_BARRIER_STATUS = "unipark/gate/entry/barrier/status";
-const char *TOPIC_ALERT_MANUAL_OVERRIDE = "unipark/alert/manual-override";
+const char *TOPIC_EXIT_BARRIER_STATUS = "unipark/gate/exit/barrier/status";
+const char *TOPIC_ENTRY_EMERGENCY_SCAN = "unipark/gate/entry/emergency-scan";
+const char *TOPIC_EXIT_EMERGENCY_SCAN = "unipark/gate/exit/emergency-scan";
 
 // ===== Trang thai cong vao: cho phep BE quyet dinh mo barrier (dua tren AI doc bien so) =====
 enum TrangThaiCongVao { CONG_VAO_RANH, CONG_VAO_CHO_DUYET, CONG_VAO_DANG_MO };
 TrangThaiCongVao trangThaiCongVao = CONG_VAO_RANH;
+enum TrangThaiCongRa { CONG_RA_RANH, CONG_RA_DANG_MO };
+TrangThaiCongRa trangThaiCongRa = CONG_RA_RANH;
 
 // Gia tri mac dinh/fallback - se duoc ghi de boi taiCauHinhTuBackend() luc boot neu fetch thanh
 // cong (GET {backendBaseUrl}/vehicle-checkin/gate-config). Khong con hardcode co dinh nua.
@@ -59,6 +64,11 @@ unsigned long lanThuMqttCuoi = 0;
 bool servoVaoDaMo = false;
 bool xeDaVaoDuoiCamBien = false;
 String sessionIdDuocDuyet = "";
+bool servoRaDaMo = false;
+bool xeDaRaDuoiCamBien = false;
+unsigned long thoiDiemMoBarrierRa = 0;
+unsigned long thoiDiemBatDauXeRaRoiCamBien = 0;
+String sessionIdRaDuocDuyet = "";
 
 #define SPI_SCK  18
 #define SPI_MISO 19
@@ -100,12 +110,10 @@ const int ledPins[TONG_SO_CHO] = {25, 21, 22, 15, 2};
 bool trangThaiO[TONG_SO_CHO] = {false};
 
 // ===== Nut khan cap: 2 nut rieng cho cong vao (checkin) va cong ra (checkout) =====
-// Nut khan cap dung khi khach quet the qua 3 lan ma AI khong nhan dien duoc bien so - nhan
-// vien tu quan sat camera xac nhan bang mat roi bam nut de mo barrier ngay tai cho (khong
-// cho AI/Backend nua), sau do nhap tay bien so vao he thong rieng (xem endpoint
-// /vehicle-checkin/checkin/manual-override va /checkout/manual-override).
+// Nut khan cap chi publish MQTT de Core chup IP camera + goi AI-service. Firmware khong tu mo
+// barrier; barrier chi mo khi Core gui lenh OPEN ve topic barrier/command.
 #define BTN_KHAN_CAP_VAO 12 // GND + D12 (da noi san)
-#define BTN_KHAN_CAP_RA  16 // GND + RX2 (= GPIO16), du phong TX2 (= GPIO17) neu khong an
+#define BTN_KHAN_CAP_RA  16 // GND + RX2 (= GPIO16). Neu lenh 'b' luon HIGH khi bam, doi sang pin khac.
 const unsigned long CHU_KY_CHONG_DOI_PHIM_MS = 800; // chong nhan lap lai do giu nut lau
 unsigned long lanNhanNutKhanCapVaoCuoi = 0;
 unsigned long lanNhanNutKhanCapRaCuoi = 0;
@@ -113,6 +121,8 @@ unsigned long lanNhanNutKhanCapRaCuoi = 0;
 int soChoTrong = TONG_SO_CHO;
 unsigned long lanLogChoTheCuoi = 0;
 unsigned long lanLogRfidRaCuoi = 0;
+
+void dambaoMqttKetNoi(bool force = false);
 
 long docKhoangCach(int trigPin, int echoPin) {
   digitalWrite(trigPin, LOW);
@@ -130,10 +140,23 @@ void guiMqtt(const char *topic, String payload) {
   Serial.print(" -> ");
   Serial.println(payload);
 
+  if (!mqttClient.connected()) {
+    Serial.println("MQTT chua ket noi, thu ket noi lai truoc khi gui.");
+    dambaoMqttKetNoi(true);
+    mqttClient.loop();
+  }
+
   if (mqttClient.connected()) {
-    mqttClient.publish(topic, payload.c_str());
+    bool ok = mqttClient.publish(topic, payload.c_str());
+    if (ok) {
+      Serial.println("[MQTT gui OK]");
+    } else {
+      Serial.print("[MQTT gui FAIL] rc=");
+      Serial.println(mqttClient.state());
+    }
   } else {
-    Serial.println("CANH BAO: MQTT chua ket noi, khong gui duoc thong diep tren.");
+    Serial.print("CANH BAO: MQTT van chua ket noi, khong gui duoc thong diep tren. rc=");
+    Serial.println(mqttClient.state());
   }
 }
 
@@ -163,6 +186,8 @@ long layGiaTriSoJson(const String &json, const String &key) {
   if (viTriKetThuc == viTriBatDau) return -1;
   return json.substring(viTriBatDau, viTriKetThuc).toInt();
 }
+
+void xuLyCongRaDangMo();
 
 // Goi 1 lan luc boot (sau khi WiFi da ket noi) de lay nguong/timeout tu backend thay vi hardcode.
 // Neu fetch loi (chua ket noi WiFi, Core chua chay, sai IP...) thi giu nguyen gia tri mac dinh
@@ -223,6 +248,21 @@ void xuLyTinNhanMqtt(char *topic, byte *payload, unsigned int length) {
       sessionIdDuocDuyet = layGiaTriJson(noiDung, "sessionId");
       trangThaiCongVao = CONG_VAO_DANG_MO;
     }
+  } else if (String(topic) == TOPIC_EXIT_BARRIER_COMMAND) {
+    String action = layGiaTriJson(noiDung, "action");
+    if (action == "OPEN") {
+      if (trangThaiCongRa != CONG_RA_RANH) {
+        Serial.println("Barrier CONG RA dang ban, bo qua lenh OPEN moi");
+        return;
+      }
+      if (soChoTrong >= TONG_SO_CHO) {
+        Serial.println("Bai dang trong, khong co xe de ra - tu choi mo barrier cong ra");
+        return;
+      }
+      Serial.println("Barrier CONG RA: nhan lenh OPEN tu BE");
+      sessionIdRaDuocDuyet = layGiaTriJson(noiDung, "sessionId");
+      trangThaiCongRa = CONG_RA_DANG_MO;
+    }
   }
 }
 
@@ -244,9 +284,9 @@ void ketNoiWifi() {
   }
 }
 
-void dambaoMqttKetNoi() {
+void dambaoMqttKetNoi(bool force) {
   if (mqttClient.connected()) return;
-  if (millis() - lanThuMqttCuoi < CHU_KY_THU_LAI_MQTT_MS) return;
+  if (!force && millis() - lanThuMqttCuoi < CHU_KY_THU_LAI_MQTT_MS) return;
   lanThuMqttCuoi = millis();
 
   Serial.print("Dang ket noi MQTT broker ");
@@ -255,6 +295,7 @@ void dambaoMqttKetNoi() {
   if (mqttClient.connect(clientId.c_str())) {
     Serial.println(" -> thanh cong.");
     mqttClient.subscribe(TOPIC_ENTRY_BARRIER_COMMAND);
+    mqttClient.subscribe(TOPIC_EXIT_BARRIER_COMMAND);
   } else {
     Serial.print(" -> that bai, rc=");
     Serial.println(mqttClient.state());
@@ -287,6 +328,25 @@ void inPinMapping() {
   Serial.print(SPI_MISO);
   Serial.print(", MOSI=");
   Serial.println(SPI_MOSI);
+  Serial.print("NUT KHAN CAP: VAO=");
+  Serial.print(BTN_KHAN_CAP_VAO);
+  Serial.print(", RA=");
+  Serial.println(BTN_KHAN_CAP_RA);
+  Serial.println("  Luu y: nut dau vao dung INPUT_PULLUP, HIGH=chua bam, LOW=dang bam.");
+}
+
+void inTrangThaiNutKhanCap() {
+  int trangThaiVao = digitalRead(BTN_KHAN_CAP_VAO);
+  int trangThaiRa = digitalRead(BTN_KHAN_CAP_RA);
+
+  Serial.print("[BUTTON DEBUG] CONG VAO GPIO");
+  Serial.print(BTN_KHAN_CAP_VAO);
+  Serial.print(" = ");
+  Serial.print(trangThaiVao == LOW ? "LOW (dang bam)" : "HIGH (chua bam)");
+  Serial.print("; CONG RA GPIO");
+  Serial.print(BTN_KHAN_CAP_RA);
+  Serial.print(" = ");
+  Serial.println(trangThaiRa == LOW ? "LOW (dang bam)" : "HIGH (chua bam)");
 }
 
 byte inPhienBanRfid(const char *label, MFRC522 &rfid, int ssPin) {
@@ -490,36 +550,81 @@ void xuLyCongVaoDangMo() {
   sessionIdDuocDuyet = "";
 }
 
-void xuLyCongRaSauKhiQuetThe() {
+void xuLyCongRaDangMo() {
   int soChoTrongTruoc = soChoTrong;
 
-  if (soChoTrong < TONG_SO_CHO) {
+  if (!servoRaDaMo) {
     servoRa.write(90);
-    Serial.println("Barrier CONG RA: MO");
-    delay(1500);
-    servoRa.write(0);
-    Serial.println("Barrier CONG RA: DONG");
-    soChoTrong++;
-    capNhatManHinhSoChoTrong();
+    servoRaDaMo = true;
+    xeDaRaDuoiCamBien = false;
+    thoiDiemBatDauXeRaRoiCamBien = 0;
+    thoiDiemMoBarrierRa = millis();
+    Serial.println("Barrier CONG RA: MO (theo lenh BE)");
+  }
 
-    for (int i = TONG_SO_CHO - 1; i >= 0; i--) {
-      if (trangThaiO[i]) {
-        trangThaiO[i] = false;
-        capNhatLed(i);
-        break;
-      }
+  long khoangCach = docKhoangCach(TRIG_RA, ECHO_RA);
+
+  if (!xeDaRaDuoiCamBien && khoangCach > 0 && khoangCach < nguongPhatHienXeCm) {
+    xeDaRaDuoiCamBien = true;
+    Serial.println("HC-SR04 CONG RA: phat hien xe duoi cam bien");
+  }
+
+  bool dangHetBiChe =
+      xeDaRaDuoiCamBien && (khoangCach == 0 || khoangCach >= nguongPhatHienXeCm);
+
+  if (dangHetBiChe) {
+    if (thoiDiemBatDauXeRaRoiCamBien == 0) {
+      thoiDiemBatDauXeRaRoiCamBien = millis();
+      Serial.println("HC-SR04 CONG RA: het bi che, bat dau dem tre truoc khi dong");
     }
-  } else {
-    Serial.println("Bai dang trong, khong co xe de ra - tu choi mo barrier cong ra");
+  } else if (thoiDiemBatDauXeRaRoiCamBien != 0) {
+    Serial.println("HC-SR04 CONG RA: lai phat hien vat can, huy dem tre");
+    thoiDiemBatDauXeRaRoiCamBien = 0;
+  }
+
+  bool duTreSauKhiQua =
+      thoiDiemBatDauXeRaRoiCamBien != 0 &&
+      millis() - thoiDiemBatDauXeRaRoiCamBien >= treDongBarrierSauKhiQuaMs;
+  bool quaThoiGianAnToan = millis() - thoiDiemMoBarrierRa > timeoutAnToanMoBarrierMs;
+
+  if (!duTreSauKhiQua && !quaThoiGianAnToan) {
+    return;
+  }
+
+  servoRa.write(0);
+  Serial.println(quaThoiGianAnToan && !duTreSauKhiQua
+                      ? "CANH BAO: dong barrier CONG RA do qua thoi gian an toan"
+                      : "HC-SR04 CONG RA: da du tre sau khi xe qua, dong barrier");
+  soChoTrong++;
+  capNhatManHinhSoChoTrong();
+
+  for (int i = TONG_SO_CHO - 1; i >= 0; i--) {
+    if (trangThaiO[i]) {
+      trangThaiO[i] = false;
+      capNhatLed(i);
+      break;
+    }
   }
 
   inTrangThaiSoCho(soChoTrongTruoc);
+
+  guiMqtt(TOPIC_EXIT_BARRIER_STATUS,
+          "{\"sessionId\":\"" + sessionIdRaDuocDuyet + "\",\"state\":\"CLOSED\"}");
+
+  trangThaiCongRa = CONG_RA_RANH;
+  servoRaDaMo = false;
+  xeDaRaDuoiCamBien = false;
+  thoiDiemBatDauXeRaRoiCamBien = 0;
+  sessionIdRaDuocDuyet = "";
 }
 
 void inHuongDanDebugSerial() {
   Serial.println("Lenh debug Serial:");
   Serial.println("  v = gia lap quet RFID CONG VAO (van phai cho lenh OPEN that tu BE qua MQTT, khong tu mo barrier)");
-  Serial.println("  r = gia lap quet RFID CONG RA de test barrier ra va LED 4 so");
+  Serial.println("  r = gia lap quet RFID CONG RA (cho lenh OPEN that tu BE)");
+  Serial.println("  i = gia lap nut emergency CONG VAO de scan camera + AI");
+  Serial.println("  e = gia lap nut emergency CONG RA de scan camera + AI");
+  Serial.println("  b = in trang thai nut emergency (HIGH=chua bam, LOW=dang bam)");
   Serial.println("  p = in lai pin mapping va version 2 dau doc RFID");
 }
 
@@ -538,15 +643,35 @@ void xuLyLenhSerialDebug() {
         batDauChoDuyetCongVao("DEBUG_VAO");
       }
     } else if (lenh == 'r' || lenh == 'R') {
-      Serial.println("DEBUG: gia lap RFID CONG RA");
+      Serial.println("DEBUG: gia lap RFID CONG RA - cho BE checkout va gui lenh OPEN");
       guiMqtt(TOPIC_EXIT_RFID, "{\"cardUid\":\"DEBUG_RA\"}");
-      xuLyCongRaSauKhiQuetThe();
+    } else if (lenh == 'i' || lenh == 'I') {
+      if (trangThaiCongVao != CONG_VAO_RANH) {
+        Serial.println("Cong vao dang ban (khong o trang thai RANH), bo qua lenh debug 'i'.");
+      } else if (soChoTrong <= 0) {
+        Serial.println("Bai da day, bo qua lenh debug emergency CONG VAO.");
+      } else {
+        Serial.println("DEBUG: gia lap nut emergency CONG VAO - yeu cau BE chup camera + AI");
+        String requestId = "DEBUG_ENTRY_" + String(millis());
+        trangThaiCongVao = CONG_VAO_CHO_DUYET;
+        thoiDiemBatDauChoDuyet = millis();
+        guiMqtt(TOPIC_ENTRY_EMERGENCY_SCAN,
+                "{\"reason\":\"serial_debug\",\"gate\":\"entry\",\"requestId\":\"" + requestId + "\",\"cardUid\":null}");
+      }
+    } else if (lenh == 'e' || lenh == 'E') {
+      Serial.println("DEBUG: gia lap nut emergency CONG RA - yeu cau BE chup camera + AI");
+      String requestId = "DEBUG_EXIT_" + String(millis());
+      guiMqtt(TOPIC_EXIT_EMERGENCY_SCAN,
+              "{\"reason\":\"serial_debug\",\"gate\":\"exit\",\"requestId\":\"" + requestId + "\",\"cardUid\":null}");
+    } else if (lenh == 'b' || lenh == 'B') {
+      inTrangThaiNutKhanCap();
     } else if (lenh == 'p' || lenh == 'P') {
       inPinMapping();
+      inTrangThaiNutKhanCap();
       inPhienBanRfid("CONG VAO", rfidVao, SS_VAO);
       inPhienBanRfid("CONG RA", rfidRa, SS_RA);
     } else {
-      Serial.println("Lenh debug khong hop le. Dung v, r hoac p.");
+      Serial.println("Lenh debug khong hop le. Dung v, r, i, e, b hoac p.");
     }
   }
 }
@@ -571,6 +696,7 @@ void setup() {
   pinMode(TRIG_RA, OUTPUT);  pinMode(ECHO_RA, INPUT);
   pinMode(BTN_KHAN_CAP_VAO, INPUT_PULLUP);
   pinMode(BTN_KHAN_CAP_RA, INPUT_PULLUP);
+  inTrangThaiNutKhanCap();
 
   for (int i = 0; i < TONG_SO_CHO; i++) {
     pinMode(ledPins[i], OUTPUT);
@@ -633,8 +759,8 @@ void loop() {
     xuLyCongVaoDangMo();
   }
 
-  // ----- RFID cổng ra (giữ nguyên logic cũ, chưa qua xác thực AI) -----
-  if (coTinHieuTheRfid("CONG RA", rfidRa, SS_RA)) {
+  // ----- RFID cong ra: gui Core checkout, chi mo barrier khi Core tra lenh OPEN -----
+  if (trangThaiCongRa == CONG_RA_RANH && coTinHieuTheRfid("CONG RA", rfidRa, SS_RA)) {
     daPhatHienThe = true;
     daPhatHienTheRa = true;
 
@@ -644,11 +770,14 @@ void loop() {
       String uid = inThongTinThe("CONG RA", rfidRa);
       Serial.println(">>> THE QUET TAI CONG RA");
       guiMqtt(TOPIC_EXIT_RFID, "{\"cardUid\":\"" + uid + "\"}");
-      xuLyCongRaSauKhiQuetThe();
     }
 
     rfidRa.PICC_HaltA();
     rfidRa.PCD_StopCrypto1();
+  }
+
+  if (trangThaiCongRa == CONG_RA_DANG_MO) {
+    xuLyCongRaDangMo();
   }
 
   if (!daPhatHienTheRa) {
@@ -663,28 +792,33 @@ void loop() {
     lanLogChoTheCuoi = millis();
   }
 
-  // ----- Nut khan cap CONG VAO: mo barrier ngay tai cho, bo qua cho AI/BE -----
+  // ----- Nut khan cap CONG VAO: yeu cau Core chup camera + AI, khong tu mo barrier -----
   if (millis() - lanNhanNutKhanCapVaoCuoi > CHU_KY_CHONG_DOI_PHIM_MS &&
       digitalRead(BTN_KHAN_CAP_VAO) == LOW) {
     lanNhanNutKhanCapVaoCuoi = millis();
-    Serial.println(">>> NUT KHAN CAP CONG VAO - nhan vien da xac nhan bang mat, mo barrier ngay");
-    guiMqtt(TOPIC_ALERT_MANUAL_OVERRIDE, "{\"reason\":\"emergency_button\",\"gate\":\"entry\"}");
-
-    if (trangThaiCongVao == CONG_VAO_RANH) {
-      sessionIdDuocDuyet = "";
-      trangThaiCongVao = CONG_VAO_DANG_MO; // tai dung logic mo + HC-SR04 + tre 5s da co san
-    } else {
+    Serial.println(">>> NUT KHAN CAP CONG VAO - yeu cau Core chup camera va AI detect bien so");
+    if (trangThaiCongVao != CONG_VAO_RANH) {
       Serial.println("Cong vao dang ban, khong the mo thu cong luc nay.");
+    } else if (soChoTrong <= 0) {
+      Serial.println("Bai da day, tu choi emergency scan cong vao.");
+    } else {
+      String requestId = "ENTRY_EMERGENCY_" + String(millis());
+      sessionIdDuocDuyet = "";
+      trangThaiCongVao = CONG_VAO_CHO_DUYET;
+      thoiDiemBatDauChoDuyet = millis();
+      guiMqtt(TOPIC_ENTRY_EMERGENCY_SCAN,
+              "{\"reason\":\"emergency_button\",\"gate\":\"entry\",\"requestId\":\"" + requestId + "\",\"cardUid\":null}");
     }
   }
 
-  // ----- Nut khan cap CONG RA: mo barrier ngay tai cho -----
+  // ----- Nut khan cap CONG RA: yeu cau Core chup camera + AI, khong tu mo barrier -----
   if (millis() - lanNhanNutKhanCapRaCuoi > CHU_KY_CHONG_DOI_PHIM_MS &&
       digitalRead(BTN_KHAN_CAP_RA) == LOW) {
     lanNhanNutKhanCapRaCuoi = millis();
-    Serial.println(">>> NUT KHAN CAP CONG RA - nhan vien da xac nhan bang mat, mo barrier ngay");
-    guiMqtt(TOPIC_ALERT_MANUAL_OVERRIDE, "{\"reason\":\"emergency_button\",\"gate\":\"exit\"}");
-    xuLyCongRaSauKhiQuetThe(); // giu nguyen ham cu, delay(1500) co dinh
+    Serial.println(">>> NUT KHAN CAP CONG RA - yeu cau Core chup camera va AI detect bien so");
+    String requestId = "EXIT_EMERGENCY_" + String(millis());
+    guiMqtt(TOPIC_EXIT_EMERGENCY_SCAN,
+            "{\"reason\":\"emergency_button\",\"gate\":\"exit\",\"requestId\":\"" + requestId + "\",\"cardUid\":null}");
   }
 
   // ----- Đọc cảm biến siêu âm định kỳ (log tham khảo, tách biệt với logic đóng barrier ở trên) -----

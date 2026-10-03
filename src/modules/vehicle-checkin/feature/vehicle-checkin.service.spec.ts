@@ -19,8 +19,10 @@ import { Vehicle } from '../data-access/vehicle.entity';
 import { ParkingSession } from '../data-access/parking-session.entity';
 import { RfidCard } from '../data-access/rfid-card.entity';
 import {
+  CameraType,
   CheckinStatus,
   CheckoutPaymentMethod,
+  VEHICLE_CHECKIN_MQTT_TOPICS,
 } from '../util/vehicle-checkin.constants';
 import { InsufficientBalanceException } from '../../payment/exceptions/insufficient-balance.exception';
 import { TransactionResponseDto } from '../../payment/dto/transaction-response.dto';
@@ -83,7 +85,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
   >;
   let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
   let rfidRecognitionAttemptRepository: jest.Mocked<
-    Pick<RfidRecognitionAttemptRepository, 'getLastImage' | 'clear'>
+    Pick<
+      RfidRecognitionAttemptRepository,
+      'getLastImage' | 'clear' | 'getExitScanImage' | 'clearExitScanImage'
+    >
   >;
   let userRepository: jest.Mocked<Pick<UserRepository, 'findById'>>;
   let notificationService: jest.Mocked<Pick<NotificationService, 'send'>>;
@@ -112,6 +117,8 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     rfidRecognitionAttemptRepository = {
       getLastImage: jest.fn(),
       clear: jest.fn(),
+      getExitScanImage: jest.fn(),
+      clearExitScanImage: jest.fn(),
     };
     userRepository = { findById: jest.fn() };
     notificationService = { send: jest.fn().mockResolvedValue(undefined) };
@@ -218,6 +225,47 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     expect(result.paymentMethod).toBe(CheckoutPaymentMethod.WALLET_DEDUCTED);
     expect(result.feeToBePaid).toBe(9000);
     expect(session.status).toBe(CheckinStatus.CHECKED_OUT);
+  });
+
+  it('checkout with exitScanId uses cached emergency image then clears scan cache', async () => {
+    const vehicle = Object.assign(new Vehicle(), {
+      id: 1,
+      plate: '51H-123.45',
+    });
+    const session = buildSession({ userId: 42 });
+    repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
+    repo.findActiveSessionByVehicleId.mockResolvedValue(session);
+    repo.saveSession.mockImplementation((s) => Promise.resolve(s));
+    paymentService.hasActivePackage.mockResolvedValue(false);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
+    paymentService.deductFromWallet.mockResolvedValue(
+      {} as TransactionResponseDto,
+    );
+    rfidRecognitionAttemptRepository.getExitScanImage.mockResolvedValue(
+      'data:image/jpeg;base64,emergency-exit',
+    );
+
+    const result = await service.manualCheckoutOverride({
+      plate: '51H-123.45',
+      exitScanId: 'scan-1',
+    });
+
+    expect(
+      rfidRecognitionAttemptRepository.getExitScanImage,
+    ).toHaveBeenCalledWith('scan-1');
+    expect(session.exitImage).toBe('data:image/jpeg;base64,emergency-exit');
+    expect(rfidRecognitionAttemptRepository.getLastImage).not.toHaveBeenCalled();
+    expect(
+      rfidRecognitionAttemptRepository.clearExitScanImage,
+    ).toHaveBeenCalledWith('scan-1');
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/exit/barrier/command',
+      expect.objectContaining({
+        action: 'OPEN',
+        source: 'WEB_MANUAL_CHECKOUT',
+      }),
+    );
+    expect(result.paymentMethod).toBe(CheckoutPaymentMethod.WALLET_DEDUCTED);
   });
 
   it('khách có tài khoản, ví KHÔNG đủ tiền: ghi nợ và VẪN đóng phiên ngay (không giữ xe)', async () => {
@@ -523,6 +571,7 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
   let gateMonitorGateway: jest.Mocked<
     Pick<GateMonitorGateway, 'broadcastCheckoutPaymentConfirmed'>
   >;
+  let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
 
   beforeEach(() => {
     repo = {
@@ -530,9 +579,10 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
       saveSession: jest.fn(),
     };
     gateMonitorGateway = { broadcastCheckoutPaymentConfirmed: jest.fn() };
+    mqttService = { publish: jest.fn() };
 
     service = new VehicleCheckinService(
-      {} as MqttService,
+      mqttService as unknown as MqttService,
       {} as AiRecognitionService,
       {} as CameraCaptureService,
       repo as unknown as VehicleCheckinRepository,
@@ -604,6 +654,187 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
         exitPlate: '51H-123.45',
       }),
     );
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
+      expect.objectContaining({
+        action: 'OPEN',
+        sessionId: session.id,
+        plate: '51H-123.45',
+        source: 'SEPAY_CONFIRMED',
+      }),
+    );
+  });
+});
+
+describe('VehicleCheckinService.handleExitEmergencyScan', () => {
+  let service: VehicleCheckinService;
+  let repo: jest.Mocked<
+    Pick<
+      VehicleCheckinRepository,
+      'findCameraByType' | 'findActiveSessionByNormalizedPlate' | 'saveSession'
+    >
+  >;
+  let userRepository: jest.Mocked<Pick<UserRepository, 'findById'>>;
+  let aiRecognitionService: jest.Mocked<
+    Pick<AiRecognitionService, 'recognizePlate'>
+  >;
+  let cameraCaptureService: jest.Mocked<
+    Pick<CameraCaptureService, 'capturePhoto'>
+  >;
+  let gateMonitorGateway: jest.Mocked<
+    Pick<GateMonitorGateway, 'broadcastExitAttempt'>
+  >;
+  let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
+  let paymentService: jest.Mocked<
+    Pick<PaymentService, 'hasActivePackage' | 'deductFromWallet'>
+  >;
+  let pricingService: jest.Mocked<Pick<PricingService, 'calculateCharge'>>;
+
+  beforeEach(() => {
+    repo = {
+      findCameraByType: jest.fn(),
+      findActiveSessionByNormalizedPlate: jest.fn(),
+      saveSession: jest.fn(async (session) => session),
+    };
+    userRepository = { findById: jest.fn() };
+    aiRecognitionService = { recognizePlate: jest.fn() };
+    cameraCaptureService = { capturePhoto: jest.fn() };
+    gateMonitorGateway = { broadcastExitAttempt: jest.fn() };
+    mqttService = { publish: jest.fn() };
+    paymentService = {
+      hasActivePackage: jest.fn().mockResolvedValue(false),
+      deductFromWallet: jest.fn().mockResolvedValue({ id: 321 }),
+    };
+    pricingService = {
+      calculateCharge: jest.fn().mockResolvedValue({
+        baseFee: 3000,
+        overnightPenalty: 0,
+        isOvernight: false,
+        total: 3000,
+      }),
+    };
+
+    repo.findCameraByType.mockResolvedValue({
+      ipCamera: 'http://localhost:9092/capture',
+    } as any);
+    cameraCaptureService.capturePhoto.mockResolvedValue(
+      Buffer.from('fake-jpeg'),
+    );
+
+    service = new VehicleCheckinService(
+      mqttService as unknown as MqttService,
+      aiRecognitionService as unknown as AiRecognitionService,
+      cameraCaptureService as unknown as CameraCaptureService,
+      repo as unknown as VehicleCheckinRepository,
+      userRepository as unknown as UserRepository,
+      { get: jest.fn() } as unknown as ConfigService,
+      {} as RfidRecognitionAttemptRepository,
+      gateMonitorGateway as unknown as GateMonitorGateway,
+      paymentService as unknown as PaymentService,
+      pricingService as unknown as PricingService,
+      { send: jest.fn() } as unknown as NotificationService,
+      { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
+    );
+  });
+
+  it('AI success: checks out active session and opens exit barrier when payment can close now', async () => {
+    const session = Object.assign(new ParkingSession(), {
+      id: 'session-exit-1',
+      vehicleId: 1,
+      userId: 10,
+      entryTime: new Date('2026-09-20T08:00:00+07:00'),
+      entryPlate: '51H-123.45',
+      status: CheckinStatus.CHECKED_IN,
+      cardUid: null,
+    });
+    repo.findActiveSessionByNormalizedPlate.mockResolvedValue(session);
+    userRepository.findById.mockResolvedValue({
+      id: 10,
+      fullName: 'Nguyen Van A',
+      email: 'a@example.com',
+      phoneNumber: null,
+      isDelete: false,
+    } as any);
+    aiRecognitionService.recognizePlate.mockResolvedValue({
+      success: true,
+      plate_text: '51H-123.45',
+      confidence: 0.95,
+      detection: null,
+      processing_time_ms: 100,
+      message: null,
+      annotated_image: 'data:image/jpeg;base64,annotated-exit',
+    });
+
+    await service.handleExitEmergencyScan('req-1');
+
+    expect(repo.findCameraByType).toHaveBeenCalledWith(CameraType.EXIT_GATE);
+    expect(cameraCaptureService.capturePhoto).toHaveBeenCalledWith(
+      'http://localhost:9092/capture',
+    );
+    expect(aiRecognitionService.recognizePlate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        buffer: expect.any(Buffer),
+        originalname: 'exit-emergency-capture.jpg',
+      }),
+    );
+    expect(repo.findActiveSessionByNormalizedPlate).toHaveBeenCalledWith(
+      '51H-123.45',
+    );
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(10, 3000);
+    expect(repo.saveSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'session-exit-1',
+        status: CheckinStatus.CHECKED_OUT,
+        exitPlate: '51H-123.45',
+        checkoutPaymentMethod: CheckoutPaymentMethod.WALLET_DEDUCTED,
+      }),
+    );
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
+      expect.objectContaining({
+        action: 'OPEN',
+        sessionId: 'session-exit-1',
+        plate: '51H-123.45',
+        source: 'EXIT_EMERGENCY_SCAN',
+      }),
+    );
+    expect(gateMonitorGateway.broadcastExitAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cardUid: null,
+        outcome: 'MATCHED',
+        detectedPlate: '51H-123.45',
+        exitImage: 'data:image/jpeg;base64,annotated-exit',
+        requiresEmergency: false,
+        session: expect.objectContaining({
+          paymentMethod: CheckoutPaymentMethod.WALLET_DEDUCTED,
+          feeToBePaid: 3000,
+        }),
+      }),
+    );
+  });
+
+  it('AI low confidence: broadcasts manual intervention and does not open barrier', async () => {
+    aiRecognitionService.recognizePlate.mockResolvedValue({
+      success: false,
+      plate_text: null,
+      confidence: null,
+      detection: null,
+      processing_time_ms: 100,
+      message: null,
+      annotated_image: null,
+    });
+
+    await service.handleExitEmergencyScan('req-2');
+
+    expect(gateMonitorGateway.broadcastExitAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cardUid: null,
+        outcome: 'AI_LOW_CONFIDENCE',
+        detectedPlate: null,
+        requiresEmergency: true,
+      }),
+    );
+    expect(mqttService.publish).not.toHaveBeenCalled();
   });
 });
 

@@ -17,12 +17,36 @@ export class ManualCheckoutOverrideDto {
     description:
       'UID thẻ RFID nếu submit này đi kèm 1 lượt quẹt thẻ lúc ra (màn hình gộp checkin/' +
       'checkout) - có giá trị thì mới gắn exitImage đã cache + publish lệnh mở barrier cổng ' +
-      'ra + báo WebSocket gate:exit-attempt. Không có (khách vãng lai gõ tay) thì giữ nguyên ' +
-      'hành vi cũ: không ảnh, không publish, không broadcast.',
+      'ra kèm cardUid + báo WebSocket gate:exit-attempt. Không có cardUid thì vẫn đi qua ' +
+      'luồng thanh toán/đóng phiên thường; nếu closeNow=true backend vẫn gửi lệnh mở barrier.',
   })
   @IsOptional()
   @IsString()
   cardUid?: string;
+
+  @ApiPropertyOptional({
+    example: '5dc9657a-5dc9-4f8f-a477-f123f8d7b3f9',
+    description:
+      'ID anh scan tu nut emergency cong ra. Khi co gia tri, backend lay anh da cache tu luot ' +
+      'emergency scan de luu vao exitImage luc xac nhan checkout.',
+  })
+  @IsOptional()
+  @IsString()
+  exitScanId?: string;
+}
+
+export class CheckoutChargeDto {
+  @ApiProperty({ example: 3000 })
+  baseFee!: number;
+
+  @ApiProperty({ example: 15000 })
+  overnightPenalty!: number;
+
+  @ApiProperty({ example: true })
+  isOvernight!: boolean;
+
+  @ApiProperty({ example: 18000 })
+  total!: number;
 }
 
 export class ManualCheckoutOverrideResponseDto extends ParkingSessionResponseDto {
@@ -36,6 +60,12 @@ export class ManualCheckoutOverrideResponseDto extends ParkingSessionResponseDto
       'referenceCode), phiên CHƯA đóng cho đến khi webhook xác nhận đủ tiền.',
   })
   paymentMethod!: CheckoutPaymentMethod;
+
+  @ApiProperty({
+    type: CheckoutChargeDto,
+    description: 'Breakdown phi goc tu PricingService truoc khi ap dung goi/vi/QR.',
+  })
+  charge!: CheckoutChargeDto;
 
   @ApiPropertyOptional({
     description: 'Data URL ảnh QR VietQR - chỉ có khi paymentMethod = SEPAY_PENDING.',

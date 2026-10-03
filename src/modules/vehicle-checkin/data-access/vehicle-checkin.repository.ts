@@ -88,6 +88,24 @@ export class VehicleCheckinRepository {
     });
   }
 
+  findActiveSessionByNormalizedPlate(
+    normalizedPlate: string,
+  ): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository
+      .createQueryBuilder('session')
+      .leftJoinAndSelect('session.vehicle', 'vehicle')
+      .leftJoinAndSelect('vehicle.user', 'user')
+      .where('session.status = :status', {
+        status: CheckinStatus.CHECKED_IN,
+      })
+      .andWhere(
+        '(UPPER(TRIM(vehicle.plate)) = :normalizedPlate OR UPPER(TRIM(session.entryPlate)) = :normalizedPlate)',
+        { normalizedPlate },
+      )
+      .orderBy('session.entryTime', 'DESC')
+      .getOne();
+  }
+
   /** Dùng khi webhook SePay báo có chuyển khoản khớp mã tham chiếu QR checkout của khách
    * vãng lai (xem VehicleCheckinService.confirmSepayPayment). */
   findSessionByPaymentReferenceCode(

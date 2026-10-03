@@ -24,6 +24,10 @@ export class RfidRecognitionAttemptRepository {
     return `rfid-recognition-fail:${direction}:${cardUid}:image`;
   }
 
+  private exitScanImageKey(scanId: string): string {
+    return `gate-exit-emergency-scan:${scanId}:image`;
+  }
+
   async registerFailure(
     cardUid: string,
     lastImage: string | null,
@@ -60,5 +64,22 @@ export class RfidRecognitionAttemptRepository {
       this.countKey(cardUid, direction),
       this.imageKey(cardUid, direction),
     );
+  }
+
+  async cacheExitScanImage(scanId: string, image: string): Promise<void> {
+    await this.redis.set(
+      this.exitScanImageKey(scanId),
+      image,
+      'EX',
+      FAILURE_WINDOW_SECONDS,
+    );
+  }
+
+  getExitScanImage(scanId: string): Promise<string | null> {
+    return this.redis.get(this.exitScanImageKey(scanId));
+  }
+
+  async clearExitScanImage(scanId: string): Promise<void> {
+    await this.redis.del(this.exitScanImageKey(scanId));
   }
 }

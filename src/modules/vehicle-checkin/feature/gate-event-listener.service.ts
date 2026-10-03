@@ -2,7 +2,6 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../../../mqtt/mqtt.service';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
 import { VehicleCheckinService } from './vehicle-checkin.service';
-import { GateMonitorGateway } from './gate-monitor.gateway';
 import { VEHICLE_CHECKIN_MQTT_TOPICS } from '../util/vehicle-checkin.constants';
 
 interface BarrierStatusPayload {
@@ -18,6 +17,7 @@ interface RfidScannedPayload {
 interface ManualOverridePayload {
   gate?: string;
   reason?: string;
+  requestId?: string;
 }
 
 @Injectable()
@@ -28,15 +28,21 @@ export class GateEventListenerService implements OnModuleInit {
     private readonly mqttService: MqttService,
     private readonly vehicleCheckinRepository: VehicleCheckinRepository,
     private readonly vehicleCheckinService: VehicleCheckinService,
-    private readonly gateMonitorGateway: GateMonitorGateway,
   ) {}
 
   onModuleInit(): void {
     this.mqttService.subscribe(
       VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_RFID,
-      (payload) => {
+      (payload, meta) => {
+        this.logger.log(
+          `[ENTRY RFID MQTT] raw=${meta.raw}; parsed=${JSON.stringify(payload)}`,
+        );
         const cardUid = (payload as RfidScannedPayload).cardUid;
-        if (!cardUid) return;
+        if (!cardUid) {
+          this.logger.warn('[ENTRY RFID MQTT] Thieu cardUid, bo qua su kien');
+          return;
+        }
+        this.logger.log(`[ENTRY RFID MQTT] cardUid=${cardUid}`);
         this.vehicleCheckinService
           .handleRfidScanned(cardUid)
           .catch((error: Error) =>
@@ -47,9 +53,16 @@ export class GateEventListenerService implements OnModuleInit {
 
     this.mqttService.subscribe(
       VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_RFID,
-      (payload) => {
+      (payload, meta) => {
+        this.logger.log(
+          `[EXIT RFID MQTT] raw=${meta.raw}; parsed=${JSON.stringify(payload)}`,
+        );
         const cardUid = (payload as RfidScannedPayload).cardUid;
-        if (!cardUid) return;
+        if (!cardUid) {
+          this.logger.warn('[EXIT RFID MQTT] Thieu cardUid, bo qua su kien');
+          return;
+        }
+        this.logger.log(`[EXIT RFID MQTT] cardUid=${cardUid}`);
         this.vehicleCheckinService
           .handleExitRfidScanned(cardUid)
           .catch((error: Error) =>
@@ -77,12 +90,48 @@ export class GateEventListenerService implements OnModuleInit {
       (payload) => {
         const { gate, reason } = payload as ManualOverridePayload;
         this.logger.warn(
-          `[MANUAL OVERRIDE] Nut khan cap cong ${gate ?? '?'} duoc bam (${reason ?? 'khong ro ly do'})`,
+          `[MANUAL OVERRIDE IGNORED] Topic cu duoc nhan tu cong ${gate ?? '?'} (${reason ?? 'khong ro ly do'}). Emergency button hien dung topic entry/exit emergency-scan.`,
         );
-        this.gateMonitorGateway.broadcastManualOverridePressed({
-          gate: gate ?? 'entry',
-          reason: reason ?? null,
-        });
+      },
+    );
+
+    this.mqttService.subscribe(
+      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_EMERGENCY_SCAN,
+      (payload, meta) => {
+        const { requestId, reason } = payload as ManualOverridePayload;
+        this.logger.log(
+          `[ENTRY EMERGENCY SCAN MQTT] raw=${meta.raw}; parsed=${JSON.stringify(payload)}`,
+        );
+        this.logger.warn(
+          `[ENTRY EMERGENCY SCAN] Nut emergency cong vao duoc bam (${reason ?? 'khong ro ly do'}, requestId=${requestId ?? '-'})`,
+        );
+        this.vehicleCheckinService
+          .handleEntryEmergencyScan(requestId)
+          .catch((error: Error) =>
+            this.logger.error(
+              `Loi xu ly emergency scan cong vao: ${error.message}`,
+            ),
+          );
+      },
+    );
+
+    this.mqttService.subscribe(
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_EMERGENCY_SCAN,
+      (payload, meta) => {
+        const { requestId, reason } = payload as ManualOverridePayload;
+        this.logger.log(
+          `[EXIT EMERGENCY SCAN MQTT] raw=${meta.raw}; parsed=${JSON.stringify(payload)}`,
+        );
+        this.logger.warn(
+          `[EXIT EMERGENCY SCAN] Nut emergency cong ra duoc bam (${reason ?? 'khong ro ly do'}, requestId=${requestId ?? '-'})`,
+        );
+        this.vehicleCheckinService
+          .handleExitEmergencyScan(requestId)
+          .catch((error: Error) =>
+            this.logger.error(
+              `Loi xu ly emergency scan cong ra: ${error.message}`,
+            ),
+          );
       },
     );
   }

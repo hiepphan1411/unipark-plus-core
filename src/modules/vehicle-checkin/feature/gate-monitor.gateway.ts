@@ -12,7 +12,6 @@ import { UserRole } from '../../auth/util/auth.constants';
 import {
   GateEntryAttemptPayload,
   GateExitAttemptPayload,
-  ManualOverridePressedPayload,
 } from '../dto/gate-monitor-event.dto';
 
 // Namespace phục vụ màn hình gộp checkin/checkout của bảo vệ (2 cột trái/phải theo cặp camera
@@ -42,14 +41,30 @@ export class GateMonitorGateway
     }
 
     this.sockets.add(client);
-    this.logger.log(`Gate monitor socket connected (role=${role})`);
+    this.logger.log(
+      `Gate monitor socket connected (role=${role}, socketCount=${this.sockets.size})`,
+    );
   }
 
   handleDisconnect(client: Socket): void {
     this.sockets.delete(client);
+    this.logger.log(
+      `Gate monitor socket disconnected (socketCount=${this.sockets.size})`,
+    );
   }
 
   broadcastEntryAttempt(payload: GateEntryAttemptPayload): void {
+    const socketCount = this.sockets.size;
+    const imageLength = payload.entryImage?.length ?? 0;
+    const logMessage =
+      `Broadcast gate:entry-attempt socketCount=${socketCount} ` +
+      `outcome=${payload.outcome} cardUid=${payload.cardUid ?? '-'} ` +
+      `hasImage=${imageLength > 0} imageLength=${imageLength}`;
+    if (socketCount === 0) {
+      this.logger.warn(logMessage);
+    } else {
+      this.logger.log(logMessage);
+    }
     for (const socket of this.sockets) {
       socket.emit('gate:entry-attempt', payload);
     }
@@ -58,14 +73,6 @@ export class GateMonitorGateway
   broadcastExitAttempt(payload: GateExitAttemptPayload): void {
     for (const socket of this.sockets) {
       socket.emit('gate:exit-attempt', payload);
-    }
-  }
-
-  broadcastManualOverridePressed(
-    payload: ManualOverridePressedPayload,
-  ): void {
-    for (const socket of this.sockets) {
-      socket.emit('gate:manual-override-pressed', payload);
     }
   }
 
