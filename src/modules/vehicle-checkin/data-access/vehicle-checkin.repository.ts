@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Vehicle } from './vehicle.entity';
 import { ParkingSession } from './parking-session.entity';
 import { RfidCard } from './rfid-card.entity';
@@ -154,6 +154,15 @@ export class VehicleCheckinRepository {
     });
   }
 
+  async updateExitConfirmedAt(
+    sessionId: string,
+    confirmedAt: Date,
+  ): Promise<void> {
+    await this.parkingSessionRepository.update(sessionId, {
+      exitConfirmedAt: confirmedAt,
+    });
+  }
+
   findCameraByType(type: CameraType): Promise<CameraConfig | null> {
     return this.cameraConfigRepository.findOne({ where: { type } });
   }
@@ -174,8 +183,34 @@ export class VehicleCheckinRepository {
   /** Phiên đang checked_in của đúng thẻ RFID này - dùng khi quẹt thẻ lúc RA để biết xe nào cần
    * checkout (khác findActiveSessionByVehicleId vốn tra theo vehicleId từ biển số gõ tay). */
   findActiveSessionByCardUid(cardUid: string): Promise<ParkingSession | null> {
+    // Thẻ từng đổi chủ / dữ liệu cũ có thể còn sót nhiều phiên mở - không ORDER BY thì Postgres
+    // trả dòng bất kỳ (thường là phiên cũ nhất của chủ trước) và lượt ra bị báo sai biển số
     return this.parkingSessionRepository.findOne({
       where: { cardUid, status: CheckinStatus.CHECKED_IN },
+      order: { entryTime: 'DESC' },
+    });
+  }
+
+  /** Phiên chưa kết thúc (kể cả chờ SePay) đang gắn với thẻ - dùng để chặn 1 thẻ 2 phiên. */
+  findOpenSessionByCardUid(cardUid: string): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository.findOne({
+      where: {
+        cardUid,
+        status: In([CheckinStatus.CHECKED_IN, CheckinStatus.AWAITING_PAYMENT]),
+      },
+      order: { entryTime: 'DESC' },
+    });
+  }
+
+  /**
+   * Xe còn nằm trong bãi: đang gửi + đã tính phí nhưng chờ khách vãng lai chuyển khoản (xe vẫn
+   * đứng ở cổng ra, barrier chưa mở).
+   */
+  countVehiclesInLot(): Promise<number> {
+    return this.parkingSessionRepository.count({
+      where: {
+        status: In([CheckinStatus.CHECKED_IN, CheckinStatus.AWAITING_PAYMENT]),
+      },
     });
   }
 

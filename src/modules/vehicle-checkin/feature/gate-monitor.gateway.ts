@@ -10,10 +10,13 @@ import type { Socket } from 'socket.io';
 import type { AccessTokenPayload } from '../../auth/feature/token.service';
 import { UserRole } from '../../auth/util/auth.constants';
 import {
+  GateBarrierClosedPayload,
   GateEntryAttemptPayload,
   GateExitAttemptPayload,
+  GateFlowEventPayload,
   ManualOverridePressedPayload,
 } from '../dto/gate-monitor-event.dto';
+import { ParkingSlotStatusDto } from '../dto/parking-slot.dto';
 
 // Namespace phục vụ màn hình gộp checkin/checkout của bảo vệ (2 cột trái/phải theo cặp camera
 // vào/ra của 1 gate) - broadcast cho MỌI client đang xem màn (không map theo userId) vì đây là
@@ -61,11 +64,27 @@ export class GateMonitorGateway
     }
   }
 
-  broadcastManualOverridePressed(
-    payload: ManualOverridePressedPayload,
-  ): void {
+  broadcastManualOverridePressed(payload: ManualOverridePressedPayload): void {
     for (const socket of this.sockets) {
       socket.emit('gate:manual-override-pressed', payload);
+    }
+  }
+
+  broadcastFlowEvent(payload: GateFlowEventPayload): void {
+    for (const socket of this.sockets) {
+      socket.emit('gate:flow-event', payload);
+    }
+  }
+
+  broadcastSlots(payload: ParkingSlotStatusDto): void {
+    for (const socket of this.sockets) {
+      socket.emit('gate:slots', payload);
+    }
+  }
+
+  broadcastBarrierClosed(payload: GateBarrierClosedPayload): void {
+    for (const socket of this.sockets) {
+      socket.emit('gate:barrier-closed', payload);
     }
   }
 

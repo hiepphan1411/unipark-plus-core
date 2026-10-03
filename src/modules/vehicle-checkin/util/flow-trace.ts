@@ -1,8 +1,11 @@
 /**
  * Các bước của 1 lượt vào/ra bãi. Service báo từng bước qua FlowTrace (tuỳ chọn) - cổng thật
- * không truyền, trang test luồng của dev truyền vào để vẽ tiến trình + log theo thời gian thực.
+ * gửi lên /ws/gate-monitor, trang test luồng của dev gửi lên /ws/dev-flow để vẽ tiến trình + log
+ * theo thời gian thực. CARD và BARRIER chỉ cổng thật mới có (trang dev không quẹt thẻ, không có
+ * barrier vật lý).
  */
 export type ParkingFlowStep =
+  | 'CARD'
   | 'AI'
   | 'MATCH'
   | 'SESSION'
@@ -11,7 +14,8 @@ export type ParkingFlowStep =
   | 'PAYMENT'
   | 'SAVE'
   | 'REPUTATION'
-  | 'NOTIFY';
+  | 'NOTIFY'
+  | 'BARRIER';
 
 export type FlowTraceLevel = 'info' | 'success' | 'warn' | 'error';
 

@@ -17,13 +17,13 @@
 #include <HTTPClient.h>
 
 // ===== Cau hinh mang/MQTT/Backend that =====
-const char *ssid = "Zang";
-const char *password = "giang888";
-const char *mqttServer = "172.20.10.2";
+const char *ssid = "LUMIERE COFFEE 1";
+const char *password = "Camonquykhach";
+const char *mqttServer = "broker.emqx.io"; // Phai khop voi MQTT_BROKER_URL ben backend (.env)
 const int mqttPort = 1883;
 // IP:port cua UniPark+ Core (NestJS) - dung de fetch cau hinh gate luc boot.
 // CAN CHINH DUNG IP may chay Core that (khong tu suy ra tu mqttServer).
-const char *backendBaseUrl = "http://172.20.10.2:3000";
+const char *backendBaseUrl = "http://192.168.230.31:3000";
 
 const unsigned long THOI_GIAN_CHO_WIFI_MS = 8000;
 const unsigned long CHU_KY_THU_LAI_MQTT_MS = 3000;

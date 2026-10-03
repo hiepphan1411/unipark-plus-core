@@ -4,6 +4,7 @@ import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.reposit
 import { VehicleCheckinService } from './vehicle-checkin.service';
 import { GateMonitorGateway } from './gate-monitor.gateway';
 import { VEHICLE_CHECKIN_MQTT_TOPICS } from '../util/vehicle-checkin.constants';
+import type { GateDirection } from '../dto/gate-monitor-event.dto';
 
 interface BarrierStatusPayload {
   sessionId?: string;
@@ -60,16 +61,13 @@ export class GateEventListenerService implements OnModuleInit {
       },
     );
 
-    this.mqttService.subscribe(
+    this.subscribeBarrierStatus(
       VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_STATUS,
-      (payload) => {
-        this.handleEntryBarrierStatus(payload as BarrierStatusPayload).catch(
-          (error: Error) =>
-            this.logger.error(
-              `Loi xu ly xac nhan dong barrier: ${error.message}`,
-            ),
-        );
-      },
+      'entry',
+    );
+    this.subscribeBarrierStatus(
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_STATUS,
+      'exit',
     );
 
     this.mqttService.subscribe(
@@ -87,7 +85,29 @@ export class GateEventListenerService implements OnModuleInit {
     );
   }
 
-  private async handleEntryBarrierStatus(
+  private subscribeBarrierStatus(
+    topic: string,
+    direction: GateDirection,
+  ): void {
+    this.mqttService.subscribe(topic, (payload) => {
+      this.handleBarrierStatus(
+        direction,
+        payload as BarrierStatusPayload,
+      ).catch((error: Error) =>
+        this.logger.error(
+          `Loi xu ly xac nhan dong barrier cong ${direction}: ${error.message}`,
+        ),
+      );
+    });
+  }
+
+  /**
+   * Firmware chỉ báo CLOSED sau khi HC-SR04 xác nhận xe đã qua hết - ghi lại mốc đó và báo màn
+   * giám sát để tô xong bước BARRIER. sessionId rỗng = barrier mở bằng nút khẩn cấp vật lý,
+   * không gắn với phiên nào nên bỏ qua.
+   */
+  private async handleBarrierStatus(
+    direction: GateDirection,
     payload: BarrierStatusPayload,
   ): Promise<void> {
     if (payload.state !== 'CLOSED' || !payload.sessionId) {
@@ -98,12 +118,24 @@ export class GateEventListenerService implements OnModuleInit {
       ? new Date(payload.timestamp)
       : new Date();
 
-    await this.vehicleCheckinRepository.updateEntryConfirmedAt(
-      payload.sessionId,
-      confirmedAt,
-    );
+    if (direction === 'entry') {
+      await this.vehicleCheckinRepository.updateEntryConfirmedAt(
+        payload.sessionId,
+        confirmedAt,
+      );
+    } else {
+      await this.vehicleCheckinRepository.updateExitConfirmedAt(
+        payload.sessionId,
+        confirmedAt,
+      );
+    }
+    this.gateMonitorGateway.broadcastBarrierClosed({
+      direction,
+      sessionId: payload.sessionId,
+      closedAt: confirmedAt.toISOString(),
+    });
     this.logger.log(
-      `Xac nhan da dong barrier cong vao cho session ${payload.sessionId}`,
+      `Xac nhan da dong barrier cong ${direction} cho session ${payload.sessionId}`,
     );
   }
 }

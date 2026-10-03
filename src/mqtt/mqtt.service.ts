@@ -34,9 +34,18 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     return this.client?.connected ?? false;
   }
 
-  publish(topic: string, payload: unknown): void {
-    // TODO: implement real publish logic per device protocol (RFID/camera/barrier)
-    this.client?.publish(topic, JSON.stringify(payload));
+  /**
+   * retain = broker giữ lại bản tin cuối của topic - thiết bị subscribe sau (vd ESP32 vừa khởi
+   * động lại) nhận được ngay trạng thái hiện tại thay vì chờ lần publish kế tiếp.
+   */
+  publish(
+    topic: string,
+    payload: unknown,
+    options: { retain?: boolean } = {},
+  ): void {
+    this.client?.publish(topic, JSON.stringify(payload), {
+      retain: options.retain ?? false,
+    });
   }
 
   subscribe(topic: string, handler: (payload: unknown) => void): void {
