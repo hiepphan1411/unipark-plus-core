@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { VehicleCheckinService } from './vehicle-checkin.service';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
@@ -10,6 +10,7 @@ import { CameraCaptureService } from './camera-capture.service';
 import { UserRepository } from '../../auth/data-access/user.repository';
 import { RfidRecognitionAttemptRepository } from '../data-access/rfid-recognition-attempt.repository';
 import { GateMonitorGateway } from './gate-monitor.gateway';
+import { ParkingSlotService } from './parking-slot.service';
 import { NotificationService } from '../../notification/feature/notification.service';
 import { NotificationType } from '../../notification/util/notification.constants';
 import { ReputationService } from '../../reputation/feature/reputation.service';
@@ -26,6 +27,11 @@ import {
 } from '../util/vehicle-checkin.constants';
 import { InsufficientBalanceException } from '../../payment/exceptions/insufficient-balance.exception';
 import { TransactionResponseDto } from '../../payment/dto/transaction-response.dto';
+
+// Đẩy số chỗ trống là việc phụ chạy nền - spec nghiệp vụ vào/ra chỉ cần nó không ném lỗi
+const parkingSlotService = {
+  publish: jest.fn().mockResolvedValue(undefined),
+};
 
 /** Phí trong ngày, không qua đêm. */
 function flatCharge(total: number): ParkingCharge {
@@ -80,7 +86,9 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
   let gateMonitorGateway: jest.Mocked<
     Pick<
       GateMonitorGateway,
-      'broadcastCheckoutPaymentConfirmed' | 'broadcastExitAttempt'
+      | 'broadcastCheckoutPaymentConfirmed'
+      | 'broadcastExitAttempt'
+      | 'broadcastFlowEvent'
     >
   >;
   let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
@@ -112,6 +120,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     gateMonitorGateway = {
       broadcastCheckoutPaymentConfirmed: jest.fn(),
       broadcastExitAttempt: jest.fn(),
+      broadcastFlowEvent: jest.fn(),
     };
     mqttService = { publish: jest.fn() };
     rfidRecognitionAttemptRepository = {
@@ -137,6 +146,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       pricingService as unknown as PricingService,
       notificationService as unknown as NotificationService,
       reputationService as unknown as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
     );
   });
 
@@ -254,7 +264,9 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       rfidRecognitionAttemptRepository.getExitScanImage,
     ).toHaveBeenCalledWith('scan-1');
     expect(session.exitImage).toBe('data:image/jpeg;base64,emergency-exit');
-    expect(rfidRecognitionAttemptRepository.getLastImage).not.toHaveBeenCalled();
+    expect(
+      rfidRecognitionAttemptRepository.getLastImage,
+    ).not.toHaveBeenCalled();
     expect(
       rfidRecognitionAttemptRepository.clearExitScanImage,
     ).toHaveBeenCalledWith('scan-1');
@@ -497,6 +509,7 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
       pricingService as unknown as PricingService,
       { send: jest.fn() } as unknown as NotificationService,
       reputationService as unknown as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
     );
   });
 
@@ -594,6 +607,7 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
       {} as PricingService,
       { send: jest.fn() } as unknown as NotificationService,
       { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
     );
   });
 
@@ -645,6 +659,11 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
     ).resolves.toBe(true);
 
     expect(session.status).toBe(CheckinStatus.CHECKED_OUT);
+    // Tiền về đủ mới là lúc cho xe ra - phải tự mở barrier cổng ra
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/exit/barrier/command',
+      expect.objectContaining({ action: 'OPEN', source: 'SEPAY_CONFIRMED' }),
+    );
     expect(
       gateMonitorGateway.broadcastCheckoutPaymentConfirmed,
     ).toHaveBeenCalledWith(
@@ -734,6 +753,7 @@ describe('VehicleCheckinService.handleExitEmergencyScan', () => {
       pricingService as unknown as PricingService,
       { send: jest.fn() } as unknown as NotificationService,
       { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
     );
   });
 
@@ -859,7 +879,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     Pick<RfidRecognitionAttemptRepository, 'registerFailure' | 'clear'>
   >;
   let gateMonitorGateway: jest.Mocked<
-    Pick<GateMonitorGateway, 'broadcastExitAttempt'>
+    Pick<GateMonitorGateway, 'broadcastExitAttempt' | 'broadcastFlowEvent'>
   >;
   let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
   let paymentService: jest.Mocked<
@@ -889,7 +909,10 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       registerFailure: jest.fn(),
       clear: jest.fn(),
     };
-    gateMonitorGateway = { broadcastExitAttempt: jest.fn() };
+    gateMonitorGateway = {
+      broadcastExitAttempt: jest.fn(),
+      broadcastFlowEvent: jest.fn(),
+    };
     mqttService = { publish: jest.fn() };
     paymentService = {
       hasActivePackage: jest.fn(),
@@ -927,6 +950,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       pricingService as unknown as PricingService,
       notificationService as unknown as NotificationService,
       reputationService as unknown as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
     );
   });
 
@@ -935,6 +959,10 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     await service.handleExitRfidScanned('KHONG_TON_TAI');
     expect(repo.findActiveSessionByCardUid).not.toHaveBeenCalled();
     expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/exit/barrier/command',
+      expect.objectContaining({ action: 'DENY', reason: 'CARD_NOT_FOUND' }),
+    );
   });
 
   it('thẻ hợp lệ nhưng không có phiên đang mở: dừng, không gọi camera', async () => {
@@ -942,6 +970,14 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     repo.findActiveSessionByCardUid.mockResolvedValue(null);
     await service.handleExitRfidScanned('RFID_STD_102');
     expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+    expect(gateMonitorGateway.broadcastFlowEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        direction: 'exit',
+        kind: 'step',
+        step: 'SESSION',
+        status: 'error',
+      }),
+    );
   });
 
   it('biển số AI đọc được KHÔNG khớp entryPlate của phiên: PLATE_MISMATCH, không đóng phiên', async () => {
@@ -999,7 +1035,164 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       expect.objectContaining({ action: 'OPEN', cardUid: 'RFID_STD_102' }),
     );
     expect(gateMonitorGateway.broadcastExitAttempt).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: 'MATCHED' }),
+      expect.objectContaining({
+        outcome: 'MATCHED',
+        session: expect.objectContaining({
+          feeToBePaid: 9000,
+          charge: expect.objectContaining({ baseFee: 9000 }),
+          coveredByPackage: false,
+          reputationPenalty: null,
+        }),
+      }),
+    );
+    // Tiến trình phát đủ các bước tính phí/uy tín/thông báo như trang test luồng
+    const steps = gateMonitorGateway.broadcastFlowEvent.mock.calls
+      .map(([event]) => event)
+      .filter((event) => event.kind === 'step')
+      .map((event) => event.step);
+    expect(steps).toEqual(
+      expect.arrayContaining([
+        'CARD',
+        'SESSION',
+        'AI',
+        'MATCH',
+        'PRICING',
+        'PACKAGE',
+        'PAYMENT',
+        'SAVE',
+        'REPUTATION',
+        'NOTIFY',
+        'BARRIER',
+      ]),
+    );
+  });
+});
+
+describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 1 xe', () => {
+  let service: VehicleCheckinService;
+  let repo: jest.Mocked<
+    Pick<
+      VehicleCheckinRepository,
+      | 'findActiveCardByUid'
+      | 'findOpenSessionByCardUid'
+      | 'findCurrentSessionByUserId'
+      | 'findVehiclesByUserId'
+      | 'findCameraByType'
+    >
+  >;
+  let cameraCaptureService: jest.Mocked<
+    Pick<CameraCaptureService, 'capturePhoto'>
+  >;
+  let gateMonitorGateway: jest.Mocked<
+    Pick<GateMonitorGateway, 'broadcastEntryAttempt' | 'broadcastFlowEvent'>
+  >;
+  let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
+
+  const card = Object.assign(new RfidCard(), {
+    cardUid: 'RFID_STD_102',
+    userId: 42,
+    isActive: true,
+  });
+  const parked = buildSession({
+    id: 'sess-9',
+    userId: 42,
+    entryPlate: '51H-123.45',
+  });
+
+  beforeEach(() => {
+    repo = {
+      findActiveCardByUid: jest.fn().mockResolvedValue(card),
+      findOpenSessionByCardUid: jest.fn().mockResolvedValue(null),
+      findCurrentSessionByUserId: jest.fn().mockResolvedValue(parked),
+      findVehiclesByUserId: jest.fn(),
+      findCameraByType: jest.fn(),
+    };
+    cameraCaptureService = { capturePhoto: jest.fn() };
+    gateMonitorGateway = {
+      broadcastEntryAttempt: jest.fn(),
+      broadcastFlowEvent: jest.fn(),
+    };
+    mqttService = { publish: jest.fn() };
+
+    service = new VehicleCheckinService(
+      mqttService as unknown as MqttService,
+      {} as AiRecognitionService,
+      cameraCaptureService as unknown as CameraCaptureService,
+      repo as unknown as VehicleCheckinRepository,
+      {
+        findById: jest.fn().mockResolvedValue({
+          id: 42,
+          fullName: 'A',
+          email: 'a@b.c',
+          phoneNumber: null,
+          isDelete: false,
+        }),
+      } as unknown as UserRepository,
+      { get: jest.fn() } as unknown as ConfigService,
+      {} as RfidRecognitionAttemptRepository,
+      gateMonitorGateway as unknown as GateMonitorGateway,
+      {} as PaymentService,
+      {} as PricingService,
+      { send: jest.fn() } as unknown as NotificationService,
+      {} as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
+    );
+  });
+
+  it('quẹt thẻ: không chụp ảnh, báo ALREADY_PARKED kèm phiên đang mở và DENY cho firmware', async () => {
+    await service.handleRfidScanned('RFID_STD_102');
+
+    expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+    expect(gateMonitorGateway.broadcastEntryAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'ALREADY_PARKED',
+        activeSession: expect.objectContaining({
+          id: 'sess-9',
+          entryPlate: '51H-123.45',
+        }),
+        blockedBy: 'ACCOUNT',
+      }),
+    );
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/entry/barrier/command',
+      expect.objectContaining({ action: 'DENY', reason: 'ALREADY_PARKED' }),
+    );
+    expect(mqttService.publish).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'OPEN' }),
+    );
+  });
+
+  it('bảo vệ xác nhận tay: ném ConflictException, không mở phiên', async () => {
+    await expect(
+      service.manualCheckinOverride({
+        cardUid: 'RFID_STD_102',
+        plate: '51H-123.45',
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(repo.findVehiclesByUserId).not.toHaveBeenCalled();
+    expect(mqttService.publish).not.toHaveBeenCalled();
+  });
+
+  it('thẻ còn phiên mở (của chủ thẻ trước) dù tài khoản hiện tại không có xe: vẫn chặn theo thẻ', async () => {
+    repo.findCurrentSessionByUserId.mockResolvedValue(null);
+    repo.findOpenSessionByCardUid.mockResolvedValue(
+      buildSession({ id: 'sess-old', userId: 3, entryPlate: '29-Y3036.58' }),
+    );
+
+    await service.handleRfidScanned('RFID_STD_102');
+
+    expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+    expect(gateMonitorGateway.broadcastEntryAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'ALREADY_PARKED',
+        blockedBy: 'CARD',
+        activeSession: expect.objectContaining({ id: 'sess-old' }),
+      }),
+    );
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/entry/barrier/command',
+      expect.objectContaining({ action: 'DENY' }),
     );
   });
 });
@@ -1030,6 +1223,7 @@ describe('VehicleCheckinService.getMyCurrentSession', () => {
       pricingService as unknown as PricingService,
       { send: jest.fn() } as unknown as NotificationService,
       { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
     );
   });
 

@@ -1,0 +1,855 @@
+/*
+ * UniPark+ — Sketch ESP32 điều khiển chính (cổng vào/ra) - BẢN V2
+ *
+ * Khác bản gốc (../sketch_sep6c.ino, giữ nguyên để đối chiếu):
+ * - Cổng RA chạy đúng quy trình như cổng VÀO: quẹt thẻ -> publish MQTT cho BE (BE chụp ảnh,
+ *   AI đọc biển, đối chiếu phiên, tính phí, trừ ví/gói, trừ uy tín, gửi thông báo) -> chờ lệnh
+ *   OPEN thật từ BE -> mở barrier -> HC-SR04 xác nhận xe đã qua hết -> tự đóng -> publish
+ *   CLOSED. Bản gốc mở barrier ngay khi quẹt thẻ, không chờ BE.
+ * - BE gửi DENY khi từ chối (thẻ lạ, AI không đọc được, biển không khớp, tài khoản đang có xe
+ *   trong bãi...) -> cổng về RẢNH ngay, khách quẹt lại được luôn thay vì chờ hết timeout.
+ * - Lệnh OPEN được nhận cả khi cổng đang RẢNH: bảo vệ xác nhận tay trên web (sau khi đã DENY)
+ *   hoặc khách vãng lai chuyển khoản SePay xong thì BE mới mở - không có lượt quẹt nào đang chờ.
+ * - Số chỗ trống/LED chỉ đổi SAU KHI barrier đóng (xe đã thật sự vào/ra), không đổi lúc quẹt.
+ * - Logic mở/đóng barrier dùng chung 1 bộ hàm cho cả 2 cổng, không còn delay() chặn loop().
+ * - Chân RFID cổng ra khớp mạch thật: SDA=GPIO17 (TX2), RST=GPIO16 (RX2); nút khẩn cấp cổng ra
+ *   chuyển sang nút BOOT (GPIO0). Gain anten MAX + tự khởi tạo lại đầu đọc khi mất kết nối.
+ * - Barrier quay chiều ngược lại: ĐÓNG = 180°, MỞ = 90° (sửa ở phần hằng số góc VAO_/RA_).
+ * - LED 4 số + LED ô đỗ hiển thị số chỗ của BE (MQTT retained unipark/parking/slots + GET
+ *   /vehicle-checkin/slots lúc boot) thay vì tự cộng trừ; chỉ tự đếm khi mất kết nối BE.
+ * - Nút khẩn cấp bắt theo cạnh nhấn (giữ nút/chân bị kéo LOW chỉ tính 1 lần) và đi theo giao
+ *   thức emergency-scan của BE (BE chụp camera + AI rồi gửi OPEN), không tự mở barrier nữa.
+ * - Mất WiFi/MQTT không còn chặn loop() (bản gốc chờ 8s mỗi vòng -> gần như không quét được thẻ).
+ */
+
+#include <SPI.h>
+#include <MFRC522.h>
+#include <ESP32Servo.h>
+#include <TM1637Display.h>
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <HTTPClient.h>
+
+// ===== Cau hinh mang/MQTT/Backend that =====
+const char *ssid = "PPH";
+const char *password = "14112004";
+const char *mqttServer = "broker.emqx.io"; // Phai khop voi MQTT_BROKER_URL ben backend (.env)
+const int mqttPort = 1883;
+// IP:port cua UniPark+ Core (NestJS) - dung de fetch cau hinh gate luc boot.
+// CAN CHINH DUNG IP may chay Core that (khong tu suy ra tu mqttServer).
+const char *backendBaseUrl = "http://192.168.43.17:3000";
+
+const unsigned long THOI_GIAN_CHO_WIFI_MS = 8000;
+const unsigned long CHU_KY_THU_LAI_MQTT_MS = 5000;
+const unsigned long CHU_KY_THU_LAI_WIFI_MS = 10000;
+const unsigned long CHU_KY_KIEM_TRA_RFID_MS = 5000;
+
+WiFiClient espClient;
+PubSubClient mqttClient(espClient);
+
+// ===== Topic MQTT (khop voi VEHICLE_CHECKIN_MQTT_TOPICS ben backend) =====
+const char *TOPIC_ENTRY_RFID = "unipark/gate/entry/rfid";
+const char *TOPIC_EXIT_RFID = "unipark/gate/exit/rfid";
+const char *TOPIC_ENTRY_BARRIER_COMMAND = "unipark/gate/entry/barrier/command";
+const char *TOPIC_EXIT_BARRIER_COMMAND = "unipark/gate/exit/barrier/command";
+const char *TOPIC_ENTRY_BARRIER_STATUS = "unipark/gate/entry/barrier/status";
+const char *TOPIC_EXIT_BARRIER_STATUS = "unipark/gate/exit/barrier/status";
+// Nut khan cap: BE chup camera + AI doc bien roi tu mo/dong phien va gui OPEN (khop
+// VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY/EXIT_EMERGENCY_SCAN ben backend)
+const char *TOPIC_ENTRY_EMERGENCY_SCAN = "unipark/gate/entry/emergency-scan";
+const char *TOPIC_EXIT_EMERGENCY_SCAN = "unipark/gate/exit/emergency-scan";
+const char *TOPIC_PARKING_SLOTS = "unipark/parking/slots"; // retained, BE phat moi khi xe vao/ra
+
+// Gia tri mac dinh/fallback - se duoc ghi de boi taiCauHinhTuBackend() luc boot neu fetch thanh
+// cong (GET {backendBaseUrl}/vehicle-checkin/gate-config). Dung chung cho ca 2 cong.
+unsigned long timeoutChoDuyetBeMs = 30000;      // toi da cho BE tra loi (BE phai goi camera + AI)
+unsigned long timeoutAnToanMoBarrierMs = 15000; // an toan: tu dong neu mo qua lau
+long nguongPhatHienXeCm = 15;                   // duoi nguong nay = co xe duoi cam bien
+unsigned long treDongBarrierSauKhiQuaMs = 5000; // cho them sau khi cam bien het bi che moi dong that
+
+unsigned long lanThuMqttCuoi = 0;
+
+#define SPI_SCK  18
+#define SPI_MISO 19
+#define SPI_MOSI 23
+
+// ===== RFID cổng vào/ra => dùng chung 1 bus SPI (SCK=18, MOSI=23, MISO=19) =====
+// Khop dung day dang noi tren mach (da xac nhan bang ban debug RFID): dau doc RA noi SDA vao TX2
+// (GPIO17), RST vao RX2 (GPIO16) - board la WROOM (khong PSRAM) nen 16/17 dung duoc. Neu SS khai
+// sai chan, SDA cua dau doc RA bi tha noi -> no "nghe" ca lenh gui cho dau doc VAO va tranh MISO
+// -> CA 2 dau doc deu khong doc duoc UID.
+#define SS_VAO  5
+#define RST_VAO 4
+#define SS_RA   17  // TX2
+#define RST_RA  16  // RX2
+MFRC522 rfidVao(SS_VAO, RST_VAO);
+MFRC522 rfidRa(SS_RA, RST_RA);
+
+// ===== Servo =====
+#define SERVO_VAO_PIN 13
+#define SERVO_RA_PIN  14
+Servo servoVao, servoRa;
+
+// Góc barrier — muốn đổi chiều quay chỉ cần sửa ở đây
+// (chiều cũ: DONG = 0, MO = 90)
+#define VAO_DONG 180
+#define VAO_MO    90
+#define RA_DONG  180
+#define RA_MO     90
+// Barrier mở ít nhất chừng này mới được đóng. Thời điểm đóng thật vẫn do HC-SR04 quyết định (xe
+// qua hết + trễ treDongBarrierSauKhiQuaMs) - hằng này chỉ chặn đóng sập ngay khi cảm biến nhiễu.
+#define THOI_GIAN_MO_BARRIER 1500  // ms
+
+// ===== Cảm biến siêu âm =====
+#define TRIG_VAO 27
+#define ECHO_VAO 34
+#define TRIG_RA  26
+#define ECHO_RA  35
+
+// ===== Màn hình TM1637 =====
+#define TM_CLK 32
+#define TM_DIO 33
+TM1637Display display(TM_CLK, TM_DIO);
+
+// ===== LED trạng thái 5 ô đậu xe (mô hình) =====
+const int SO_LED_O_DO = 5;
+const int ledPins[SO_LED_O_DO] = {25, 21, 22, 15, 2};
+
+// ===== Số chỗ - BE là nguồn chuẩn (MQTT retained unipark/parking/slots + GET /slots lúc boot) =====
+// Giá trị dưới chỉ là mặc định trước khi nhận được số của BE. Chỉ tự cộng/trừ khi chưa từng đồng
+// bộ hoặc đang mất MQTT - nếu vừa nhận số BE vừa tự trừ thì 1 xe bị trừ 2 lần.
+int tongSoCho = SO_LED_O_DO;
+int soXeTrongBai = 0;
+int soChoTrong = SO_LED_O_DO;
+bool daDongBoSoChoTuBe = false;
+
+// ===== Nut khan cap: 2 nut rieng cho cong vao (checkin) va cong ra (checkout) =====
+// Dung khi AI that bai qua 3 lan - nhan vien quan sat camera xac nhan bang mat roi bam nut de mo
+// barrier ngay tai cho, sau do nhap tay bien so tren web (/checkin|checkout/manual-override).
+#define BTN_KHAN_CAP_VAO 12 // GND + D12 (da noi san)
+// -1 = chua noi nut. GPIO16/17 da danh cho dau doc RA. KHONG dung GPIO0 (nut BOOT): chan nay noi
+// voi mach tu nap code (DTR/RTS) nen bi keo LOW khi mo Serial Monitor -> nut "tu nhan" lien tuc.
+// Muon co nut rieng cho cong ra: noi GPIO36 hoac GPIO39 + dien tro keo len 10k ve 3.3V (2 chan
+// nay khong co pull-up ben trong) roi doi -1 thanh so chan.
+#define BTN_KHAN_CAP_RA  -1
+const unsigned long CHU_KY_CHONG_DOI_PHIM_MS = 800; // chong doi phim giua 2 lan nhan
+
+struct NutNhan {
+  int pin;
+  bool dangGiu;              // da tinh lan nhan nay roi - phai nha ra moi tinh lan tiep theo
+  unsigned long lanNhanCuoi;
+};
+NutNhan nutKhanCapVao = {BTN_KHAN_CAP_VAO, false, 0};
+NutNhan nutKhanCapRa = {BTN_KHAN_CAP_RA, false, 0};
+
+
+// ===== Trang thai 1 cong (vao hoac ra) - 2 cong chay cung 1 may trang thai =====
+enum TrangThaiCong { CONG_RANH, CONG_CHO_DUYET, CONG_DANG_MO };
+
+struct Cong {
+  const char *ten;            // "CONG VAO" / "CONG RA" - chi de log
+  bool laCongVao;
+  Servo *servo;
+  int gocMo;
+  int gocDong;
+  int trigPin;
+  int echoPin;
+  const char *topicRfid;
+  const char *topicLenh;
+  const char *topicTrangThai;
+
+  TrangThaiCong trangThai;
+  String uidDangCho;          // the dang cho BE duyet - DENY chi ap dung dung the nay
+  String sessionIdDuocDuyet;  // "" = mo bang nut khan cap vat ly, khong gan phien nao
+  unsigned long thoiDiemBatDauChoDuyet;
+  unsigned long thoiDiemMoBarrier;
+  unsigned long thoiDiemBatDauXeRoiCamBien; // 0 = chua bat dau dem tre
+  bool servoDaMo;
+  bool xeDaVaoDuoiCamBien;
+};
+
+Cong congVao = {"CONG VAO", true, &servoVao, VAO_MO, VAO_DONG, TRIG_VAO, ECHO_VAO, TOPIC_ENTRY_RFID,
+                TOPIC_ENTRY_BARRIER_COMMAND, TOPIC_ENTRY_BARRIER_STATUS,
+                CONG_RANH, "", "", 0, 0, 0, false, false};
+Cong congRa = {"CONG RA", false, &servoRa, RA_MO, RA_DONG, TRIG_RA, ECHO_RA, TOPIC_EXIT_RFID,
+               TOPIC_EXIT_BARRIER_COMMAND, TOPIC_EXIT_BARRIER_STATUS,
+               CONG_RANH, "", "", 0, 0, 0, false, false};
+
+long docKhoangCach(int trigPin, int echoPin) {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+  long duration = pulseIn(echoPin, HIGH, 30000);
+  return duration * 0.034 / 2;
+}
+
+void guiMqtt(const char *topic, String payload) {
+  Serial.print("[MQTT gui] ");
+  Serial.print(topic);
+  Serial.print(" -> ");
+  Serial.println(payload);
+
+  if (mqttClient.connected()) {
+    mqttClient.publish(topic, payload.c_str());
+  } else {
+    Serial.println("CANH BAO: MQTT chua ket noi, khong gui duoc thong diep tren.");
+  }
+}
+
+// Trich gia tri string tu JSON phang dang {"key":"value",...} - du dung cho payload don gian
+// tu backend, khong can them thu vien ArduinoJson.
+String layGiaTriJson(const String &json, const String &key) {
+  String tim = "\"" + key + "\":\"";
+  int viTriBatDau = json.indexOf(tim);
+  if (viTriBatDau == -1) return "";
+  viTriBatDau += tim.length();
+  int viTriKetThuc = json.indexOf("\"", viTriBatDau);
+  if (viTriKetThuc == -1) return "";
+  return json.substring(viTriBatDau, viTriKetThuc);
+}
+
+// Trich gia tri so tu JSON phang dang {"key":123,...}. BE gui sessionId co the la so (id
+// bigint) hoac chuoi (uuid) nen layIdJson() thu ca 2 kieu.
+long layGiaTriSoJson(const String &json, const String &key) {
+  String tim = "\"" + key + "\":";
+  int viTriBatDau = json.indexOf(tim);
+  if (viTriBatDau == -1) return -1;
+  viTriBatDau += tim.length();
+  int viTriKetThuc = viTriBatDau;
+  while (viTriKetThuc < (int)json.length() &&
+         (isDigit(json[viTriKetThuc]) || json[viTriKetThuc] == '-')) {
+    viTriKetThuc++;
+  }
+  if (viTriKetThuc == viTriBatDau) return -1;
+  return json.substring(viTriBatDau, viTriKetThuc).toInt();
+}
+
+String layIdJson(const String &json, const String &key) {
+  String chuoi = layGiaTriJson(json, key);
+  if (chuoi.length() > 0) return chuoi;
+  long so = layGiaTriSoJson(json, key);
+  return so >= 0 ? String(so) : "";
+}
+
+// Goi 1 lan luc boot (sau khi WiFi da ket noi) de lay nguong/timeout tu backend thay vi hardcode.
+// Fetch loi thi giu gia tri mac dinh, khong chan qua trinh boot.
+void taiCauHinhTuBackend() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("Bo qua tai cau hinh gate: WiFi chua ket noi.");
+    return;
+  }
+
+  HTTPClient http;
+  String url = String(backendBaseUrl) + "/vehicle-checkin/gate-config";
+  Serial.print("Dang tai cau hinh gate tu: ");
+  Serial.println(url);
+
+  http.begin(url);
+  http.setTimeout(5000);
+  int maHttp = http.GET();
+
+  if (maHttp == 200) {
+    String body = http.getString();
+    long nguong = layGiaTriSoJson(body, "distanceThresholdCm");
+    long antoan = layGiaTriSoJson(body, "barrierSafetyTimeoutMs");
+    long choDuyet = layGiaTriSoJson(body, "waitForBackendTimeoutMs");
+    long treDong = layGiaTriSoJson(body, "barrierCloseDelayMs");
+
+    if (nguong > 0) nguongPhatHienXeCm = nguong;
+    if (antoan > 0) timeoutAnToanMoBarrierMs = (unsigned long)antoan;
+    if (choDuyet > 0) timeoutChoDuyetBeMs = (unsigned long)choDuyet;
+    if (treDong > 0) treDongBarrierSauKhiQuaMs = (unsigned long)treDong;
+
+    Serial.println("Da tai cau hinh gate tu backend:");
+    Serial.print("  nguongPhatHienXeCm = "); Serial.println(nguongPhatHienXeCm);
+    Serial.print("  timeoutAnToanMoBarrierMs = "); Serial.println(timeoutAnToanMoBarrierMs);
+    Serial.print("  timeoutChoDuyetBeMs = "); Serial.println(timeoutChoDuyetBeMs);
+    Serial.print("  treDongBarrierSauKhiQuaMs = "); Serial.println(treDongBarrierSauKhiQuaMs);
+  } else {
+    Serial.print("Khong tai duoc cau hinh gate (HTTP ");
+    Serial.print(maHttp);
+    Serial.println("), dung gia tri mac dinh/fallback hien tai.");
+  }
+
+  http.end();
+}
+
+void datVeRanh(Cong &cong) {
+  cong.trangThai = CONG_RANH;
+  cong.uidDangCho = "";
+  cong.sessionIdDuocDuyet = "";
+  cong.servoDaMo = false;
+  cong.xeDaVaoDuoiCamBien = false;
+  cong.thoiDiemBatDauXeRoiCamBien = 0;
+}
+
+// Lenh BE gui ve cho 1 cong: OPEN (cho xe qua) hoac DENY (tu choi luot quet dang cho).
+void xuLyLenhCong(Cong &cong, const String &noiDung) {
+  String action = layGiaTriJson(noiDung, "action");
+
+  if (action == "OPEN") {
+    // Nhan ca khi RANH: bao ve xac nhan tay tren web / khach vang lai vua chuyen khoan SePay xong
+    if (cong.trangThai == CONG_DANG_MO) {
+      Serial.print(cong.ten);
+      Serial.println(": dang mo cho xe khac, bo qua lenh OPEN");
+      return;
+    }
+    cong.sessionIdDuocDuyet = layIdJson(noiDung, "sessionId");
+    cong.trangThai = CONG_DANG_MO;
+    Serial.print(cong.ten);
+    Serial.print(": BE cho phep mo barrier, sessionId=");
+    Serial.println(cong.sessionIdDuocDuyet);
+    return;
+  }
+
+  if (action == "DENY") {
+    String cardUid = layGiaTriJson(noiDung, "cardUid");
+    // Chi huy dung luot dang cho - DENY tre cua 1 luot cu khong duoc huy luot quet moi
+    if (cong.trangThai == CONG_CHO_DUYET && cardUid == cong.uidDangCho) {
+      Serial.print(cong.ten);
+      Serial.print(": BE tu choi (");
+      Serial.print(layGiaTriJson(noiDung, "reason"));
+      Serial.println(") - ve trang thai RANH, khach co the quet lai");
+      datVeRanh(cong);
+    }
+  }
+}
+
+void xuLyTinNhanMqtt(char *topic, byte *payload, unsigned int length) {
+  String noiDung;
+  for (unsigned int i = 0; i < length; i++) noiDung += (char)payload[i];
+
+  Serial.print("[MQTT nhan] ");
+  Serial.print(topic);
+  Serial.print(" -> ");
+  Serial.println(noiDung);
+
+  String tenTopic = String(topic);
+  if (tenTopic == TOPIC_ENTRY_BARRIER_COMMAND) {
+    xuLyLenhCong(congVao, noiDung);
+  } else if (tenTopic == TOPIC_EXIT_BARRIER_COMMAND) {
+    xuLyLenhCong(congRa, noiDung);
+  } else if (tenTopic == TOPIC_PARKING_SLOTS) {
+    apDungSoChoTuBe(layGiaTriSoJson(noiDung, "totalSlots"),
+                    layGiaTriSoJson(noiDung, "occupiedSlots"),
+                    layGiaTriSoJson(noiDung, "availableSlots"));
+  }
+}
+
+void ketNoiWifi() {
+  Serial.print("Dang ket noi WiFi: ");
+  Serial.println(ssid);
+  WiFi.begin(ssid, password);
+  unsigned long batDau = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - batDau < THOI_GIAN_CHO_WIFI_MS) {
+    delay(300);
+    Serial.print(".");
+  }
+  Serial.println();
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.print("WiFi da ket noi, IP: ");
+    Serial.println(WiFi.localIP());
+  } else {
+    Serial.println("WiFi ket noi that bai, se thu lai trong loop().");
+  }
+}
+
+// Trong loop() KHONG duoc cho WiFi kieu while/delay: moi lan mat WiFi se chan loop() 8s, dau doc
+// RFID gan nhu khong duoc quet nen quet the "khong an". Chi goi reconnect roi di tiep.
+unsigned long lanThuWifiCuoi = 0;
+void dambaoWifiKetNoi() {
+  if (WiFi.status() == WL_CONNECTED) return;
+  if (millis() - lanThuWifiCuoi < CHU_KY_THU_LAI_WIFI_MS) return;
+  lanThuWifiCuoi = millis();
+  Serial.println("WiFi dang mat ket noi - thu ket noi lai (khong chan loop)");
+  WiFi.reconnect();
+}
+
+void dambaoMqttKetNoi() {
+  if (mqttClient.connected()) return;
+  if (WiFi.status() != WL_CONNECTED) return; // chua co WiFi thi connect chi ton thoi gian cho
+  if (millis() - lanThuMqttCuoi < CHU_KY_THU_LAI_MQTT_MS) return;
+  lanThuMqttCuoi = millis();
+
+  Serial.print("Dang ket noi MQTT broker ");
+  Serial.print(mqttServer);
+  String clientId = "unipark-esp32-" + String(random(0xffff), HEX);
+  if (mqttClient.connect(clientId.c_str())) {
+    Serial.println(" -> thanh cong.");
+    mqttClient.subscribe(TOPIC_ENTRY_BARRIER_COMMAND);
+    mqttClient.subscribe(TOPIC_EXIT_BARRIER_COMMAND);
+    mqttClient.subscribe(TOPIC_PARKING_SLOTS); // retained -> nhan ngay so cho hien tai
+  } else {
+    Serial.print(" -> that bai, rc=");
+    Serial.println(mqttClient.state());
+  }
+}
+
+String docUID(MFRC522 &rfid) {
+  String uid = "";
+  for (byte i = 0; i < rfid.uid.size; i++) {
+    if (rfid.uid.uidByte[i] < 0x10) uid += "0";
+    uid += String(rfid.uid.uidByte[i], HEX);
+  }
+  uid.toUpperCase();
+  return uid;
+}
+
+void inPinMapping() {
+  Serial.println("Pin mapping RFID/ESP32:");
+  Serial.print("CONG VAO: SS=");
+  Serial.print(SS_VAO);
+  Serial.print(", RST=");
+  Serial.println(RST_VAO);
+  Serial.print("CONG RA: SS=");
+  Serial.print(SS_RA);
+  Serial.print(", RST=");
+  Serial.println(RST_RA);
+  Serial.print("SPI: SCK=");
+  Serial.print(SPI_SCK);
+  Serial.print(", MISO=");
+  Serial.print(SPI_MISO);
+  Serial.print(", MOSI=");
+  Serial.println(SPI_MOSI);
+}
+
+void boChonTatCaRfid() {
+  digitalWrite(SS_VAO, HIGH);
+  digitalWrite(SS_RA, HIGH);
+  delayMicroseconds(5);
+}
+
+// Version hop le gom ca chip clone pho bien (0x88/0x18/0x82/0xB2/0x12) - van doc the binh thuong.
+bool versionRfidHopLe(byte v) {
+  return v == 0x88 || v == 0x18 || v == 0x82 || v == 0xB2 || v == 0x90 || v == 0x91 ||
+         v == 0x92 || v == 0x12;
+}
+
+// Thu vien MFRC522 tu keo SS xuong/len trong moi lan doc ghi thanh ghi - khong tu dieu khien SS
+// bang tay o day (lam vay de lech trang thai SS giua 2 dau doc chung bus).
+byte inPhienBanRfid(const char *label, MFRC522 &rfid, int ssPin) {
+  boChonTatCaRfid();
+  byte version = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+
+  Serial.print("RFID ");
+  Serial.print(label);
+  Serial.print(" version: 0x");
+  if (version < 0x10) Serial.print("0");
+  Serial.println(version, HEX);
+
+  if (!versionRfidHopLe(version)) {
+    Serial.print("CANH BAO: RFID ");
+    Serial.print(label);
+    Serial.println(" khong phan hoi hop le.");
+    Serial.print("Kiem tra day SDA/SS=");
+    Serial.print(ssPin);
+    Serial.println(", SCK=18, MOSI=23, MISO=19, RST, 3.3V, GND.");
+  }
+
+  return version;
+}
+
+String inThongTinThe(const char *label, MFRC522 &rfid) {
+  String uid = docUID(rfid);
+  MFRC522::PICC_Type loaiThe = rfid.PICC_GetType(rfid.uid.sak);
+
+  Serial.print("RFID phat hien the tai ");
+  Serial.println(label);
+  Serial.print("ID the / UID: ");
+  Serial.println(uid);
+  Serial.print("Loai the: ");
+  Serial.println(rfid.PICC_GetTypeName(loaiThe));
+
+  return uid;
+}
+
+void khoiTaoBusRfid() {
+  pinMode(SS_VAO, OUTPUT);
+  pinMode(SS_RA, OUTPUT);
+  pinMode(RST_VAO, OUTPUT);
+  pinMode(RST_RA, OUTPUT);
+
+  digitalWrite(SS_VAO, HIGH);
+  digitalWrite(SS_RA, HIGH);
+  digitalWrite(RST_VAO, HIGH);
+  digitalWrite(RST_RA, HIGH);
+
+  SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);
+  delay(50);
+}
+
+void khoiTaoDauDocRfid(const char *label, MFRC522 &rfid, int ssPin) {
+  boChonTatCaRfid();
+  rfid.PCD_Init();
+  delay(50);
+  rfid.PCD_AntennaOn();
+  // Module clone (version 0x18/0x82/0x88...) bat song yeu o gain mac dinh - de MAX moi doc on dinh
+  rfid.PCD_SetAntennaGain(MFRC522::RxGain_max);
+  inPhienBanRfid(label, rfid, ssPin);
+}
+
+bool coTinHieuTheRfid(MFRC522 &rfid) {
+  boChonTatCaRfid();
+  return rfid.PICC_IsNewCardPresent();
+}
+
+// Day RFID long/chap chon (hoac nhieu tu servo) lam dau doc mat cau hinh - cu 5s kiem tra
+// VersionReg, loi thi khoi tao lai thay vi im lang khong doc duoc the cho toi luc reset board.
+void kiemTraSucKhoeRfid() {
+  static unsigned long lanKiemTraCuoi = 0;
+  if (millis() - lanKiemTraCuoi < CHU_KY_KIEM_TRA_RFID_MS) return;
+  lanKiemTraCuoi = millis();
+
+  boChonTatCaRfid();
+  if (!versionRfidHopLe(rfidVao.PCD_ReadRegister(MFRC522::VersionReg))) {
+    Serial.println("RFID CONG VAO mat ket noi - khoi tao lai");
+    khoiTaoDauDocRfid("CONG VAO", rfidVao, SS_VAO);
+  }
+  if (!versionRfidHopLe(rfidRa.PCD_ReadRegister(MFRC522::VersionReg))) {
+    Serial.println("RFID CONG RA mat ket noi - khoi tao lai");
+    khoiTaoDauDocRfid("CONG RA", rfidRa, SS_RA);
+  }
+}
+
+// LED 4 so = so cho trong; LED o do sang theo so xe trong bai (toi da SO_LED_O_DO den).
+void capNhatHienThiSoCho() {
+  display.showNumberDec(constrain(soChoTrong, 0, 9999), false);
+  for (int i = 0; i < SO_LED_O_DO; i++) {
+    digitalWrite(ledPins[i], i < soXeTrongBai ? HIGH : LOW);
+  }
+}
+
+void apDungSoChoTuBe(long tong, long soXe, long trong) {
+  if (tong < 0 || soXe < 0 || trong < 0) {
+    Serial.println("Ban tin so cho tu BE thieu truong, bo qua");
+    return;
+  }
+  bool doi = !daDongBoSoChoTuBe || tong != tongSoCho || soXe != soXeTrongBai ||
+             trong != soChoTrong;
+  tongSoCho = tong;
+  soXeTrongBai = soXe;
+  soChoTrong = trong;
+  daDongBoSoChoTuBe = true;
+  capNhatHienThiSoCho();
+  if (doi) {
+    Serial.print("Dong bo so cho tu BE: trong ");
+    Serial.print(soChoTrong);
+    Serial.print("/");
+    Serial.print(tongSoCho);
+    Serial.print(" (xe trong bai: ");
+    Serial.print(soXeTrongBai);
+    Serial.println(")");
+  }
+}
+
+// BE dang day so cho thi KHONG tu cong/tru - BE da tinh xe nay luc mo/dong phien va se gui so moi.
+bool dangDongBoVoiBe() {
+  return daDongBoSoChoTuBe && mqttClient.connected();
+}
+
+// Barrier vua dong sau khi xe qua. Chi tu dem khi mat ket noi BE (vd mo bang nut khan cap luc
+// rot mang) - co mang lai thi ban tin retained/30s cua BE se ghi de ve so dung.
+void ghiNhanXeQuaCong(bool laCongVao) {
+  if (dangDongBoVoiBe()) {
+    Serial.println("So cho do BE cap nhat (MQTT unipark/parking/slots)");
+    return;
+  }
+  soXeTrongBai = constrain(soXeTrongBai + (laCongVao ? 1 : -1), 0, tongSoCho);
+  soChoTrong = tongSoCho - soXeTrongBai;
+  capNhatHienThiSoCho();
+  Serial.print("Mat ket noi BE - tu dem so cho trong: ");
+  Serial.println(soChoTrong);
+}
+
+// Lay so cho 1 lan luc boot - phong khi broker lam rot ban tin retained.
+void taiSoChoTuBackend() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  HTTPClient http;
+  http.begin(String(backendBaseUrl) + "/vehicle-checkin/slots");
+  http.setTimeout(5000);
+  int maHttp = http.GET();
+  if (maHttp == 200) {
+    String body = http.getString();
+    apDungSoChoTuBe(layGiaTriSoJson(body, "totalSlots"), layGiaTriSoJson(body, "occupiedSlots"),
+                    layGiaTriSoJson(body, "availableSlots"));
+  } else {
+    Serial.print("Khong tai duoc so cho tu BE (HTTP ");
+    Serial.print(maHttp);
+    Serial.println(") - cho ban tin MQTT");
+  }
+  http.end();
+}
+
+// Buoc 1: chi xin BE cho phep, KHONG tu mo barrier. Dung chung cho quet the that, lenh debug
+// Serial va ca 2 cong.
+void batDauChoDuyet(Cong &cong, const String &uid) {
+  if (cong.trangThai != CONG_RANH) {
+    Serial.print(cong.ten);
+    Serial.println(" dang ban, bo qua luot quet nay.");
+    return;
+  }
+  // Cong vao: bai day thi tu choi ngay tai cho. Cong ra luon hoi BE - bo dem cuc bo co the lech
+  // (vd ESP32 vua khoi dong lai trong khi bai van con xe) nen khong dung no de chan xe ra.
+  if (cong.laCongVao && soChoTrong <= 0) {
+    Serial.println("Bai da day, tu choi ngay khong can hoi BE");
+    return;
+  }
+
+  cong.trangThai = CONG_CHO_DUYET;
+  cong.uidDangCho = uid;
+  cong.thoiDiemBatDauChoDuyet = millis();
+  guiMqtt(cong.topicRfid, "{\"cardUid\":\"" + uid + "\"}");
+}
+
+// Buoc 2 (goi lien tuc trong loop() khi cong DANG_MO): mo barrier 1 lan, doi HC-SR04 xac nhan
+// xe da qua het roi moi dong - khong dung delay() cung.
+void xuLyCongDangMo(Cong &cong) {
+  if (!cong.servoDaMo) {
+    cong.servo->write(cong.gocMo);
+    cong.servoDaMo = true;
+    cong.xeDaVaoDuoiCamBien = false;
+    cong.thoiDiemBatDauXeRoiCamBien = 0;
+    cong.thoiDiemMoBarrier = millis();
+    Serial.print("Barrier ");
+    Serial.print(cong.ten);
+    Serial.println(": MO");
+  }
+
+  long khoangCach = docKhoangCach(cong.trigPin, cong.echoPin);
+
+  if (!cong.xeDaVaoDuoiCamBien && khoangCach > 0 && khoangCach < nguongPhatHienXeCm) {
+    cong.xeDaVaoDuoiCamBien = true;
+    Serial.print("HC-SR04 ");
+    Serial.print(cong.ten);
+    Serial.println(": phat hien xe duoi cam bien");
+  }
+
+  bool dangHetBiChe =
+      cong.xeDaVaoDuoiCamBien && (khoangCach == 0 || khoangCach >= nguongPhatHienXeCm);
+
+  if (dangHetBiChe) {
+    if (cong.thoiDiemBatDauXeRoiCamBien == 0) {
+      cong.thoiDiemBatDauXeRoiCamBien = millis();
+      Serial.print("HC-SR04 ");
+      Serial.print(cong.ten);
+      Serial.println(": het bi che, bat dau dem tre truoc khi dong");
+    }
+  } else if (cong.thoiDiemBatDauXeRoiCamBien != 0) {
+    Serial.print("HC-SR04 ");
+    Serial.print(cong.ten);
+    Serial.println(": lai phat hien vat can, huy dem tre");
+    cong.thoiDiemBatDauXeRoiCamBien = 0;
+  }
+
+  bool duTreSauKhiQua =
+      cong.thoiDiemBatDauXeRoiCamBien != 0 &&
+      millis() - cong.thoiDiemBatDauXeRoiCamBien >= treDongBarrierSauKhiQuaMs;
+  bool quaThoiGianAnToan = millis() - cong.thoiDiemMoBarrier > timeoutAnToanMoBarrierMs;
+
+  bool duThoiGianMoToiThieu = millis() - cong.thoiDiemMoBarrier >= THOI_GIAN_MO_BARRIER;
+
+  if ((!duTreSauKhiQua && !quaThoiGianAnToan) || !duThoiGianMoToiThieu) {
+    return;
+  }
+
+  cong.servo->write(cong.gocDong);
+  Serial.print(cong.ten);
+  Serial.println(quaThoiGianAnToan && !duTreSauKhiQua
+                      ? ": CANH BAO dong barrier do qua thoi gian an toan"
+                      : ": da du tre sau khi xe qua, dong barrier");
+
+  ghiNhanXeQuaCong(cong.laCongVao);
+
+  // BE bo qua sessionId rong (mo bang nut khan cap) - van gui de log phia BE thay barrier da dong
+  guiMqtt(cong.topicTrangThai,
+          "{\"sessionId\":\"" + cong.sessionIdDuocDuyet + "\",\"state\":\"CLOSED\"}");
+
+  datVeRanh(cong);
+}
+
+// Chay 1 vong cua may trang thai cho 1 cong: het han cho BE -> RANH, duoc duyet -> mo/dong.
+void capNhatCong(Cong &cong) {
+  if (cong.trangThai == CONG_CHO_DUYET &&
+      millis() - cong.thoiDiemBatDauChoDuyet > timeoutChoDuyetBeMs) {
+    Serial.print(cong.ten);
+    Serial.println(": qua thoi gian cho BE phan hoi - huy yeu cau");
+    datVeRanh(cong);
+  }
+
+  if (cong.trangThai == CONG_DANG_MO) {
+    xuLyCongDangMo(cong);
+  }
+}
+
+// Doc 1 dau doc RFID: chi nhan the moi khi cong dang RANH (dang cho BE/dang mo thi bo qua).
+void quetTheCong(Cong &cong, MFRC522 &rfid) {
+  if (cong.trangThai != CONG_RANH || !coTinHieuTheRfid(rfid)) {
+    return;
+  }
+
+  if (!rfid.PICC_ReadCardSerial()) {
+    Serial.print("RFID phat hien the tai ");
+    Serial.print(cong.ten);
+    Serial.println(" nhung khong doc duoc UID");
+  } else {
+    String uid = inThongTinThe(cong.ten, rfid);
+    batDauChoDuyet(cong, uid);
+  }
+
+  rfid.PICC_HaltA();
+  rfid.PCD_StopCrypto1();
+}
+
+// Nut khan cap (khach khong co the / the loi): KHONG tu mo barrier - nho BE chup camera + AI doc
+// bien so, BE tu mo phien (vao) hoac tinh phi + dong phien (ra) roi gui OPEN. AI that bai thi
+// man giam sat hien canh bao de bao ve xu ly tay tren web.
+// Bat theo CANH NHAN (nha -> nhan), khong theo muc: giu nut hoac chan bi keo LOW lien tuc chi tinh
+// 1 lan, tranh barrier bi mo lai lien tuc.
+void xuLyNutKhanCap(Cong &cong, NutNhan &nut, const char *gate) {
+  if (nut.pin < 0) return;
+
+  if (digitalRead(nut.pin) != LOW) {
+    nut.dangGiu = false;
+    return;
+  }
+  if (nut.dangGiu || millis() - nut.lanNhanCuoi <= CHU_KY_CHONG_DOI_PHIM_MS) {
+    return;
+  }
+  nut.dangGiu = true;
+  nut.lanNhanCuoi = millis();
+
+  Serial.print(">>> NUT KHAN CAP ");
+  Serial.print(cong.ten);
+  Serial.println(" - yeu cau BE chup camera + AI doc bien so");
+
+  if (cong.trangThai != CONG_RANH) {
+    Serial.println("Cong dang ban (dang cho BE / dang mo), bo qua lan nhan nay.");
+    return;
+  }
+  if (cong.laCongVao && soChoTrong <= 0) {
+    Serial.println("Bai da day, tu choi emergency scan cong vao.");
+    return;
+  }
+
+  String requestId = String(cong.laCongVao ? "ENTRY_EMERGENCY_" : "EXIT_EMERGENCY_") +
+                     String(millis());
+  // Cho BE nhu 1 luot quet the (khong co UID) - BE khong gui DENY cho emergency scan nen het
+  // timeoutChoDuyetBeMs ma chua co OPEN thi cong tu ve RANH
+  cong.trangThai = CONG_CHO_DUYET;
+  cong.uidDangCho = "";
+  cong.thoiDiemBatDauChoDuyet = millis();
+  guiMqtt(cong.laCongVao ? TOPIC_ENTRY_EMERGENCY_SCAN : TOPIC_EXIT_EMERGENCY_SCAN,
+          String("{\"reason\":\"emergency_button\",\"gate\":\"") + gate +
+              "\",\"requestId\":\"" + requestId + "\",\"cardUid\":null}");
+}
+
+void inHuongDanDebugSerial() {
+  Serial.println("Lenh debug Serial:");
+  Serial.println("  v = gia lap quet RFID CONG VAO (cho lenh OPEN/DENY that tu BE qua MQTT)");
+  Serial.println("  r = gia lap quet RFID CONG RA  (cho lenh OPEN/DENY that tu BE qua MQTT)");
+  Serial.println("  p = in lai pin mapping va version 2 dau doc RFID");
+  Serial.println("  s = in trang thai 2 cong va so cho trong");
+}
+
+const char *tenTrangThai(TrangThaiCong trangThai) {
+  switch (trangThai) {
+    case CONG_RANH: return "RANH";
+    case CONG_CHO_DUYET: return "CHO_DUYET";
+    case CONG_DANG_MO: return "DANG_MO";
+  }
+  return "?";
+}
+
+void xuLyLenhSerialDebug() {
+  while (Serial.available() > 0) {
+    char lenh = Serial.read();
+    if (lenh == '\n' || lenh == '\r' || lenh == ' ') {
+      continue;
+    }
+
+    if (lenh == 'v' || lenh == 'V') {
+      Serial.println("DEBUG: gia lap RFID CONG VAO");
+      batDauChoDuyet(congVao, "DEBUG_VAO");
+    } else if (lenh == 'r' || lenh == 'R') {
+      Serial.println("DEBUG: gia lap RFID CONG RA");
+      batDauChoDuyet(congRa, "DEBUG_RA");
+    } else if (lenh == 'p' || lenh == 'P') {
+      inPinMapping();
+      inPhienBanRfid("CONG VAO", rfidVao, SS_VAO);
+      inPhienBanRfid("CONG RA", rfidRa, SS_RA);
+    } else if (lenh == 's' || lenh == 'S') {
+      Serial.print("CONG VAO: ");
+      Serial.print(tenTrangThai(congVao.trangThai));
+      Serial.print(" | CONG RA: ");
+      Serial.print(tenTrangThai(congRa.trangThai));
+      Serial.print(" | Cho trong: ");
+      Serial.print(soChoTrong);
+      Serial.print("/");
+      Serial.print(tongSoCho);
+      Serial.println(dangDongBoVoiBe() ? " (dong bo BE)" : " (tu dem - chua dong bo BE)");
+    } else {
+      Serial.println("Lenh debug khong hop le. Dung v, r, p hoac s.");
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  Serial.println("UniPark+ ESP32 dieu khien chinh (v2) bat dau");
+  inPinMapping();
+
+  khoiTaoBusRfid();
+  khoiTaoDauDocRfid("CONG VAO", rfidVao, SS_VAO);
+  khoiTaoDauDocRfid("CONG RA", rfidRa, SS_RA);
+  Serial.println("2 dau doc RFID da san sang - mo Serial Monitor 115200 de xem log");
+  inHuongDanDebugSerial();
+
+  servoVao.attach(SERVO_VAO_PIN);
+  servoRa.attach(SERVO_RA_PIN);
+  servoVao.write(VAO_DONG);
+  servoRa.write(RA_DONG);
+
+  pinMode(TRIG_VAO, OUTPUT); pinMode(ECHO_VAO, INPUT);
+  pinMode(TRIG_RA, OUTPUT);  pinMode(ECHO_RA, INPUT);
+  pinMode(BTN_KHAN_CAP_VAO, INPUT_PULLUP);
+  if (BTN_KHAN_CAP_RA >= 0) pinMode(BTN_KHAN_CAP_RA, INPUT);
+  // Luc cap nguon ma chan nut dang LOW (bi giu/chap) thi coi nhu "dang giu" - khong tu kich
+  nutKhanCapVao.dangGiu = digitalRead(BTN_KHAN_CAP_VAO) == LOW;
+  if (BTN_KHAN_CAP_RA >= 0) nutKhanCapRa.dangGiu = digitalRead(BTN_KHAN_CAP_RA) == LOW;
+
+  for (int i = 0; i < SO_LED_O_DO; i++) {
+    pinMode(ledPins[i], OUTPUT);
+  }
+
+  display.setBrightness(5);
+  capNhatHienThiSoCho();
+
+  randomSeed(analogRead(0));
+  ketNoiWifi();
+  taiCauHinhTuBackend();
+  taiSoChoTuBackend();
+  mqttClient.setServer(mqttServer, mqttPort);
+  // Mac dinh 15s - broker khong toi duoc thi moi lan thu connect chan loop() rat lau
+  mqttClient.setSocketTimeout(2);
+  mqttClient.setCallback(xuLyTinNhanMqtt);
+}
+
+void loop() {
+  dambaoWifiKetNoi();
+  dambaoMqttKetNoi();
+  kiemTraSucKhoeRfid();
+  mqttClient.loop(); // lenh OPEN/DENY tu BE duoc xu ly trong xuLyTinNhanMqtt()
+
+  xuLyLenhSerialDebug();
+
+  quetTheCong(congVao, rfidVao);
+  quetTheCong(congRa, rfidRa);
+
+  xuLyNutKhanCap(congVao, nutKhanCapVao, "entry");
+  xuLyNutKhanCap(congRa, nutKhanCapRa, "exit");
+
+  capNhatCong(congVao);
+  capNhatCong(congRa);
+}

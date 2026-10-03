@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -13,6 +14,13 @@ import {
 import { Vehicle } from './vehicle.entity';
 import { ServicePackage } from '../../payment/data-access/service-package.entity';
 
+// 1 thẻ chỉ được 1 phiên chưa kết thúc - khoá ở DB để 2 lượt quẹt gần như cùng lúc (2 request
+// song song cùng qua bước kiểm tra trong code) cũng không tạo được phiên thứ 2. Tạo bằng migration
+// AddOneOpenSessionPerCardIndex1770000000023; khai ở đây để synchronize của dev không xoá mất.
+@Index('UQ_parking_sessions_open_card_uid', ['cardUid'], {
+  unique: true,
+  where: `card_uid IS NOT NULL AND status IN ('checked_in', 'awaiting_payment')`,
+})
 @Entity('parking_sessions')
 export class ParkingSession {
   @PrimaryGeneratedColumn('uuid')
@@ -101,6 +109,10 @@ export class ParkingSession {
 
   @Column({ name: 'entry_confirmed_at', type: 'timestamptz', nullable: true })
   entryConfirmedAt?: Date | null;
+
+  // Lúc firmware báo barrier cổng ra đã đóng sau khi xe qua hết (HC-SR04) - đối xứng entryConfirmedAt
+  @Column({ name: 'exit_confirmed_at', type: 'timestamptz', nullable: true })
+  exitConfirmedAt?: Date | null;
 
   @ManyToOne(() => Vehicle, (vehicle) => vehicle.parkingSessions, {
     onDelete: 'CASCADE',

@@ -3,6 +3,7 @@
 // socket, dùng chung giữa backend (feature/gate-monitor.gateway.ts) và tài liệu cho frontend.
 
 import { CheckoutPaymentMethod } from '../util/vehicle-checkin.constants';
+import type { DevFlowEvent } from './dev-parking-flow.dto';
 
 export interface GateMonitorCardOwner {
   id: number;
@@ -20,7 +21,9 @@ export interface GateEntryAttemptSessionInfo {
 export type GateEntryAttemptOutcome =
   | 'MATCHED'
   | 'AI_LOW_CONFIDENCE'
-  | 'PLATE_MISMATCH';
+  | 'PLATE_MISMATCH'
+  // Chủ thẻ đang có 1 xe khác chưa ra khỏi bãi - từ chối, màn giám sát bật popup cảnh báo.
+  | 'ALREADY_PARKED';
 
 export interface GateEntryAttemptPayload {
   cardUid: string | null;
@@ -33,6 +36,11 @@ export interface GateEntryAttemptPayload {
   requiresEmergency: boolean;
   cardOwner: GateMonitorCardOwner | null;
   session?: GateEntryAttemptSessionInfo;
+  // Chỉ có khi outcome = ALREADY_PARKED: phiên đang mở khiến lượt vào này bị chặn.
+  activeSession?: GateEntryAttemptSessionInfo;
+  // CARD = chính thẻ này còn phiên chưa đóng (kể cả phiên của chủ thẻ trước);
+  // ACCOUNT = tài khoản chủ thẻ đang có xe khác trong bãi.
+  blockedBy?: 'CARD' | 'ACCOUNT';
   // Chưa dùng ở frontend v1 (chỉ có đúng 1 gate thật) - để sẵn cho lúc cần room WebSocket theo
   // từng gate khi có gate thứ 2.
   gateId?: string;
@@ -56,6 +64,12 @@ export interface GateExitAttemptSessionInfo {
     isOvernight: boolean;
     total: number;
   };
+  // Điểm uy tín bị trừ khi gửi qua đêm (null = không trừ)
+  reputationPenalty?: {
+    points: number;
+    pointsBefore: number;
+    pointsAfter: number;
+  } | null;
 }
 
 export type GateExitAttemptOutcome =
@@ -76,4 +90,23 @@ export interface GateExitAttemptPayload {
   cardOwner: GateMonitorCardOwner | null;
   session?: GateExitAttemptSessionInfo;
   gateId?: string;
+}
+
+export type GateDirection = 'entry' | 'exit';
+
+/**
+ * 'gate:flow-event' - tiến trình từng bước của 1 lượt quẹt thẻ/xử lý tay ở cổng thật, cùng định
+ * dạng sự kiện với trang test luồng (/ws/dev-flow) để web dùng chung bộ vẽ tiến trình. runId đổi
+ * = lượt mới, web tự reset timeline của cột tương ứng.
+ */
+export type GateFlowEventPayload = DevFlowEvent & {
+  direction: GateDirection;
+  cardUid: string | null;
+};
+
+/** 'gate:barrier-closed' - firmware báo barrier đã đóng sau khi xe qua hết (HC-SR04). */
+export interface GateBarrierClosedPayload {
+  direction: GateDirection;
+  sessionId: string;
+  closedAt: string;
 }

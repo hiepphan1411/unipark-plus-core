@@ -56,19 +56,34 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     return this.client?.connected ?? false;
   }
 
-  publish(topic: string, payload: unknown): void {
+  /**
+   * retain = broker giữ lại bản tin cuối của topic - thiết bị subscribe sau (vd ESP32 vừa khởi
+   * động lại) nhận được ngay trạng thái hiện tại thay vì chờ lần publish kế tiếp.
+   */
+  publish(
+    topic: string,
+    payload: unknown,
+    options: { retain?: boolean } = {},
+  ): void {
     const serialized = JSON.stringify(payload);
     if (!this.client?.connected) {
-      this.logger.warn(`MQTT publish skipped because client is disconnected: ${topic}`);
+      this.logger.warn(
+        `MQTT publish skipped because client is disconnected: ${topic}`,
+      );
       return;
     }
-    this.client.publish(topic, serialized, (error) => {
-      if (error) {
-        this.logger.error(`MQTT publish failed: ${topic} (${error.message})`);
-        return;
-      }
-      this.logger.log(`MQTT published: ${topic}`);
-    });
+    this.client.publish(
+      topic,
+      serialized,
+      { retain: options.retain ?? false },
+      (error) => {
+        if (error) {
+          this.logger.error(`MQTT publish failed: ${topic} (${error.message})`);
+          return;
+        }
+        this.logger.log(`MQTT published: ${topic}`);
+      },
+    );
   }
 
   subscribe(topic: string, handler: MqttHandler): void {

@@ -51,6 +51,8 @@ import { RfidCardLookupResponseDto } from '../dto/rfid-card-lookup.dto';
 import { GateResponseDto } from '../dto/gate-response.dto';
 import { PlateRecognitionResponseDto } from '../dto/plate-recognition.dto';
 import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
+import { ParkingSlotStatusDto } from '../dto/parking-slot.dto';
+import { ParkingSlotService } from './parking-slot.service';
 import { VehicleOwnerLookupResponseDto } from '../dto/vehicle-owner-lookup.dto';
 import { Public } from '../../../common/decorators/public.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -61,7 +63,10 @@ import { UserRole } from '../../auth/util/auth.constants';
 @ApiTags('Vehicle & Checkin')
 @Controller('vehicle-checkin')
 export class VehicleCheckinController {
-  constructor(private readonly vehicleCheckinService: VehicleCheckinService) {}
+  constructor(
+    private readonly vehicleCheckinService: VehicleCheckinService,
+    private readonly parkingSlotService: ParkingSlotService,
+  ) {}
 
   @Public()
   @Get('ping')
@@ -237,7 +242,8 @@ export class VehicleCheckinController {
   @Post('sessions')
   @UseInterceptors(FileInterceptor('image'))
   @ApiOperation({
-    summary: 'Check-in khách vãng lai (nhận diện biển số bằng AI, không cần thẻ/tài khoản)',
+    summary:
+      'Check-in khách vãng lai (nhận diện biển số bằng AI, không cần thẻ/tài khoản)',
     description:
       'Luồng check-in cho khách KHÔNG có tài khoản/thẻ RFID (xe vãng lai) - gọi bởi thiết bị ' +
       'camera cổng vào khi phát hiện xe chưa quẹt thẻ. Nhận ảnh xe, gọi AI service nhận diện ' +
@@ -330,6 +336,11 @@ export class VehicleCheckinController {
     description:
       'Chủ thẻ chưa đăng ký phương tiện nào, hoặc không nhận diện được biển số với độ tin cậy đủ cao.',
   })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Tài khoản chủ thẻ đang có xe khác chưa ra khỏi bãi - phải check-out xe đó trước.',
+  })
   checkinByCard(
     @Body() dto: CardCheckinDto,
     @UploadedFile() image: Express.Multer.File,
@@ -348,7 +359,8 @@ export class VehicleCheckinController {
       'cổng" tự cảnh báo khi đủ 3 lần) hoặc khi bảo vệ đã bấm nút khẩn cấp vật lý tại cổng. ' +
       'Bảo vệ quan sát camera, tự xác nhận biển số rồi gọi endpoint này: tạo phiên check-in ' +
       'với biển số nhập tay, ảnh lấy từ ảnh cuối camera đã chụp được, và LUÔN publish MQTT mở ' +
-      'barrier (khác nút vật lý, gọi endpoint này qua web không có mạch nào tự mở barrier).',
+      'barrier (khác nút vật lý, gọi endpoint này qua web không có mạch nào tự mở barrier). ' +
+      'Từng bước được phát lên WebSocket /ws/gate-monitor (gate:flow-event).',
   })
   @ApiResponse({
     status: 201,
@@ -367,6 +379,11 @@ export class VehicleCheckinController {
     status: 422,
     description: 'Chủ thẻ chưa đăng ký phương tiện nào.',
   })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Tài khoản chủ thẻ đang có xe khác chưa ra khỏi bãi - phải check-out xe đó trước.',
+  })
   manualCheckinOverride(@Body() dto: ManualCheckinOverrideDto) {
     return this.vehicleCheckinService.manualCheckinOverride(dto);
   }
@@ -375,12 +392,14 @@ export class VehicleCheckinController {
   @ApiBearerAuth('access-token')
   @Post('checkout/manual-override')
   @ApiOperation({
-    summary: 'Check-out thủ công (nhân viên xác nhận biển số bằng mắt) - tính phí và trừ ví',
+    summary:
+      'Check-out thủ công (nhân viên xác nhận biển số bằng mắt) - tính phí và trừ ví',
     description:
       'Tính phí gửi xe theo bảng giá (config/pricing-rules): khách đã đăng ký còn gói hiệu lực ' +
       'thì miễn phí; hết gói/không có gói thì trừ thẳng vào ví UniPark+ (422 nếu không đủ số ' +
       'dư, phiên KHÔNG bị đóng); khách vãng lai (chưa có tài khoản) thì chỉ ghi nhận số tiền ' +
-      'cần thu tiền mặt tại cổng, không trừ ví.',
+      'cần thu tiền mặt tại cổng, không trừ ví. Đóng phiên xong thì publish MQTT mở barrier ' +
+      'cổng ra và phát tiến trình từng bước lên /ws/gate-monitor (gate:flow-event).',
   })
   @ApiResponse({
     status: 201,
@@ -411,7 +430,10 @@ export class VehicleCheckinController {
       'Dùng cho màn hình gộp checkin/checkout: mỗi gate gồm tối đa 1 camera vào + 1 camera ra ' +
       '(bảng gates), cột trái/phải của màn hình hiển thị đúng camera của gate đang chọn.',
   })
-  @ApiOkResponse({ description: 'Danh sách gate còn hoạt động.', type: [GateResponseDto] })
+  @ApiOkResponse({
+    description: 'Danh sách gate còn hoạt động.',
+    type: [GateResponseDto],
+  })
   listGates() {
     return this.vehicleCheckinService.listGates();
   }
@@ -501,6 +523,21 @@ export class VehicleCheckinController {
   @ApiOkResponse({ type: GateConfigResponseDto })
   getGateConfig(): GateConfigResponseDto {
     return this.vehicleCheckinService.getGateConfig();
+  }
+
+  @Public()
+  @Get('slots')
+  @ApiOperation({
+    summary: 'Số chỗ trống hiện tại của bãi (nguồn chuẩn cho LED 4 số ở cổng)',
+    description:
+      'Tổng chỗ lấy từ cấu hình hệ thống parking.totalSlots, xe trong bãi đếm từ các phiên đang ' +
+      'gửi + phiên chờ thanh toán SePay. ESP32 gọi lúc boot; sau đó nhận cập nhật qua MQTT ' +
+      'retained "unipark/parking/slots" mỗi khi xe vào/ra (và phát lại mỗi 30s). Không có tác ' +
+      'dụng phụ.',
+  })
+  @ApiOkResponse({ type: ParkingSlotStatusDto })
+  getSlots(): Promise<ParkingSlotStatusDto> {
+    return this.parkingSlotService.getStatus();
   }
 
   @Roles(UserRole.ADMIN, UserRole.SECURITY)

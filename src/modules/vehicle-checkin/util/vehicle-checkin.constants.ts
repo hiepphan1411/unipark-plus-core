@@ -37,6 +37,8 @@ export enum VehicleCheckinErrorMessage {
   CARD_ALREADY_OWNED = 'Thẻ này đang được gán cho một tài khoản khác',
   ACCOUNT_NOT_FOUND_OR_DELETED = 'Không tìm thấy tài khoản hoặc tài khoản đã bị xoá',
   CARD_UID_NOT_FOUND = 'Không tìm thấy thẻ RFID với UID này',
+  CARD_ALREADY_PARKED = 'Thẻ RFID này đang gắn với 1 xe chưa ra khỏi bãi - mỗi thẻ chỉ có 1 phiên gửi xe tại 1 thời điểm',
+  ACCOUNT_ALREADY_PARKED = 'Tài khoản đang có xe gửi trong bãi - phải check-out xe đó trước khi vào lượt mới',
   PLATE_RECOGNITION_FAILED = 'Không nhận diện được biển số đủ tin cậy sau nhiều lần thử, vui lòng chụp lại ảnh rõ nét hơn',
 }
 
@@ -62,4 +64,6 @@ export const VEHICLE_CHECKIN_MQTT_TOPICS = {
   ENTRY_EMERGENCY_SCAN: 'unipark/gate/entry/emergency-scan',
   EXIT_EMERGENCY_SCAN: 'unipark/gate/exit/emergency-scan',
   ALERT_MANUAL_OVERRIDE: 'unipark/alert/manual-override',
+  // Retained - số chỗ trống chuẩn của BE cho LED 4 số / LED ô đỗ trên ESP32
+  PARKING_SLOTS: 'unipark/parking/slots',
 } as const;

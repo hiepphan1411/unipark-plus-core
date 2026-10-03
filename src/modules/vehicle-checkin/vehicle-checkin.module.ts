@@ -10,6 +10,8 @@ import { ReputationModule } from '../reputation/reputation.module';
 import { ConfigModule as AppConfigModule } from '../config/config.module';
 import { VehicleCheckinController } from './feature/vehicle-checkin.controller';
 import { VehicleCheckinService } from './feature/vehicle-checkin.service';
+import { ParkingSlotService } from './feature/parking-slot.service';
+import { SystemModule } from '../system/system.module';
 import { AiRecognitionService } from './feature/ai-recognition.service';
 import { CameraCaptureService } from './feature/camera-capture.service';
 import { GateEventListenerService } from './feature/gate-event-listener.service';
@@ -53,12 +55,15 @@ import { User } from '../auth/data-access/user.entity';
     // Trừ điểm uy tín khi gửi qua đêm. ReputationModule không import ngược module này.
     ReputationModule,
     AppConfigModule,
+    // Sức chứa bãi (parking.totalSlots) để tính số chỗ trống đẩy ra LED 4 số của ESP32
+    SystemModule,
   ],
   controllers: [VehicleCheckinController, DevParkingFlowController],
   providers: [
     DevParkingFlowService,
     DevParkingFlowGateway,
     VehicleCheckinService,
+    ParkingSlotService,
     VehicleCheckinRepository,
     RfidRecognitionAttemptRepository,
     AiRecognitionService,

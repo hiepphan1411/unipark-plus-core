@@ -11,96 +11,19 @@ import { UserRepository } from '../../auth/data-access/user.repository';
 import { PaymentService } from '../../payment/feature/payment.service';
 import { ReputationService } from '../../reputation/feature/reputation.service';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
-import type {
-  DevFlowEvent,
-  DevFlowStepStatus,
-} from '../dto/dev-parking-flow.dto';
-import type {
-  FlowTrace,
-  FlowTraceLevel,
-  ParkingFlowStep,
-} from '../util/flow-trace';
+import type { ParkingFlowStep } from '../util/flow-trace';
+import { FlowRun } from '../util/flow-run';
 import { toParkingSessionResponseDto } from '../util/vehicle-checkin.mapper';
 import { normalizePlate } from '../util/plate-normalizer.util';
 import { AiRecognitionService } from './ai-recognition.service';
 import { DevParkingFlowGateway } from './dev-parking-flow.gateway';
 import { VehicleCheckinService } from './vehicle-checkin.service';
 
-const LEVEL_TO_STATUS: Record<FlowTraceLevel, DevFlowStepStatus> = {
-  info: 'success',
-  success: 'success',
-  warn: 'warn',
-  error: 'error',
-};
-
-/**
- * Ghi lại 1 lần chạy: vừa phát từng sự kiện qua WebSocket (để web vẽ tiến trình ngay lúc đang
- * chạy), vừa giữ đủ danh sách để trả trong response (web vẫn có kết quả nếu lỡ mất socket).
- */
-class FlowRun {
-  readonly events: DevFlowEvent[] = [];
-  /** Bước đang chạy - lỗi hệ thống giữa chừng thì đánh dấu đỏ đúng bước này. */
-  currentStep: ParkingFlowStep | null = null;
-
-  constructor(
-    private readonly runId: string,
-    private readonly publish: (event: DevFlowEvent) => void,
-  ) {}
-
-  step(
-    step: ParkingFlowStep,
-    status: DevFlowStepStatus,
-    message: string,
-  ): void {
-    this.currentStep = status === 'running' ? step : null;
-    this.push({
-      runId: this.runId,
-      kind: 'step',
-      step,
-      status,
-      message,
-      at: now(),
-    });
-  }
-
-  log(
-    level: FlowTraceLevel,
-    message: string,
-    step: ParkingFlowStep | null = null,
-    data?: Record<string, unknown>,
-  ): void {
-    this.push({
-      runId: this.runId,
-      kind: 'log',
-      level,
-      step,
-      message,
-      at: now(),
-      data,
-    });
-  }
-
-  /** Nối FlowTrace của VehicleCheckinService vào run: mỗi dòng trace = 1 log + trạng thái bước. */
-  readonly trace: FlowTrace = (step, message, level = 'info', data) => {
-    this.log(level, message, step, data);
-    this.step(step, LEVEL_TO_STATUS[level], message);
-  };
-
-  private push(event: DevFlowEvent): void {
-    this.events.push(event);
-    this.publish(event);
-  }
-}
-
 /** Gợi ý cho dev tuỳ AI dừng ở bước nào (khoanh vùng hay đọc ký tự). */
 function aiFailureHint(detected: boolean): string {
   return detected
     ? 'Đã khoanh được vùng biển nhưng OCR không đọc ra ký tự - thử ảnh nét hơn, biển không bị loá/che.'
     : 'Model không thấy vùng nào đủ tin cậy là biển số (ngưỡng DETECTION_CONFIDENCE_THRESHOLD trong .env của AI service) - thử ảnh chụp gần, thẳng, biển chiếm phần lớn khung hình.';
-}
-
-function now(): string {
-  return new Date().toISOString();
 }
 
 /** Lỗi nghiệp vụ dừng luồng - khác lỗi hệ thống, message được hiện nguyên cho dev đọc. */
@@ -419,10 +342,7 @@ export class DevParkingFlowService {
         `[DEV FLOW] ${runId}: ${(error as Error).stack ?? message}`,
       );
     }
-    if (step) {
-      run.step(step, 'error', message);
-    }
-    run.log('error', message, step);
+    run.fail(step, message);
     return { ok: false as const, runId, events: run.events, error: message };
   }
 }
