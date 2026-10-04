@@ -6,6 +6,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { AdminCameraRepository } from '../data-access/admin-camera.repository';
@@ -17,6 +18,7 @@ import {
 import { AdminErrorMessage } from '../util/admin.constants';
 import { AdminAuditService } from './admin-audit.service';
 import { CameraConfig } from '../../vehicle-checkin/data-access/camera-config.entity';
+import { toReachableCameraUrl } from '../../vehicle-checkin/util/camera-url.util';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
 
 const SNAPSHOT_TIMEOUT_MS = 6000;
@@ -77,6 +79,7 @@ export class AdminCamerasService {
     private readonly repository: AdminCameraRepository,
     private readonly httpService: HttpService,
     private readonly audit: AdminAuditService,
+    private readonly configService: ConfigService,
   ) {}
 
   async list(): Promise<AdminCameraDto[]> {
@@ -156,14 +159,16 @@ export class AdminCamerasService {
     const camera = await this.requireCamera(id);
     if (!camera.ipCamera)
       throw new BadRequestException(AdminErrorMessage.CAMERA_NO_IP);
-    const url = /^https?:\/\//.test(camera.ipCamera)
-      ? camera.ipCamera
-      : `http://${camera.ipCamera}`;
+    const url = toReachableCameraUrl(
+      camera.ipCamera,
+      this.configService.get<string>('CAMERA_PROXY_URL'),
+    );
     try {
       const response = await firstValueFrom(
         this.httpService.get<ArrayBuffer>(url, {
           responseType: 'arraybuffer',
           timeout: SNAPSHOT_TIMEOUT_MS,
+          headers: { 'ngrok-skip-browser-warning': '1' },
         }),
       );
       return Buffer.from(response.data);

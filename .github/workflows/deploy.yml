@@ -40,6 +40,7 @@ jobs:
           # Repository variables (không bí mật) - đổi nhanh không cần dán lại cả ENV_PRODUCTION
           AI_SERVICE_URL: ${{ vars.AI_SERVICE_URL }}
           CORS_ORIGIN: ${{ vars.CORS_ORIGIN }}
+          CAMERA_PROXY_URL: ${{ vars.CAMERA_PROXY_URL }}
         run: |
           if [ -z "$ENV_PRODUCTION" ]; then
             echo "::error::Thiếu secret ENV_PRODUCTION"; exit 1
@@ -56,6 +57,7 @@ jobs:
           }
           override_env AI_SERVICE_URL "$AI_SERVICE_URL"
           override_env CORS_ORIGIN "$CORS_ORIGIN"
+          override_env CAMERA_PROXY_URL "$CAMERA_PROXY_URL"
           if [ -n "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
             printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > release/firebase-service-account.json
           else

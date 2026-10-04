@@ -31,7 +31,8 @@
     "db:reset": "node scripts/reset-database.js",
     "setupDocker": "npm run docker:up:infra && npm run db:wait",
     "initProject": "npm run env:setup && npm install && npm run setupDocker && npm run db:reset",
-    "resetProject": "npm run docker:down:clean && npm run setupDocker"
+    "resetProject": "npm run docker:down:clean && npm run setupDocker",
+    "camera:gateway": "node scripts/camera-gateway.js"
   },
   "dependencies": {
     "@nestjs-modules/mailer": "^2.3.7",

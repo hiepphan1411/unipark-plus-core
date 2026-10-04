@@ -161,6 +161,7 @@ describe('AdminCamerasService - ROI', () => {
     repository as unknown as AdminCameraRepository,
     {} as HttpService,
     audit,
+    { get: jest.fn() } as unknown as ConfigService,
   );
 
   it.each([
