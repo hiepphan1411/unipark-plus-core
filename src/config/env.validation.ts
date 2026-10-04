@@ -50,6 +50,20 @@ export const envValidationSchema = Joi.object({
   GATE_WAIT_BACKEND_TIMEOUT_MS: Joi.number().default(30000),
   GATE_BARRIER_CLOSE_DELAY_MS: Joi.number().default(5000),
 
+  // Khách vãng lai (khuôn mặt + biển số) - camera chỉ dùng để seed lần đầu, sau đó sửa trong
+  // bảng camera_configs
+  EXIT_CAMERA_CAPTURE_URL: Joi.string().uri().allow('').optional(),
+  FACE_CAMERA_CAPTURE_URL: Joi.string().uri().allow('').optional(),
+  FACE_CAMERA_STREAM_URL: Joi.string().uri().allow('').optional(),
+  // HC-SR04 dưới ngưỡng này (cm) liên tục WALKIN_DETECT_DWELL_MS mà không quẹt thẻ = khách vãng lai
+  WALKIN_DETECT_DISTANCE_CM: Joi.number().min(2).max(400).default(12),
+  WALKIN_DETECT_DWELL_MS: Joi.number().min(500).default(3000),
+  // Thời gian tối đa chờ chụp/xác minh được khuôn mặt, và nhịp giữa 2 lần chụp
+  WALKIN_FACE_TIMEOUT_MS: Joi.number().min(5000).default(30000),
+  WALKIN_FACE_INTERVAL_MS: Joi.number().min(0).default(700),
+  // Lượt ra: số khung hình khớp liên tiếp bắt buộc trước khi cho qua (chống người lạ "trúng" 1 khung)
+  WALKIN_FACE_MATCH_CONSECUTIVE: Joi.number().integer().min(1).max(10).default(2),
+
   TYPEORM_SYNC: Joi.boolean().truthy('true').falsy('false').default(false),
 
   // SePay — xem sepay-setup-guide.md để biết cách lấy các giá trị bên dưới.

@@ -60,6 +60,7 @@ function toCameraDto(
     type: camera.type,
     gateId: camera.gateId ?? null,
     ipCamera: camera.ipCamera ?? null,
+    streamUrl: camera.streamUrl ?? null,
     angleThreshold: camera.angleThreshold ?? null,
     roi: parseRoi(camera.roiRegion),
     violationCount,
@@ -99,6 +100,7 @@ export class AdminCamerasService {
       type: dto.type,
       gateId: dto.gateId?.trim() || null,
       ipCamera: dto.ipCamera?.trim() || null,
+      streamUrl: dto.streamUrl?.trim() || null,
       angleThreshold: dto.angleThreshold ?? null,
       roiRegion: serializeRoi(dto.roi ?? []),
     });
@@ -127,6 +129,8 @@ export class AdminCamerasService {
     if (dto.gateId !== undefined) camera.gateId = dto.gateId.trim() || null;
     if (dto.ipCamera !== undefined)
       camera.ipCamera = dto.ipCamera.trim() || null;
+    if (dto.streamUrl !== undefined)
+      camera.streamUrl = dto.streamUrl.trim() || null;
     if (dto.angleThreshold !== undefined)
       camera.angleThreshold = dto.angleThreshold;
     if (dto.roi !== undefined) camera.roiRegion = serializeRoi(dto.roi);

@@ -110,6 +110,22 @@ export class ParkingSession {
   @Column({ name: 'entry_confirmed_at', type: 'timestamptz', nullable: true })
   entryConfirmedAt?: Date | null;
 
+  // ===== Khách vãng lai: khuôn mặt làm "vé" thay thẻ RFID =====
+  // Ảnh minh chứng (khung hình gốc có khoanh mặt, data URI) lúc vào / lúc ra
+  @Column({ name: 'entry_face_image', type: 'text', nullable: true })
+  entryFaceImage?: string | null;
+
+  @Column({ name: 'exit_face_image', type: 'text', nullable: true })
+  exitFaceImage?: string | null;
+
+  // Vector SFace 128 chiều lúc vào - lúc ra so cosine với vector mới để xác minh đúng người
+  @Column({ name: 'face_embedding', type: 'real', array: true, nullable: true })
+  faceEmbedding?: number[] | null;
+
+  // Điểm cosine lúc ra (đã vượt ngưỡng thì mới tới bước thanh toán)
+  @Column({ name: 'face_match_score', type: 'real', nullable: true })
+  faceMatchScore?: number | null;
+
   // Lúc firmware báo barrier cổng ra đã đóng sau khi xe qua hết (HC-SR04) - đối xứng entryConfirmedAt
   @Column({ name: 'exit_confirmed_at', type: 'timestamptz', nullable: true })
   exitConfirmedAt?: Date | null;

@@ -69,6 +69,59 @@ export class VehicleCheckinSeederService implements OnApplicationBootstrap {
       await this.seedPreset(preset);
     }
     await this.seedEntryCamera();
+    await this.seedWalkInCameras();
+  }
+
+  /**
+   * Camera cho luồng khách vãng lai - chỉ tạo dòng khi CHƯA có, sau đó chỉnh IP thẳng trong
+   * camera_configs. Hiện bãi có 2 ESP32-CAM: 1 đọc biển dùng chung vào/ra (EXIT_GATE mặc định
+   * trỏ cùng URL với ENTRY_GATE) + 1 khuôn mặt dùng chung vào/ra.
+   */
+  private async seedWalkInCameras(): Promise<void> {
+    // Biến để trống trong .env là chuỗi rỗng - coi như chưa cấu hình
+    const env = (key: string): string | null =>
+      this.configService.get<string>(key) || null;
+    const entryUrl = env('ENTRY_CAMERA_CAPTURE_URL');
+    const presets: Array<{
+      code: string;
+      type: CameraType;
+      captureUrl: string | null;
+      streamUrl: string | null;
+    }> = [
+      {
+        code: 'EXIT_GATE_CAM_01',
+        type: CameraType.EXIT_GATE,
+        captureUrl: env('EXIT_CAMERA_CAPTURE_URL') ?? entryUrl,
+        streamUrl: null,
+      },
+      {
+        code: 'FACE_CAM_01',
+        type: CameraType.FACE,
+        captureUrl: env('FACE_CAMERA_CAPTURE_URL'),
+        streamUrl: env('FACE_CAMERA_STREAM_URL'),
+      },
+    ];
+
+    for (const preset of presets) {
+      try {
+        if (await this.vehicleCheckinRepository.findCameraByType(preset.type)) {
+          continue;
+        }
+        const camera = new CameraConfig();
+        camera.cameraCode = preset.code;
+        camera.type = preset.type;
+        camera.ipCamera = preset.captureUrl;
+        camera.streamUrl = preset.streamUrl;
+        await this.vehicleCheckinRepository.saveCameraConfig(camera);
+        this.logger.log(
+          `>>> CameraConfig [${preset.code}] SEEDED (ipCamera: ${preset.captureUrl ?? 'chua cau hinh'}).`,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to seed CameraConfig ${preset.code}: ${(error as Error).message}`,
+        );
+      }
+    }
   }
 
   private async seedPreset(preset: PresetCard) {

@@ -536,10 +536,12 @@ export class CreateSystemParameters1770000000021
         "deleted_by"
       )
       SELECT
-        $1, $2, $3, $4, NULL, now(), NULL, NULL, $5, $6, $7, $8, $9, $10, false, NULL, NULL
+        $1::varchar, $2, $3, $4, NULL, now(), NULL, NULL, $5, $6, $7, $8, $9, $10, false, NULL, NULL
       WHERE NOT EXISTS (
         SELECT 1 FROM "system_parameters"
-        WHERE "tag" = $1 AND "is_deleted" = false
+        -- $1 dùng 2 lần (cột SELECT + so với "tag" varchar): không ép kiểu thì Postgres suy ra
+        -- text ở chỗ đầu, varchar ở chỗ sau -> lỗi 42P08 "inconsistent types deduced"
+        WHERE "tag" = $1::varchar AND "is_deleted" = false
       )
       `,
       [

@@ -209,6 +209,25 @@ export class VehicleCheckinRepository {
     });
   }
 
+  /**
+   * Phiên khách vãng lai đang gửi theo biển số: không có tài khoản, có vector khuôn mặt (vào bằng
+   * luồng khuôn mặt). Mới nhất trước - trùng biển thì lấy lượt gần nhất.
+   */
+  findOpenWalkInSessionByPlate(
+    normalizedPlate: string,
+  ): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository
+      .createQueryBuilder('session')
+      .where('session.status = :status', { status: CheckinStatus.CHECKED_IN })
+      .andWhere('session.userId IS NULL')
+      .andWhere('session.faceEmbedding IS NOT NULL')
+      .andWhere('UPPER(TRIM(session.entryPlate)) = :normalizedPlate', {
+        normalizedPlate,
+      })
+      .orderBy('session.entryTime', 'DESC')
+      .getOne();
+  }
+
   /** Phiên chưa kết thúc (kể cả chờ SePay) đang gắn với thẻ - dùng để chặn 1 thẻ 2 phiên. */
   findOpenSessionByCardUid(cardUid: string): Promise<ParkingSession | null> {
     return this.parkingSessionRepository.findOne({

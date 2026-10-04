@@ -16,6 +16,11 @@ import {
   GateFlowEventPayload,
 } from '../dto/gate-monitor-event.dto';
 import { ParkingSlotStatusDto } from '../dto/parking-slot.dto';
+import type {
+  WalkInDetectionDto,
+  WalkInFlowEventPayload,
+  WalkInResultPayload,
+} from '../dto/walk-in.dto';
 
 // Namespace phục vụ màn hình gộp checkin/checkout của bảo vệ (2 cột trái/phải theo cặp camera
 // vào/ra của 1 gate) - broadcast cho MỌI client đang xem màn (không map theo userId) vì đây là
@@ -82,6 +87,25 @@ export class GateMonitorGateway
   broadcastFlowEvent(payload: GateFlowEventPayload): void {
     for (const socket of this.sockets) {
       socket.emit('gate:flow-event', payload);
+    }
+  }
+
+  // ===== Khách vãng lai (màn "Khách vãng lai" dùng chung namespace với giám sát cổng) =====
+  broadcastWalkInFlowEvent(payload: WalkInFlowEventPayload): void {
+    for (const socket of this.sockets) {
+      socket.emit('walkin:flow-event', payload);
+    }
+  }
+
+  broadcastWalkInResult(payload: WalkInResultPayload): void {
+    for (const socket of this.sockets) {
+      socket.emit('walkin:result', payload);
+    }
+  }
+
+  broadcastWalkInDetection(payload: WalkInDetectionDto): void {
+    for (const socket of this.sockets) {
+      socket.emit('walkin:detection', payload);
     }
   }
 

@@ -20,6 +20,8 @@ export enum CameraType {
   ENTRY_GATE = 'entry_gate',
   EXIT_GATE = 'exit_gate',
   SURVEILLANCE = 'surveillance',
+  // Camera khuôn mặt của luồng khách vãng lai - 1 con dùng chung cho cả lượt vào và lượt ra
+  FACE = 'face',
 }
 
 export enum VehicleCheckinErrorMessage {
@@ -37,6 +39,10 @@ export enum VehicleCheckinErrorMessage {
   CARD_ALREADY_OWNED = 'Thẻ này đang được gán cho một tài khoản khác',
   ACCOUNT_NOT_FOUND_OR_DELETED = 'Không tìm thấy tài khoản hoặc tài khoản đã bị xoá',
   CARD_UID_NOT_FOUND = 'Không tìm thấy thẻ RFID với UID này',
+  WALKIN_RUN_IN_PROGRESS = 'Cổng này đang xử lý 1 lượt khách vãng lai khác',
+  WALKIN_NO_RUN = 'Không có lượt khách vãng lai nào đang chạy ở cổng này',
+  FACE_SERVICE_UNAVAILABLE = 'Không gọi được AI service để nhận diện khuôn mặt',
+  CAMERA_NOT_CONFIGURED = 'Chưa cấu hình camera (camera_configs.ip_camera)',
   CARD_ALREADY_PARKED = 'Thẻ RFID này đang gắn với 1 xe chưa ra khỏi bãi - mỗi thẻ chỉ có 1 phiên gửi xe tại 1 thời điểm',
   ACCOUNT_ALREADY_PARKED = 'Tài khoản đang có xe gửi trong bãi - phải check-out xe đó trước khi vào lượt mới',
   PLATE_RECOGNITION_FAILED = 'Không nhận diện được biển số đủ tin cậy sau nhiều lần thử, vui lòng chụp lại ảnh rõ nét hơn',
@@ -64,6 +70,12 @@ export const VEHICLE_CHECKIN_MQTT_TOPICS = {
   ENTRY_EMERGENCY_SCAN: 'unipark/gate/entry/emergency-scan',
   EXIT_EMERGENCY_SCAN: 'unipark/gate/exit/emergency-scan',
   ALERT_MANUAL_OVERRIDE: 'unipark/alert/manual-override',
+  // Khách vãng lai: HC-SR04 thấy xe đứng trước cổng mà không ai quẹt thẻ -> BE chạy luồng
+  // khuôn mặt + biển số. Chỉ xử lý khi công tắc trên web đang bật.
+  ENTRY_VEHICLE_DETECTED: 'unipark/gate/entry/vehicle-detected',
+  EXIT_VEHICLE_DETECTED: 'unipark/gate/exit/vehicle-detected',
+  // Retained - bật/tắt + ngưỡng nhận diện siêu âm cho devkit (mặc định tắt)
+  WALKIN_DETECTION_CONFIG: 'unipark/gate/walkin-detection',
   // Retained - số chỗ trống chuẩn của BE cho LED 4 số / LED ô đỗ trên ESP32
   PARKING_SLOTS: 'unipark/parking/slots',
 } as const;

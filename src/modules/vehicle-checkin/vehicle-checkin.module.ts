@@ -11,6 +11,8 @@ import { ConfigModule as AppConfigModule } from '../config/config.module';
 import { VehicleCheckinController } from './feature/vehicle-checkin.controller';
 import { VehicleCheckinService } from './feature/vehicle-checkin.service';
 import { ParkingSlotService } from './feature/parking-slot.service';
+import { WalkInFlowService } from './feature/walk-in-flow.service';
+import { WalkInController } from './feature/walk-in.controller';
 import { SystemModule } from '../system/system.module';
 import { AiRecognitionService } from './feature/ai-recognition.service';
 import { CameraCaptureService } from './feature/camera-capture.service';
@@ -58,12 +60,17 @@ import { User } from '../auth/data-access/user.entity';
     // Sức chứa bãi (parking.totalSlots) để tính số chỗ trống đẩy ra LED 4 số của ESP32
     SystemModule,
   ],
-  controllers: [VehicleCheckinController, DevParkingFlowController],
+  controllers: [
+    VehicleCheckinController,
+    DevParkingFlowController,
+    WalkInController,
+  ],
   providers: [
     DevParkingFlowService,
     DevParkingFlowGateway,
     VehicleCheckinService,
     ParkingSlotService,
+    WalkInFlowService,
     VehicleCheckinRepository,
     RfidRecognitionAttemptRepository,
     AiRecognitionService,

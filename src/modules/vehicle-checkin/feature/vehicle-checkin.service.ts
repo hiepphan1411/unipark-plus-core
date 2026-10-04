@@ -746,9 +746,14 @@ export class VehicleCheckinService {
     entryImage: string | null;
     cardUid?: string | null;
     entryTime?: Date;
+    // Khách vãng lai: ảnh minh chứng + vector khuôn mặt làm "vé" cho lượt ra
+    entryFaceImage?: string | null;
+    faceEmbedding?: number[] | null;
     trace?: FlowTrace;
   }): Promise<ParkingSession> {
     const session = new ParkingSession();
+    session.entryFaceImage = params.entryFaceImage ?? null;
+    session.faceEmbedding = params.faceEmbedding ?? null;
     session.vehicleId = params.vehicleId;
     session.userId = params.userId;
     session.entryTime = params.entryTime ?? new Date();

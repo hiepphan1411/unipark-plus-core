@@ -40,6 +40,10 @@ export class CameraConfig {
   @Column({ name: 'ip_camera', type: 'varchar', nullable: true })
   ipCamera?: string | null;
 
+  // MJPEG xem trực tiếp trên web (ESP32-CAM: http://<ip>:81/stream) - chỉ camera khuôn mặt cần
+  @Column({ name: 'stream_url', type: 'varchar', nullable: true })
+  streamUrl?: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

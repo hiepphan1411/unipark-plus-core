@@ -6,6 +6,8 @@
  */
 export type ParkingFlowStep =
   | 'CARD'
+  // Khách vãng lai: chụp + nhận diện / xác minh khuôn mặt
+  | 'FACE'
   | 'AI'
   | 'MATCH'
   | 'SESSION'

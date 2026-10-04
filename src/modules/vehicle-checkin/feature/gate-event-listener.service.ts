@@ -3,6 +3,7 @@ import { MqttService } from '../../../mqtt/mqtt.service';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
 import { VehicleCheckinService } from './vehicle-checkin.service';
 import { GateMonitorGateway } from './gate-monitor.gateway';
+import { WalkInFlowService } from './walk-in-flow.service';
 import { VEHICLE_CHECKIN_MQTT_TOPICS } from '../util/vehicle-checkin.constants';
 import type { GateDirection } from '../dto/gate-monitor-event.dto';
 
@@ -32,6 +33,7 @@ export class GateEventListenerService implements OnModuleInit {
     private readonly vehicleCheckinService: VehicleCheckinService,
     // Báo màn giám sát barrier đã đóng (tô xong bước BARRIER của lượt vào/ra)
     private readonly gateMonitorGateway: GateMonitorGateway,
+    private readonly walkInFlowService: WalkInFlowService,
   ) {}
 
   onModuleInit(): void {
@@ -47,6 +49,7 @@ export class GateEventListenerService implements OnModuleInit {
           return;
         }
         this.logger.log(`[ENTRY RFID MQTT] cardUid=${cardUid}`);
+        this.walkInFlowService.cancelIfActive('entry');
         this.vehicleCheckinService
           .handleRfidScanned(cardUid)
           .catch((error: Error) =>
@@ -67,6 +70,7 @@ export class GateEventListenerService implements OnModuleInit {
           return;
         }
         this.logger.log(`[EXIT RFID MQTT] cardUid=${cardUid}`);
+        this.walkInFlowService.cancelIfActive('exit');
         this.vehicleCheckinService
           .handleExitRfidScanned(cardUid)
           .catch((error: Error) =>
@@ -80,6 +84,16 @@ export class GateEventListenerService implements OnModuleInit {
     this.subscribeBarrierStatus(
       VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_STATUS,
       'entry',
+    );
+
+    // Khách vãng lai: devkit thấy xe đứng trước cổng mà không ai quẹt thẻ
+    this.mqttService.subscribe(
+      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_VEHICLE_DETECTED,
+      () => this.walkInFlowService.handleVehicleDetected('entry'),
+    );
+    this.mqttService.subscribe(
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_VEHICLE_DETECTED,
+      () => this.walkInFlowService.handleVehicleDetected('exit'),
     );
     this.subscribeBarrierStatus(
       VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_STATUS,
