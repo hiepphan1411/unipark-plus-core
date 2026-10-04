@@ -1,0 +1,100 @@
+name: Deploy Core lên EC2
+
+on:
+  push:
+    branches: [deploy]
+  workflow_dispatch:
+
+# Không cho 2 lượt deploy chạy chồng lên nhau trên cùng một EC2
+concurrency:
+  group: deploy-ec2
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_USER: ${{ secrets.EC2_USER }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Cài dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Đóng gói bản release
+        env:
+          ENV_PRODUCTION: ${{ secrets.ENV_PRODUCTION }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          # Repository variables (không bí mật) - đổi nhanh không cần dán lại cả ENV_PRODUCTION
+          AI_SERVICE_URL: ${{ vars.AI_SERVICE_URL }}
+          CORS_ORIGIN: ${{ vars.CORS_ORIGIN }}
+        run: |
+          if [ -z "$ENV_PRODUCTION" ]; then
+            echo "::error::Thiếu secret ENV_PRODUCTION"; exit 1
+          fi
+          mkdir -p release
+          cp -r dist deploy package.json package-lock.json ecosystem.config.js release/
+          printf '%s\n' "$ENV_PRODUCTION" | tr -d '\r' > release/.env
+          override_env() {
+            if [ -n "$2" ]; then
+              grep -v "^$1=" release/.env > release/.env.tmp || true
+              mv release/.env.tmp release/.env
+              echo "$1=$2" >> release/.env
+            fi
+          }
+          override_env AI_SERVICE_URL "$AI_SERVICE_URL"
+          override_env CORS_ORIGIN "$CORS_ORIGIN"
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > release/firebase-service-account.json
+          else
+            echo "::warning::Thiếu FIREBASE_SERVICE_ACCOUNT_JSON - push notification (FCM) sẽ bị tắt"
+          fi
+          tar -czf unipark-release.tgz -C release .
+
+      - name: Cấu hình SSH
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/ec2.pem
+          chmod 600 ~/.ssh/ec2.pem
+          cat > ~/.ssh/config <<EOF
+          Host ec2
+            HostName $EC2_HOST
+            User $EC2_USER
+            IdentityFile ~/.ssh/ec2.pem
+            StrictHostKeyChecking accept-new
+            ServerAliveInterval 30
+            ConnectTimeout 30
+          EOF
+
+      - name: Copy bản release lên EC2
+        run: scp unipark-release.tgz deploy/remote-deploy.sh ec2:/tmp/
+
+      - name: Deploy trên EC2
+        run: ssh ec2 'bash /tmp/remote-deploy.sh /tmp/unipark-release.tgz'
+
+      - name: Kiểm tra HTTPS từ ngoài
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS -m 10 "https://$EC2_HOST/health"; then echo; exit 0; fi
+            sleep 6
+          done
+          echo "::error::Không gọi được https://$EC2_HOST/health"
+          exit 1
+
+      - name: Dọn khoá SSH
+        if: always()
+        run: rm -f ~/.ssh/ec2.pem

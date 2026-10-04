@@ -677,8 +677,6 @@ export class AuthController {
     res: Response,
     tokens: { accessToken: string; refreshToken: string },
   ): void {
-    const isProduction =
-      this.configService.get<string>('NODE_ENV') === 'production';
     const accessCookieName = this.configService.get<string>(
       'ACCESS_TOKEN_COOKIE_NAME',
     )!;
@@ -687,9 +685,7 @@ export class AuthController {
     )!;
 
     res.cookie(accessCookieName, tokens.accessToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
+      ...this.authCookieBaseOptions(),
       path: '/',
       maxAge: parseDurationToMs(
         this.configService.get<string>('JWT_ACCESS_EXPIRES_IN')!,
@@ -697,9 +693,7 @@ export class AuthController {
     });
 
     res.cookie(refreshCookieName, tokens.refreshToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
+      ...this.authCookieBaseOptions(),
       path: '/auth/refresh',
       maxAge: parseDurationToMs(
         this.configService.get<string>('JWT_REFRESH_EXPIRES_IN')!,
@@ -742,7 +736,32 @@ export class AuthController {
       'REFRESH_TOKEN_COOKIE_NAME',
     )!;
 
-    res.clearCookie(accessCookieName, { path: '/' });
-    res.clearCookie(refreshCookieName, { path: '/auth/refresh' });
+    // Phải xoá với cùng sameSite/secure lúc set, nếu không trình duyệt bỏ qua Set-Cookie cross-site
+    res.clearCookie(accessCookieName, {
+      ...this.authCookieBaseOptions(),
+      path: '/',
+    });
+    res.clearCookie(refreshCookieName, {
+      ...this.authCookieBaseOptions(),
+      path: '/auth/refresh',
+    });
+  }
+
+  /**
+   * Production: web (Vercel) và API (DuckDNS) khác site, cookie sameSite=lax sẽ không được gửi
+   * kèm request XHR -> refresh token hỏng sau 15 phút. sameSite=none bắt buộc đi kèm secure.
+   */
+  private authCookieBaseOptions(): {
+    httpOnly: true;
+    secure: boolean;
+    sameSite: 'lax' | 'none';
+  } {
+    const isProduction =
+      this.configService.get<string>('NODE_ENV') === 'production';
+    return {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: isProduction ? 'none' : 'lax',
+    };
   }
 }
