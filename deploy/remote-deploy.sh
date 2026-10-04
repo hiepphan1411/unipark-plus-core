@@ -58,9 +58,17 @@ echo "=== Caddy ==="
 if ! sudo cmp -s deploy/Caddyfile /etc/caddy/Caddyfile; then
   sudo caddy validate --adapter caddyfile --config deploy/Caddyfile
   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+  # validate chạy bằng root sẽ tạo file log thuộc root -> service (user caddy) không mở được
+  sudo chown -R caddy:caddy /var/log/caddy
   sudo systemctl reload caddy || sudo systemctl restart caddy
 fi
+sudo chown -R caddy:caddy /var/log/caddy
 systemctl is-active --quiet caddy || sudo systemctl restart caddy
+sleep 2
+if ! systemctl is-active --quiet caddy; then
+  sudo journalctl -u caddy --no-pager -n 20
+  exit 1
+fi
 
 echo "=== PM2 ==="
 if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
