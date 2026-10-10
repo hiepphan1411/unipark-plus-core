@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   Patch,
@@ -10,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -18,6 +21,7 @@ import {
   ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { PaymentService } from './payment.service';
 import { TopupDto, TopupResponseDto } from '../dto/topup.dto';
@@ -28,6 +32,11 @@ import { WalletResponseDto } from '../dto/wallet-response.dto';
 import { ServicePackageResponseDto } from '../dto/service-package-response.dto';
 import { ActivePackageResponseDto } from '../dto/active-package-response.dto';
 import { UpdateAutoRenewDto } from '../dto/update-auto-renew.dto';
+import {
+  CancelPackageDto,
+  PackageCancellationQuoteDto,
+  PackageCancellationResultDto,
+} from '../dto/package-cancellation.dto';
 import {
   PaginatedTransactionsResponseDto,
   TransactionResponseDto,
@@ -109,6 +118,67 @@ export class PaymentController {
     @Body() dto: UpdateAutoRenewDto,
   ) {
     return this.paymentService.setAutoRenew(user.userId, dto.autoRenew);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get('packages/me/cancellation')
+  @ApiOperation({
+    summary: 'Xem trước số tiền hoàn khi hủy gói tháng',
+    description:
+      'Liệt kê các lần mua sẽ bị hủy (gói đang dùng và gói mua nối tiếp) cùng số tiền hoàn từng ' +
+      'lần theo chính sách: hoàn 100% nếu gói chưa bắt đầu, hoặc hủy trong 24 giờ kể từ lúc mua ' +
+      'và chưa gửi xe lượt nào; còn lại hoàn theo số ngày tròn chưa dùng trừ 20% phí hủy (làm tròn ' +
+      'xuống đến đồng); còn dưới 1 ngày thì không hoàn. Tính trên số tiền thực trả lúc mua. Chỉ ' +
+      'đọc, không thay đổi dữ liệu.',
+  })
+  @ApiOkResponse({
+    description: 'Bảng tính hoàn tiền - gửi lại totalRefund khi xác nhận hủy.',
+    type: PackageCancellationQuoteDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Không có gói nào đang hiệu lực để hủy.',
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  getPackageCancellationQuote(@CurrentUser() user: RequestUser) {
+    return this.paymentService.getPackageCancellationQuote(user.userId);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Post('packages/me/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Hủy gói tháng và hoàn tiền về ví',
+    description:
+      'Hủy mọi gói đang dùng và gói mua nối tiếp, hoàn tiền về ví trong một DB transaction có ' +
+      'khoá dòng ví: tính lại số hoàn, so với expectedRefund người dùng đã xem (lệch thì 409, ' +
+      'không đổi gì), cộng ví, ghi giao dịch REFUND, tắt tự gia hạn. Gói hết hiệu lực ngay - các ' +
+      'lượt gửi xe sau đó tính phí theo lượt. Tác dụng phụ: phát wallet:update qua WebSocket và ' +
+      'gửi thông báo PACKAGE_CANCELLED (in-app + push).',
+  })
+  @ApiOkResponse({
+    description: 'Đã hủy và hoàn tiền.',
+    type: PackageCancellationResultDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Không có gói nào đang hiệu lực để hủy.',
+  })
+  @ApiConflictResponse({
+    description:
+      'Số tiền hoàn đã thay đổi so với lúc xem (vd vừa qua mốc 24 giờ, vừa gửi xe).',
+  })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'Gói còn dưới 1 ngày nên không có tiền để hoàn - không cho hủy.',
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  cancelPackage(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: CancelPackageDto,
+  ) {
+    return this.paymentService.cancelActivePackages(
+      user.userId,
+      dto.expectedRefund,
+    );
   }
 
   @ApiBearerAuth('access-token')

@@ -1,4 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { PaymentService } from './payment.service';
@@ -84,6 +88,8 @@ describe('PaymentService', () => {
       | 'createWithManager'
       | 'saveWithManager'
       | 'findByWalletIdPaginated'
+      | 'findByIdWithManager'
+      | 'findPackagePurchaseNear'
     >
   >;
   let servicePackageRepository: jest.Mocked<
@@ -97,6 +103,10 @@ describe('PaymentService', () => {
       | 'findActiveByUserId'
       | 'findLatestWithManager'
       | 'setAutoRenewForActive'
+      | 'findCancellableWithManager'
+      | 'countSessionsBetween'
+      | 'hasVehicleInLot'
+      | 'saveAllWithManager'
     >
   >;
   let qrCodeService: jest.Mocked<Pick<QrCodeService, 'generateVietQr'>>;
@@ -134,6 +144,8 @@ describe('PaymentService', () => {
       createWithManager: jest.fn(),
       saveWithManager: jest.fn(),
       findByWalletIdPaginated: jest.fn(),
+      findByIdWithManager: jest.fn(),
+      findPackagePurchaseNear: jest.fn(),
     };
     servicePackageRepository = { findActiveById: jest.fn() };
     userPackageRepository = {
@@ -142,6 +154,10 @@ describe('PaymentService', () => {
       findActiveByUserId: jest.fn(),
       findLatestWithManager: jest.fn(),
       setAutoRenewForActive: jest.fn(),
+      findCancellableWithManager: jest.fn(),
+      countSessionsBetween: jest.fn(),
+      hasVehicleInLot: jest.fn(),
+      saveAllWithManager: jest.fn(),
     };
     qrCodeService = { generateVietQr: jest.fn() };
     walletGateway = { emitWalletUpdate: jest.fn() };
@@ -316,6 +332,235 @@ describe('PaymentService', () => {
       const [, data] = userPackageRepository.createWithManager.mock.calls[0];
       expect(data.expiresAt).toBeInstanceOf(Date);
       expect((data.expiresAt as Date).getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('chốt số tiền thực trả và giao dịch mua vào bản ghi gói (căn cứ hoàn tiền khi hủy)', async () => {
+      const wallet = buildWallet({ balance: '900000.00' });
+      servicePackageRepository.findActiveById.mockResolvedValue(
+        Object.assign(new ServicePackage(), {
+          id: 1,
+          name: 'Gói tháng',
+          price: '150000.00',
+          durationDays: 30,
+          isActive: true,
+        }),
+      );
+      walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
+      walletRepository.lockByUserId.mockResolvedValue(wallet);
+      walletRepository.save.mockImplementation((_m, w) => Promise.resolve(w));
+      transactionRepository.createWithManager.mockImplementation((_m, data) =>
+        Promise.resolve(buildTransaction({ ...data, id: 321 })),
+      );
+      userPackageRepository.createWithManager.mockResolvedValue({} as never);
+
+      await service.purchasePackage(wallet.userId, 1);
+
+      expect(userPackageRepository.createWithManager).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          pricePaid: '150000.00',
+          purchaseTransactionId: 321,
+        }),
+      );
+    });
+  });
+
+  describe('hủy gói + hoàn tiền về ví', () => {
+    const HOUR = 60 * 60 * 1000;
+    const DAY = 24 * HOUR;
+
+    /** Một lần mua gói 30 ngày, mua cách đây `boughtAgoMs`, bắt đầu ngay lúc mua. */
+    const buildRecord = (
+      boughtAgoMs: number,
+      overrides: Partial<UserPackage> = {},
+    ): UserPackage => {
+      const purchasedAt = new Date(Date.now() - boughtAgoMs);
+      return Object.assign(new UserPackage(), {
+        id: 7,
+        userId: 42,
+        packageId: 1,
+        purchasedAt,
+        startsAt: purchasedAt,
+        expiresAt: new Date(purchasedAt.getTime() + 30 * DAY),
+        autoRenew: true,
+        autoRenewHandledAt: null,
+        pricePaid: '50000.00',
+        purchaseTransactionId: 11,
+        cancelledAt: null,
+        refundAmount: null,
+        refundTransactionId: null,
+        servicePackage: Object.assign(new ServicePackage(), {
+          id: 1,
+          name: 'Gói tháng Sinh viên',
+          price: '60000.00',
+        }),
+        ...overrides,
+      });
+    };
+
+    const arrange = (
+      records: UserPackage[],
+      sessions = 0,
+      balance = '100000.00',
+    ) => {
+      const wallet = buildWallet({ balance });
+      walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
+      walletRepository.lockByUserId.mockResolvedValue(wallet);
+      walletRepository.save.mockImplementation((_m, w) => Promise.resolve(w));
+      transactionRepository.createWithManager.mockImplementation((_m, data) =>
+        Promise.resolve(buildTransaction({ ...data, id: 77 })),
+      );
+      userPackageRepository.findCancellableWithManager.mockResolvedValue(
+        records,
+      );
+      userPackageRepository.countSessionsBetween.mockResolvedValue(sessions);
+      userPackageRepository.hasVehicleInLot.mockResolvedValue(false);
+      userPackageRepository.saveAllWithManager.mockImplementation((_m, list) =>
+        Promise.resolve(list),
+      );
+      return wallet;
+    };
+
+    // Còn 20 ngày + 1 giờ: 20 ngày tròn, 50.000 × 20/30 × 80% = 26.666,67 -> 26.666đ
+    const PRORATED_AGO = 10 * DAY - HOUR;
+
+    it('xem trước: hoàn theo ngày còn lại trên giá thực trả (không theo giá gói hiện tại)', async () => {
+      arrange([buildRecord(PRORATED_AGO)], 2);
+
+      const quote = await service.getPackageCancellationQuote(42);
+
+      expect(quote.items).toHaveLength(1);
+      expect(quote.items[0]).toMatchObject({
+        tier: 'PRORATED',
+        remainingDays: 20,
+        sessionsUsed: 2,
+        pricePaid: '50000.00',
+        refundAmount: '26666.00',
+      });
+      expect(quote.totalRefund).toBe('26666.00');
+      expect(quote.fullRefundWindowHours).toBe(24);
+      expect(quote.cancellationFeePercent).toBe(20);
+    });
+
+    it('mua dưới 24 giờ và chưa gửi xe: hoàn 100%', async () => {
+      arrange([buildRecord(HOUR)], 0);
+      const quote = await service.getPackageCancellationQuote(42);
+      expect(quote.items[0].tier).toBe('FULL_WINDOW');
+      expect(quote.totalRefund).toBe('50000.00');
+    });
+
+    it('không có gói nào để hủy: NotFoundException', async () => {
+      arrange([]);
+      await expect(service.getPackageCancellationQuote(42)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('hủy thành công: cộng đúng tiền vào ví, ghi REFUND, đánh dấu gói đã hủy, tắt tự gia hạn, gửi thông báo', async () => {
+      const record = buildRecord(PRORATED_AGO);
+      const wallet = arrange([record], 2);
+
+      const result = await service.cancelActivePackages(42, '26666.00');
+
+      expect(wallet.balance).toBe('126666.00');
+      expect(result).toMatchObject({
+        refundAmount: '26666.00',
+        balance: '126666.00',
+        cancelledCount: 1,
+      });
+      expect(transactionRepository.createWithManager).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          amount: '26666.00',
+          type: TransactionType.REFUND,
+          status: TransactionStatus.SUCCESS,
+        }),
+      );
+      expect(record.cancelledAt).toBeInstanceOf(Date);
+      expect(record.refundAmount).toBe('26666.00');
+      expect(record.refundTransactionId).toBe(77);
+      expect(record.autoRenew).toBe(false);
+      expect(record.autoRenewHandledAt).toBeInstanceOf(Date);
+      expect(userPackageRepository.saveAllWithManager).toHaveBeenCalledWith(
+        expect.anything(),
+        [record],
+      );
+      expect(walletGateway.emitWalletUpdate).toHaveBeenCalled();
+      expect(notificationService.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 42,
+          type: NotificationType.PACKAGE_CANCELLED,
+          data: { refundAmount: '26666.00', balance: '126666.00' },
+        }),
+      );
+    });
+
+    it('số tiền khách đã xem lệch với số tính lại: 409, không cộng ví, không hủy gói', async () => {
+      const record = buildRecord(PRORATED_AGO);
+      const wallet = arrange([record], 2);
+
+      await expect(
+        service.cancelActivePackages(42, '50000.00'),
+      ).rejects.toThrow(ConflictException);
+      expect(wallet.balance).toBe('100000.00');
+      expect(walletRepository.save).not.toHaveBeenCalled();
+      expect(transactionRepository.createWithManager).not.toHaveBeenCalled();
+      expect(userPackageRepository.saveAllWithManager).not.toHaveBeenCalled();
+      expect(record.cancelledAt).toBeNull();
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+
+    it('gói còn dưới 1 ngày (không có gì để hoàn): 422, không hủy', async () => {
+      arrange([buildRecord(29 * DAY + 14 * HOUR)], 5);
+
+      await expect(service.cancelActivePackages(42, '0')).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+      expect(userPackageRepository.saveAllWithManager).not.toHaveBeenCalled();
+    });
+
+    it('gói đang dùng + gói nối tiếp: hủy cả hai, tổng hoàn = từng phần cộng lại', async () => {
+      const current = buildRecord(PRORATED_AGO);
+      const queued = buildRecord(PRORATED_AGO, {
+        id: 8,
+        purchasedAt: new Date(Date.now() - 2 * DAY),
+        startsAt: current.expiresAt,
+        expiresAt: new Date(current.expiresAt.getTime() + 30 * DAY),
+        pricePaid: '45000.00',
+      });
+      const wallet = arrange([current, queued], 2);
+
+      const result = await service.cancelActivePackages(42, '71666.00');
+
+      // 26.666 (đang dùng, theo ngày) + 45.000 (nối tiếp, chưa bắt đầu - hoàn 100%)
+      expect(result.refundAmount).toBe('71666.00');
+      expect(wallet.balance).toBe('171666.00');
+      expect(queued.refundAmount).toBe('45000.00');
+      expect(result.cancelledCount).toBe(2);
+    });
+
+    it('bản ghi cũ chưa lưu giá thực trả: dò giao dịch mua để lấy đúng số tiền đã trả', async () => {
+      arrange(
+        [
+          buildRecord(PRORATED_AGO, {
+            pricePaid: null,
+            purchaseTransactionId: null,
+          }),
+        ],
+        2,
+      );
+      transactionRepository.findPackagePurchaseNear.mockResolvedValue(
+        buildTransaction({
+          amount: '45000.00',
+          type: TransactionType.PACKAGE_PURCHASE,
+        }),
+      );
+
+      const quote = await service.getPackageCancellationQuote(42);
+
+      // 45.000 × 20/30 × 80% = 24.000 (không dùng giá gói hiện tại 60.000)
+      expect(quote.items[0].pricePaid).toBe('45000.00');
+      expect(quote.totalRefund).toBe('24000.00');
     });
   });
 
