@@ -1,9 +1,12 @@
+import { randomUUID } from 'crypto';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MqttService } from '../../../mqtt/mqtt.service';
 import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.repository';
 import { VehicleCheckinService } from './vehicle-checkin.service';
 import { GateMonitorGateway } from './gate-monitor.gateway';
 import { WalkInFlowService } from './walk-in-flow.service';
+import { GateLaneLockRepository } from '../data-access/gate-lane-lock.repository';
+import { PhoneTapService } from './phone-tap.service';
 import { VEHICLE_CHECKIN_MQTT_TOPICS } from '../util/vehicle-checkin.constants';
 import type { GateDirection } from '../dto/gate-monitor-event.dto';
 
@@ -15,6 +18,8 @@ interface BarrierStatusPayload {
 
 interface RfidScannedPayload {
   cardUid?: string;
+  /** Có khi điện thoại Android (HCE) chạm đầu đọc: mã lượt chạm app xin lúc bấm "Bắt đầu chạm". */
+  phoneToken?: string;
 }
 
 interface ManualOverridePayload {
@@ -34,52 +39,13 @@ export class GateEventListenerService implements OnModuleInit {
     // Báo màn giám sát barrier đã đóng (tô xong bước BARRIER của lượt vào/ra)
     private readonly gateMonitorGateway: GateMonitorGateway,
     private readonly walkInFlowService: WalkInFlowService,
+    private readonly gateLaneLockRepository: GateLaneLockRepository,
+    private readonly phoneTapService: PhoneTapService,
   ) {}
 
   onModuleInit(): void {
-    this.mqttService.subscribe(
-      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_RFID,
-      (payload, meta) => {
-        this.logger.log(
-          `[ENTRY RFID MQTT] raw=${meta.raw}; parsed=${JSON.stringify(payload)}`,
-        );
-        const cardUid = (payload as RfidScannedPayload).cardUid;
-        if (!cardUid) {
-          this.logger.warn('[ENTRY RFID MQTT] Thieu cardUid, bo qua su kien');
-          return;
-        }
-        this.logger.log(`[ENTRY RFID MQTT] cardUid=${cardUid}`);
-        this.walkInFlowService.cancelIfActive('entry');
-        this.vehicleCheckinService
-          .handleRfidScanned(cardUid)
-          .catch((error: Error) =>
-            this.logger.error(`Loi xu ly su kien quet the: ${error.message}`),
-          );
-      },
-    );
-
-    this.mqttService.subscribe(
-      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_RFID,
-      (payload, meta) => {
-        this.logger.log(
-          `[EXIT RFID MQTT] raw=${meta.raw}; parsed=${JSON.stringify(payload)}`,
-        );
-        const cardUid = (payload as RfidScannedPayload).cardUid;
-        if (!cardUid) {
-          this.logger.warn('[EXIT RFID MQTT] Thieu cardUid, bo qua su kien');
-          return;
-        }
-        this.logger.log(`[EXIT RFID MQTT] cardUid=${cardUid}`);
-        this.walkInFlowService.cancelIfActive('exit');
-        this.vehicleCheckinService
-          .handleExitRfidScanned(cardUid)
-          .catch((error: Error) =>
-            this.logger.error(
-              `Loi xu ly su kien quet the luc ra: ${error.message}`,
-            ),
-          );
-      },
-    );
+    this.subscribeRfid(VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_RFID, 'entry');
+    this.subscribeRfid(VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_RFID, 'exit');
 
     this.subscribeBarrierStatus(
       VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_STATUS,
@@ -149,6 +115,80 @@ export class GateEventListenerService implements OnModuleInit {
           );
       },
     );
+  }
+
+  /**
+   * Đầu đọc RFID của một làn: thẻ thật chỉ có cardUid; điện thoại Android (HCE) có thêm
+   * phoneToken - cardUid lúc đó là UID firmware đang chờ (HCE-...), không phải định danh người.
+   */
+  private subscribeRfid(topic: string, direction: GateDirection): void {
+    const label = direction === 'entry' ? 'ENTRY' : 'EXIT';
+    this.mqttService.subscribe(topic, (payload, meta) => {
+      const { cardUid, phoneToken } = payload as RfidScannedPayload;
+      if (!cardUid) {
+        this.logger.warn(`[${label} RFID MQTT] Thieu cardUid, bo qua su kien`);
+        return;
+      }
+
+      if (phoneToken) {
+        // Không ghi mã lượt chạm ra log
+        this.logger.log(
+          `[${label} RFID MQTT] Dien thoai cham dau doc (${cardUid})`,
+        );
+        this.runLaneTurn(
+          direction,
+          cardUid,
+          () =>
+            this.phoneTapService.handleGateTap(direction, cardUid, phoneToken),
+          () => this.phoneTapService.markBusy(direction, phoneToken),
+        ).catch((error: Error) =>
+          this.logger.error(
+            `Loi xu ly luot dien thoai cong ${direction}: ${error.message}`,
+          ),
+        );
+        return;
+      }
+
+      this.logger.log(
+        `[${label} RFID MQTT] raw=${meta.raw}; parsed=${JSON.stringify(payload)}`,
+      );
+      this.runLaneTurn(direction, cardUid, () =>
+        direction === 'entry'
+          ? this.vehicleCheckinService.handleRfidScanned(cardUid)
+          : this.vehicleCheckinService.handleExitRfidScanned(cardUid),
+      ).catch((error: Error) =>
+        this.logger.error(
+          `Loi xu ly su kien quet the cong ${direction}: ${error.message}`,
+        ),
+      );
+    });
+  }
+
+  /**
+   * Mỗi làn một lượt một lúc - thẻ và điện thoại dùng chung khoá. Làn đang bận thì trả lượt này
+   * về cho firmware (DENY) thay vì chạy song song hai luồng camera + AI giành một lệnh mở barrier.
+   */
+  private async runLaneTurn(
+    direction: GateDirection,
+    cardUid: string,
+    handle: () => Promise<void>,
+    onBusy?: () => Promise<void>,
+  ): Promise<void> {
+    const owner = `lane:${cardUid}:${randomUUID()}`;
+    if (!(await this.gateLaneLockRepository.acquire(direction, owner))) {
+      this.logger.warn(
+        `[${direction.toUpperCase()} RFID] Lan dang xu ly luot khac - tra luot ${cardUid}`,
+      );
+      this.vehicleCheckinService.rejectBusyGate(direction, cardUid);
+      await onBusy?.();
+      return;
+    }
+    try {
+      this.walkInFlowService.cancelIfActive(direction);
+      await handle();
+    } finally {
+      await this.gateLaneLockRepository.release(direction, owner);
+    }
   }
 
   private subscribeBarrierStatus(

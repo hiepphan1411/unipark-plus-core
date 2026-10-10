@@ -23,8 +23,10 @@ import {
   CameraType,
   CheckinStatus,
   CheckoutPaymentMethod,
+  PhoneTapOutcome,
   VEHICLE_CHECKIN_MQTT_TOPICS,
 } from '../util/vehicle-checkin.constants';
+import { UserStatus } from '../../auth/util/auth.constants';
 import { InsufficientBalanceException } from '../../payment/exceptions/insufficient-balance.exception';
 import { TransactionResponseDto } from '../../payment/dto/transaction-response.dto';
 
@@ -865,6 +867,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       VehicleCheckinRepository,
       | 'findActiveCardByUid'
       | 'findActiveSessionByCardUid'
+      | 'findCurrentSessionByUserId'
       | 'findCameraByType'
       | 'saveSession'
     >
@@ -900,6 +903,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     repo = {
       findActiveCardByUid: jest.fn(),
       findActiveSessionByCardUid: jest.fn(),
+      findCurrentSessionByUserId: jest.fn().mockResolvedValue(null),
       findCameraByType: jest.fn(),
       saveSession: jest.fn(),
     };
@@ -928,6 +932,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       email: 'a@b.c',
       phoneNumber: null,
       isDelete: false,
+      status: UserStatus.ACTIVE,
     } as any);
 
     repo.findCameraByType.mockResolvedValue({
@@ -978,6 +983,148 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
         status: 'error',
       }),
     );
+  });
+
+  it('UID dạng PHONE-... gửi qua MQTT: coi là thẻ lạ, không tra DB, DENY', async () => {
+    await service.handleExitRfidScanned('PHONE-42');
+    expect(repo.findActiveCardByUid).not.toHaveBeenCalled();
+    expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/exit/barrier/command',
+      expect.objectContaining({ action: 'DENY', reason: 'CARD_NOT_FOUND' }),
+    );
+  });
+
+  it('vào bằng điện thoại, ra bằng thẻ của chính chủ: lấy phiên của tài khoản', async () => {
+    repo.findActiveCardByUid.mockResolvedValue(card);
+    repo.findActiveSessionByCardUid.mockResolvedValue(null);
+    repo.findCurrentSessionByUserId.mockResolvedValue(
+      buildSession({ userId: 42, cardUid: 'PHONE-42' }),
+    );
+    aiRecognitionService.recognizePlate.mockResolvedValue({
+      success: true,
+      plate_text: '29A-999.99',
+      confidence: 0.95,
+      detection: null,
+      processing_time_ms: 100,
+      message: null,
+      annotated_image: 'data:image/jpeg;base64,fake',
+    });
+
+    await service.handleExitRfidScanned('RFID_STD_102');
+
+    expect(repo.findCurrentSessionByUserId).toHaveBeenCalledWith(42);
+    expect(cameraCaptureService.capturePhoto).toHaveBeenCalled();
+  });
+
+  it('thẻ thật không ra hộ phiên vào bằng thẻ khác của tài khoản', async () => {
+    repo.findActiveCardByUid.mockResolvedValue(card);
+    repo.findActiveSessionByCardUid.mockResolvedValue(null);
+    repo.findCurrentSessionByUserId.mockResolvedValue(
+      buildSession({ userId: 42, cardUid: 'RFID_KHAC' }),
+    );
+
+    await service.handleExitRfidScanned('RFID_STD_102');
+
+    expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/exit/barrier/command',
+      expect.objectContaining({ action: 'DENY', reason: 'SESSION_NOT_FOUND' }),
+    );
+  });
+
+  it('điện thoại chạm đầu đọc làn ra: lấy phiên của tài khoản, mở barrier, không HOLD', async () => {
+    const session = buildSession({
+      userId: 42,
+      entryPlate: '51H-123.45',
+      cardUid: 'RFID_STD_102',
+    });
+    repo.findActiveSessionByCardUid.mockResolvedValue(null);
+    repo.findCurrentSessionByUserId.mockResolvedValue(session);
+    repo.saveSession.mockImplementation((s) => Promise.resolve(s));
+    aiRecognitionService.recognizePlate.mockResolvedValue({
+      success: true,
+      plate_text: '51H-123.45',
+      confidence: 0.95,
+      detection: null,
+      processing_time_ms: 100,
+      message: null,
+      annotated_image: 'data:image/jpeg;base64,fake-exit',
+    });
+    paymentService.hasActivePackage.mockResolvedValue(false);
+    pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
+    paymentService.deductFromWallet.mockResolvedValue(
+      {} as TransactionResponseDto,
+    );
+
+    const result = await service.handlePhoneAtGate('exit', 42, 'HCE-3F9A1C07');
+
+    expect(result.outcome).toBe(PhoneTapOutcome.MATCHED);
+    expect(result.session?.status).toBe(CheckinStatus.CHECKED_OUT);
+    expect(result.checkout?.paymentMethod).toBe(
+      CheckoutPaymentMethod.WALLET_DEDUCTED,
+    );
+    expect(repo.findActiveCardByUid).not.toHaveBeenCalled();
+    const commands = mqttService.publish.mock.calls.map(
+      ([, payload]) => payload as { action: string; cardUid?: string },
+    );
+    expect(commands).not.toContainEqual(
+      expect.objectContaining({ action: 'HOLD' }),
+    );
+    expect(commands).toContainEqual(
+      expect.objectContaining({ action: 'OPEN', cardUid: 'PHONE-42' }),
+    );
+    expect(rfidRecognitionAttemptRepository.clear).toHaveBeenCalledWith(
+      'PHONE-42',
+      'exit',
+    );
+  });
+
+  it('điện thoại của tài khoản bị khoá: ACCOUNT_INVALID, DENY, không chụp ảnh', async () => {
+    userRepository.findById.mockResolvedValue({
+      id: 42,
+      isDelete: false,
+      status: UserStatus.LOCKED,
+    } as any);
+
+    const result = await service.handlePhoneAtGate('exit', 42, 'HCE-3F9A1C07');
+
+    expect(result.outcome).toBe(PhoneTapOutcome.ACCOUNT_INVALID);
+    expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+    // DENY mang đúng UID firmware đang chờ để cổng về rảnh
+    expect(mqttService.publish).toHaveBeenLastCalledWith(
+      'unipark/gate/exit/barrier/command',
+      expect.objectContaining({
+        action: 'DENY',
+        cardUid: 'HCE-3F9A1C07',
+        reason: 'ACCOUNT_INVALID',
+      }),
+    );
+  });
+
+  it('điện thoại chạm, AI đọc sai biển: trả PLATE_MISMATCH kèm số lần thử', async () => {
+    repo.findActiveSessionByCardUid.mockResolvedValue(
+      buildSession({ userId: 42, cardUid: 'PHONE-42' }),
+    );
+    rfidRecognitionAttemptRepository.registerFailure.mockResolvedValue(2);
+    aiRecognitionService.recognizePlate.mockResolvedValue({
+      success: true,
+      plate_text: '29A-999.99',
+      confidence: 0.95,
+      detection: null,
+      processing_time_ms: 100,
+      message: null,
+      annotated_image: 'data:image/jpeg;base64,fake',
+    });
+
+    const result = await service.handlePhoneAtGate('exit', 42, 'HCE-3F9A1C07');
+
+    expect(result).toMatchObject({
+      outcome: PhoneTapOutcome.PLATE_MISMATCH,
+      attemptCount: 2,
+      detectedPlate: '29A-999.99',
+    });
+    expect(repo.saveSession).not.toHaveBeenCalled();
   });
 
   it('biển số AI đọc được KHÔNG khớp entryPlate của phiên: PLATE_MISMATCH, không đóng phiên', async () => {
@@ -1126,6 +1273,7 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
           email: 'a@b.c',
           phoneNumber: null,
           isDelete: false,
+          status: UserStatus.ACTIVE,
         }),
       } as unknown as UserRepository,
       { get: jest.fn() } as unknown as ConfigService,
@@ -1160,6 +1308,23 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
     expect(mqttService.publish).not.toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ action: 'OPEN' }),
+    );
+  });
+
+  it('điện thoại chạm đầu đọc làn vào khi đang có xe: ALREADY_PARKED kèm phiên đang gửi', async () => {
+    const result = await service.handlePhoneAtGate('entry', 42, 'HCE-3F9A1C07');
+
+    expect(result.outcome).toBe(PhoneTapOutcome.ALREADY_PARKED);
+    expect(result.session?.id).toBe('sess-9');
+    expect(repo.findOpenSessionByCardUid).toHaveBeenCalledWith('PHONE-42');
+    expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+    expect(mqttService.publish).toHaveBeenLastCalledWith(
+      'unipark/gate/entry/barrier/command',
+      expect.objectContaining({
+        action: 'DENY',
+        cardUid: 'HCE-3F9A1C07',
+        reason: 'ALREADY_PARKED',
+      }),
     );
   });
 
