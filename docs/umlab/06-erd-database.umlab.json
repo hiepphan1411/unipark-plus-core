@@ -1,0 +1,4126 @@
+{
+  "format": "umlab",
+  "schemaVersion": 1,
+  "kind": "diagram",
+  "exportedAt": "2026-10-17T00:00:00.000Z",
+  "diagram": {
+    "id": "dg_erd_unipark",
+    "type": "erd",
+    "name": "ERD UniPark+ (PostgreSQL)",
+    "canvas": {
+      "background": "#FFFFFF",
+      "grid": true,
+      "dialect": "postgresql"
+    },
+    "views": [
+      {
+        "id": "v_m_tbl_system_parameters",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_system_parameters",
+        "x": 40,
+        "y": 40,
+        "w": 348,
+        "h": 450,
+        "z": 38,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_system_settings",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_system_settings",
+        "x": 40,
+        "y": 550,
+        "w": 348,
+        "h": 142,
+        "z": 39,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_system_logs",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_system_logs",
+        "x": 40,
+        "y": 752,
+        "w": 348,
+        "h": 208,
+        "z": 40,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_incidents",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_incidents",
+        "x": 40,
+        "y": 1020,
+        "w": 348,
+        "h": 252,
+        "z": 41,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_guest_visits",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_guest_visits",
+        "x": 40,
+        "y": 1332,
+        "w": 348,
+        "h": 186,
+        "z": 42,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_camera_configs",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_camera_configs",
+        "x": 478,
+        "y": 40,
+        "w": 348,
+        "h": 274,
+        "z": 43,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_gates",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_gates",
+        "x": 478,
+        "y": 374,
+        "w": 348,
+        "h": 230,
+        "z": 44,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_guard_shifts",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_guard_shifts",
+        "x": 478,
+        "y": 664,
+        "w": 348,
+        "h": 296,
+        "z": 45,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_reputation_events",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_reputation_events",
+        "x": 916,
+        "y": 40,
+        "w": 362,
+        "h": 318,
+        "z": 46,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_reputation_complaints",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_reputation_complaints",
+        "x": 916,
+        "y": 418,
+        "w": 362,
+        "h": 296,
+        "z": 47,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_users",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_users",
+        "x": 1368,
+        "y": 40,
+        "w": 348,
+        "h": 406,
+        "z": 48,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_otp_codes",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_otp_codes",
+        "x": 1368,
+        "y": 506,
+        "w": 348,
+        "h": 230,
+        "z": 49,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_trusted_devices",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_trusted_devices",
+        "x": 1368,
+        "y": 796,
+        "w": 348,
+        "h": 186,
+        "z": 50,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_notifications",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_notifications",
+        "x": 1806,
+        "y": 40,
+        "w": 362,
+        "h": 230,
+        "z": 51,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_user_fcm_tokens",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_user_fcm_tokens",
+        "x": 1806,
+        "y": 330,
+        "w": 362,
+        "h": 208,
+        "z": 52,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_rfid_cards",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_rfid_cards",
+        "x": 1806,
+        "y": 598,
+        "w": 362,
+        "h": 186,
+        "z": 53,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_rfid_card_history",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_rfid_card_history",
+        "x": 1806,
+        "y": 844,
+        "w": 362,
+        "h": 208,
+        "z": 54,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_wallets",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_wallets",
+        "x": 2258,
+        "y": 40,
+        "w": 290,
+        "h": 164,
+        "z": 55,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_transactions",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_transactions",
+        "x": 2258,
+        "y": 264,
+        "w": 290,
+        "h": 296,
+        "z": 56,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_vehicles",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_vehicles",
+        "x": 2638,
+        "y": 40,
+        "w": 406,
+        "h": 252,
+        "z": 57,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_parking_sessions",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_parking_sessions",
+        "x": 2638,
+        "y": 352,
+        "w": 406,
+        "h": 582,
+        "z": 58,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_service_packages",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_service_packages",
+        "x": 3134,
+        "y": 40,
+        "w": 427,
+        "h": 252,
+        "z": 59,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_user_packages",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_user_packages",
+        "x": 3134,
+        "y": 352,
+        "w": 427,
+        "h": 230,
+        "z": 60,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_tbl_pricing_rules",
+        "shape": "erd.entity",
+        "modelId": "m_tbl_pricing_rules",
+        "x": 3134,
+        "y": 642,
+        "w": 427,
+        "h": 296,
+        "z": 61,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      }
+    ],
+    "connectors": [
+      {
+        "id": "c_erd_1",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_guard_shifts_guard_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_guard_shifts"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 900
+      },
+      {
+        "id": "c_erd_2",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_rfid_card_history_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_rfid_card_history"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 901
+      },
+      {
+        "id": "c_erd_3",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_rfid_card_history_actor_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_rfid_card_history"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 902
+      },
+      {
+        "id": "c_erd_4",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_notifications_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_notifications"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 903
+      },
+      {
+        "id": "c_erd_5",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_user_fcm_tokens_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_user_fcm_tokens"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 904
+      },
+      {
+        "id": "c_erd_6",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_transactions_wallet_id",
+        "source": {
+          "viewId": "v_m_tbl_wallets"
+        },
+        "target": {
+          "viewId": "v_m_tbl_transactions"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 905
+      },
+      {
+        "id": "c_erd_7",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_user_packages_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_user_packages"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 906
+      },
+      {
+        "id": "c_erd_8",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_user_packages_package_id",
+        "source": {
+          "viewId": "v_m_tbl_service_packages"
+        },
+        "target": {
+          "viewId": "v_m_tbl_user_packages"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 907
+      },
+      {
+        "id": "c_erd_9",
+        "kind": "erd.rel11",
+        "modelId": "m_rel_wallets_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_wallets"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 908
+      },
+      {
+        "id": "c_erd_10",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_reputation_complaints_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_reputation_complaints"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 909
+      },
+      {
+        "id": "c_erd_11",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_reputation_complaints_origin_event_id",
+        "source": {
+          "viewId": "v_m_tbl_reputation_events"
+        },
+        "target": {
+          "viewId": "v_m_tbl_reputation_complaints"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 910
+      },
+      {
+        "id": "c_erd_12",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_reputation_complaints_handled_by",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_reputation_complaints"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 911
+      },
+      {
+        "id": "c_erd_13",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_reputation_events_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_reputation_events"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 912
+      },
+      {
+        "id": "c_erd_14",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_reputation_events_camera_id",
+        "source": {
+          "viewId": "v_m_tbl_camera_configs"
+        },
+        "target": {
+          "viewId": "v_m_tbl_reputation_events"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 913
+      },
+      {
+        "id": "c_erd_15",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_reputation_events_handled_by",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_reputation_events"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 914
+      },
+      {
+        "id": "c_erd_16",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_reputation_events_complaint_id",
+        "source": {
+          "viewId": "v_m_tbl_reputation_complaints"
+        },
+        "target": {
+          "viewId": "v_m_tbl_reputation_events"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 915
+      },
+      {
+        "id": "c_erd_17",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_gates_entry_camera_id",
+        "source": {
+          "viewId": "v_m_tbl_camera_configs"
+        },
+        "target": {
+          "viewId": "v_m_tbl_gates"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 916
+      },
+      {
+        "id": "c_erd_18",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_gates_exit_camera_id",
+        "source": {
+          "viewId": "v_m_tbl_camera_configs"
+        },
+        "target": {
+          "viewId": "v_m_tbl_gates"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 917
+      },
+      {
+        "id": "c_erd_19",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_parking_sessions_vehicle_id",
+        "source": {
+          "viewId": "v_m_tbl_vehicles"
+        },
+        "target": {
+          "viewId": "v_m_tbl_parking_sessions"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 918
+      },
+      {
+        "id": "c_erd_20",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_parking_sessions_package_id",
+        "source": {
+          "viewId": "v_m_tbl_service_packages"
+        },
+        "target": {
+          "viewId": "v_m_tbl_parking_sessions"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 919
+      },
+      {
+        "id": "c_erd_21",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_rfid_cards_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_rfid_cards"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 920
+      },
+      {
+        "id": "c_erd_22",
+        "kind": "erd.rel1n",
+        "modelId": "m_rel_vehicles_user_id",
+        "source": {
+          "viewId": "v_m_tbl_users"
+        },
+        "target": {
+          "viewId": "v_m_tbl_vehicles"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 921
+      }
+    ],
+    "data": null
+  },
+  "model": [
+    {
+      "id": "m_tbl_guard_shifts",
+      "kind": "erd.entity",
+      "name": "guard_shifts",
+      "data": {
+        "logicalName": "GuardShift",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_guard_shifts_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_guard_shifts_guard_id",
+            "name": "guard_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_guard_shifts_guard_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_guard_shifts_shift_date",
+            "name": "shift_date",
+            "type": "date",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_guard_shifts_start_time",
+            "name": "start_time",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 5
+          },
+          {
+            "id": "col_guard_shifts_end_time",
+            "name": "end_time",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 5
+          },
+          {
+            "id": "col_guard_shifts_location",
+            "name": "location",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_guard_shifts_kind",
+            "name": "kind",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'REGULAR'",
+            "comment": "Giá trị: REGULAR, EXTRA"
+          },
+          {
+            "id": "col_guard_shifts_note",
+            "name": "note",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_guard_shifts_created_by",
+            "name": "created_by",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_guard_shifts_created_at",
+            "name": "created_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_guard_shifts_updated_at",
+            "name": "updated_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          {
+            "id": "ix_guard_shifts_1",
+            "name": "IDX_guard_shifts_date",
+            "columns": [
+              "col_guard_shifts_shift_date"
+            ],
+            "unique": false
+          },
+          {
+            "id": "ix_guard_shifts_2",
+            "name": "IDX_guard_shifts_guard_date",
+            "columns": [
+              "col_guard_shifts_guard_id",
+              "col_guard_shifts_shift_date"
+            ],
+            "unique": false
+          }
+        ],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_rfid_card_history",
+      "kind": "erd.entity",
+      "name": "rfid_card_history",
+      "data": {
+        "logicalName": "RfidCardHistory",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_rfid_card_history_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_rfid_card_history_card_uid",
+            "name": "card_uid",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu rfid_cards.card_uid (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_rfid_card_history_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_rfid_card_history_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_rfid_card_history_action",
+            "name": "action",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Giá trị: ASSIGN, REVOKE"
+          },
+          {
+            "id": "col_rfid_card_history_actor_id",
+            "name": "actor_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_rfid_card_history_actor_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_rfid_card_history_note",
+            "name": "note",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_rfid_card_history_created_at",
+            "name": "created_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          {
+            "id": "ix_rfid_card_history_1",
+            "name": "IDX_rfid_card_history_card_uid_created_at",
+            "columns": [
+              "col_rfid_card_history_card_uid",
+              "col_rfid_card_history_created_at"
+            ],
+            "unique": false
+          }
+        ],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_otp_codes",
+      "kind": "erd.entity",
+      "name": "otp_codes",
+      "data": {
+        "logicalName": "OtpCode",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_otp_codes_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_otp_codes_userId",
+            "name": "userId",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_otp_codes_codeHash",
+            "name": "codeHash",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_otp_codes_purpose",
+            "name": "purpose",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Giá trị: EMAIL_VERIFICATION, PASSWORD_RESET, NEW_DEVICE_LOGIN"
+          },
+          {
+            "id": "col_otp_codes_expiresAt",
+            "name": "expiresAt",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_otp_codes_attemptCount",
+            "name": "attemptCount",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "0"
+          },
+          {
+            "id": "col_otp_codes_used",
+            "name": "used",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "false"
+          },
+          {
+            "id": "col_otp_codes_createdAt",
+            "name": "createdAt",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_trusted_devices",
+      "kind": "erd.entity",
+      "name": "trusted_devices",
+      "data": {
+        "logicalName": "TrustedDevice",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_trusted_devices_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_trusted_devices_userId",
+            "name": "userId",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_trusted_devices_deviceFingerprint",
+            "name": "deviceFingerprint",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_trusted_devices_deviceName",
+            "name": "deviceName",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_trusted_devices_lastUsedAt",
+            "name": "lastUsedAt",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_trusted_devices_createdAt",
+            "name": "createdAt",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          {
+            "id": "ix_trusted_devices_1",
+            "name": "IDX_trusted_devices_userId_deviceFingerprint",
+            "columns": [
+              "col_trusted_devices_userId",
+              "col_trusted_devices_deviceFingerprint"
+            ],
+            "unique": true
+          }
+        ],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_users",
+      "kind": "erd.entity",
+      "name": "users",
+      "data": {
+        "logicalName": "User",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_users_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_users_user_id_number",
+            "name": "user_id_number",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_users_email",
+            "name": "email",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_users_pwd_hash",
+            "name": "pwd_hash",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_users_full_name",
+            "name": "full_name",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_users_phone_number",
+            "name": "phone_number",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_users_gender",
+            "name": "gender",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Giá trị: male, female, other"
+          },
+          {
+            "id": "col_users_date_of_birth",
+            "name": "date_of_birth",
+            "type": "date",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_users_role",
+            "name": "role",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'student'",
+            "comment": "Giá trị: student, lecturer, security, admin"
+          },
+          {
+            "id": "col_users_status",
+            "name": "status",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'active'",
+            "comment": "Giá trị: active, locked"
+          },
+          {
+            "id": "col_users_reputation_point",
+            "name": "reputation_point",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "100"
+          },
+          {
+            "id": "col_users_is_delete",
+            "name": "is_delete",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "false"
+          },
+          {
+            "id": "col_users_token_version",
+            "name": "token_version",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "0"
+          },
+          {
+            "id": "col_users_email_verified",
+            "name": "email_verified",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "false"
+          },
+          {
+            "id": "col_users_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_users_updated_at",
+            "name": "updated_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_pricing_rules",
+      "kind": "erd.entity",
+      "name": "pricing_rules",
+      "data": {
+        "logicalName": "PricingRule",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_pricing_rules_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_pricing_rules_vehicleType",
+            "name": "vehicleType",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50
+          },
+          {
+            "id": "col_pricing_rules_basePrice",
+            "name": "basePrice",
+            "type": "decimal",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "precision": 10,
+            "scale": 2,
+            "default": "0"
+          },
+          {
+            "id": "col_pricing_rules_overnightPenalty",
+            "name": "overnightPenalty",
+            "type": "decimal",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "precision": 10,
+            "scale": 2,
+            "default": "15000"
+          },
+          {
+            "id": "col_pricing_rules_maxHours",
+            "name": "maxHours",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "4"
+          },
+          {
+            "id": "col_pricing_rules_overtimeFee",
+            "name": "overtimeFee",
+            "type": "decimal",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "precision": 10,
+            "scale": 2,
+            "default": "0"
+          },
+          {
+            "id": "col_pricing_rules_nightPrice",
+            "name": "nightPrice",
+            "type": "decimal",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "precision": 10,
+            "scale": 2,
+            "default": "0"
+          },
+          {
+            "id": "col_pricing_rules_nightStartHour",
+            "name": "nightStartHour",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "22"
+          },
+          {
+            "id": "col_pricing_rules_nightEndHour",
+            "name": "nightEndHour",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "6"
+          },
+          {
+            "id": "col_pricing_rules_createdAt",
+            "name": "createdAt",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_pricing_rules_updatedAt",
+            "name": "updatedAt",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_guest_visits",
+      "kind": "erd.entity",
+      "name": "guest_visits",
+      "data": {
+        "logicalName": "GuestVisit",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_guest_visits_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_guest_visits_guestName",
+            "name": "guestName",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_guest_visits_hostName",
+            "name": "hostName",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_guest_visits_vehiclePlate",
+            "name": "vehiclePlate",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_guest_visits_status",
+            "name": "status",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'undefined'"
+          },
+          {
+            "id": "col_guest_visits_createdAt",
+            "name": "createdAt",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_notifications",
+      "kind": "erd.entity",
+      "name": "notifications",
+      "data": {
+        "logicalName": "Notification",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_notifications_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_notifications_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_notifications_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_notifications_title",
+            "name": "title",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 200
+          },
+          {
+            "id": "col_notifications_body",
+            "name": "body",
+            "type": "text",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_notifications_type",
+            "name": "type",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Giá trị: CHECKIN_SUCCESS, CHECKOUT_SUCCESS, VIOLATION_DETECTED, VIOLATION_COMPLAINT_RESOLVED, PAYMENT_TOPUP_SUCCESS, PAYMENT_BALANCE_LOW, PACKAGE_EXPIRING, PACKAGE_EXPIRED, PACKAGE_RENEWED, NEW_DEVICE_LOGIN, SYSTEM_ANNOUNCEMENT"
+          },
+          {
+            "id": "col_notifications_data",
+            "name": "data",
+            "type": "jsonb",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_notifications_is_read",
+            "name": "is_read",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "false"
+          },
+          {
+            "id": "col_notifications_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          {
+            "id": "ix_notifications_1",
+            "name": "IDX_notifications_user_id_created_at",
+            "columns": [
+              "col_notifications_user_id",
+              "col_notifications_created_at"
+            ],
+            "unique": false
+          },
+          {
+            "id": "ix_notifications_2",
+            "name": "IDX_notifications_created_at",
+            "columns": [
+              "col_notifications_created_at"
+            ],
+            "unique": false
+          }
+        ],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_user_fcm_tokens",
+      "kind": "erd.entity",
+      "name": "user_fcm_tokens",
+      "data": {
+        "logicalName": "UserFcmToken",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_user_fcm_tokens_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_user_fcm_tokens_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_user_fcm_tokens_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_user_fcm_tokens_fcm_token",
+            "name": "fcm_token",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_user_fcm_tokens_device_name",
+            "name": "device_name",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_user_fcm_tokens_platform",
+            "name": "platform",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Giá trị: ANDROID, IOS, WEB"
+          },
+          {
+            "id": "col_user_fcm_tokens_last_used_at",
+            "name": "last_used_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_user_fcm_tokens_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [
+          {
+            "id": "ix_user_fcm_tokens_1",
+            "name": "IDX_user_fcm_tokens_user_id",
+            "columns": [
+              "col_user_fcm_tokens_user_id"
+            ],
+            "unique": false
+          }
+        ],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_service_packages",
+      "kind": "erd.entity",
+      "name": "service_packages",
+      "data": {
+        "logicalName": "ServicePackage",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_service_packages_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_service_packages_name",
+            "name": "name",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_service_packages_price",
+            "name": "price",
+            "type": "decimal",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "precision": 15,
+            "scale": 2
+          },
+          {
+            "id": "col_service_packages_duration_days",
+            "name": "duration_days",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_service_packages_is_active",
+            "name": "is_active",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "true"
+          },
+          {
+            "id": "col_service_packages_target_role",
+            "name": "target_role",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'all'",
+            "comment": "Giá trị: all, student, lecturer"
+          },
+          {
+            "id": "col_service_packages_description",
+            "name": "description",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_service_packages_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_service_packages_updated_at",
+            "name": "updated_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_transactions",
+      "kind": "erd.entity",
+      "name": "transactions",
+      "data": {
+        "logicalName": "Transaction",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_transactions_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_transactions_wallet_id",
+            "name": "wallet_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_transactions_wallet_id",
+              "refEntityId": "m_tbl_wallets",
+              "refColumnId": "col_wallets_id"
+            }
+          },
+          {
+            "id": "col_transactions_amount",
+            "name": "amount",
+            "type": "decimal",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "precision": 15,
+            "scale": 2
+          },
+          {
+            "id": "col_transactions_type",
+            "name": "type",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'PARKING_FEE'",
+            "comment": "Giá trị: TOPUP, PARKING_FEE, PACKAGE_PURCHASE, REFUND"
+          },
+          {
+            "id": "col_transactions_status",
+            "name": "status",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'PENDING'",
+            "comment": "Giá trị: PENDING, SUCCESS, FAILED"
+          },
+          {
+            "id": "col_transactions_reference_code",
+            "name": "reference_code",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_transactions_sepay_transaction_id",
+            "name": "sepay_transaction_id",
+            "type": "bigint",
+            "pk": false,
+            "nullable": true,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_transactions_sepay_raw_payload",
+            "name": "sepay_raw_payload",
+            "type": "jsonb",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_transactions_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_transactions_method",
+            "name": "method",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'wallet'",
+            "comment": "Giá trị: wallet, cash, bank_transfer"
+          },
+          {
+            "id": "col_transactions_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_user_packages",
+      "kind": "erd.entity",
+      "name": "user_packages",
+      "data": {
+        "logicalName": "UserPackage",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_user_packages_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_user_packages_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_user_packages_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_user_packages_package_id",
+            "name": "package_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_user_packages_package_id",
+              "refEntityId": "m_tbl_service_packages",
+              "refColumnId": "col_service_packages_id"
+            }
+          },
+          {
+            "id": "col_user_packages_purchased_at",
+            "name": "purchased_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_user_packages_starts_at",
+            "name": "starts_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_user_packages_expires_at",
+            "name": "expires_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_user_packages_auto_renew",
+            "name": "auto_renew",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "true"
+          },
+          {
+            "id": "col_user_packages_auto_renew_handled_at",
+            "name": "auto_renew_handled_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_wallets",
+      "kind": "erd.entity",
+      "name": "wallets",
+      "data": {
+        "logicalName": "Wallet",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_wallets_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_wallets_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": true,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_wallets_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_wallets_balance",
+            "name": "balance",
+            "type": "decimal",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "precision": 15,
+            "scale": 2,
+            "default": "0.00"
+          },
+          {
+            "id": "col_wallets_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_wallets_updated_at",
+            "name": "updated_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_reputation_complaints",
+      "kind": "erd.entity",
+      "name": "reputation_complaints",
+      "data": {
+        "logicalName": "ReputationComplaint",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_reputation_complaints_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_reputation_complaints_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_reputation_complaints_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_reputation_complaints_origin_event_id",
+            "name": "origin_event_id",
+            "type": "uuid",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_reputation_complaints_origin_event_id",
+              "refEntityId": "m_tbl_reputation_events",
+              "refColumnId": "col_reputation_events_id"
+            }
+          },
+          {
+            "id": "col_reputation_complaints_source",
+            "name": "source",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'USER'",
+            "comment": "Giá trị: USER, SYSTEM_REVIEW"
+          },
+          {
+            "id": "col_reputation_complaints_reason",
+            "name": "reason",
+            "type": "text",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_complaints_attachment_url",
+            "name": "attachment_url",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_complaints_status",
+            "name": "status",
+            "type": "reputation_complaint_status",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'PENDING'",
+            "enumValues": [
+              "PENDING",
+              "ACCEPTED",
+              "REJECTED",
+              "ESCALATED"
+            ]
+          },
+          {
+            "id": "col_reputation_complaints_handled_by",
+            "name": "handled_by",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_reputation_complaints_handled_by",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_reputation_complaints_result",
+            "name": "result",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_complaints_submitted_at",
+            "name": "submitted_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_complaints_handled_at",
+            "name": "handled_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          }
+        ],
+        "indexes": [
+          {
+            "id": "ix_reputation_complaints_1",
+            "name": "IDX_reputation_complaints_status_submitted_at",
+            "columns": [
+              "col_reputation_complaints_status",
+              "col_reputation_complaints_submitted_at"
+            ],
+            "unique": false
+          },
+          {
+            "id": "ix_reputation_complaints_2",
+            "name": "IDX_reputation_complaints_origin_event_id",
+            "columns": [
+              "col_reputation_complaints_origin_event_id"
+            ],
+            "unique": false
+          },
+          {
+            "id": "ix_reputation_complaints_3",
+            "name": "UQ_reputation_complaints_user_origin_event",
+            "columns": [
+              "col_reputation_complaints_origin_event_id"
+            ],
+            "unique": true
+          }
+        ],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_reputation_events",
+      "kind": "erd.entity",
+      "name": "reputation_events",
+      "data": {
+        "logicalName": "ReputationEvent",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_reputation_events_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_reputation_events_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_reputation_events_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_reputation_events_camera_id",
+            "name": "camera_id",
+            "type": "uuid",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_reputation_events_camera_id",
+              "refEntityId": "m_tbl_camera_configs",
+              "refColumnId": "col_camera_configs_id"
+            }
+          },
+          {
+            "id": "col_reputation_events_event_type",
+            "name": "event_type",
+            "type": "reputation_event_type",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "enumValues": [
+              "VIOLATION_MINOR",
+              "VIOLATION_MODERATE",
+              "VIOLATION_SEVERE",
+              "FRAUD_SUSPECTED",
+              "CHECKIN_CLEAN",
+              "COMPLAINT_ACCEPTED"
+            ]
+          },
+          {
+            "id": "col_reputation_events_impact_points",
+            "name": "impact_points",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_events_points_before",
+            "name": "points_before",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_events_points_after",
+            "name": "points_after",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_events_evidence_url",
+            "name": "evidence_url",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_events_occurred_at",
+            "name": "occurred_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_events_handled_by",
+            "name": "handled_by",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_reputation_events_handled_by",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_reputation_events_note",
+            "name": "note",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_reputation_events_complaint_id",
+            "name": "complaint_id",
+            "type": "uuid",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_reputation_events_complaint_id",
+              "refEntityId": "m_tbl_reputation_complaints",
+              "refColumnId": "col_reputation_complaints_id"
+            }
+          }
+        ],
+        "indexes": [
+          {
+            "id": "ix_reputation_events_1",
+            "name": "IDX_reputation_events_user_id_occurred_at",
+            "columns": [
+              "col_reputation_events_user_id",
+              "col_reputation_events_occurred_at"
+            ],
+            "unique": false
+          }
+        ],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_incidents",
+      "kind": "erd.entity",
+      "name": "incidents",
+      "data": {
+        "logicalName": "Incident",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_incidents_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_incidents_level",
+            "name": "level",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50
+          },
+          {
+            "id": "col_incidents_type",
+            "name": "type",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50
+          },
+          {
+            "id": "col_incidents_description",
+            "name": "description",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 255
+          },
+          {
+            "id": "col_incidents_plate",
+            "name": "plate",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50
+          },
+          {
+            "id": "col_incidents_slot",
+            "name": "slot",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50
+          },
+          {
+            "id": "col_incidents_status",
+            "name": "status",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50,
+            "default": "pending"
+          },
+          {
+            "id": "col_incidents_createdAt",
+            "name": "createdAt",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_incidents_updatedAt",
+            "name": "updatedAt",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_system_logs",
+      "kind": "erd.entity",
+      "name": "system_logs",
+      "data": {
+        "logicalName": "SystemLog",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_system_logs_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_system_logs_level",
+            "name": "level",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50
+          },
+          {
+            "id": "col_system_logs_context",
+            "name": "context",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 255
+          },
+          {
+            "id": "col_system_logs_message",
+            "name": "message",
+            "type": "text",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_system_logs_userId",
+            "name": "userId",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_system_logs_ipAddress",
+            "name": "ipAddress",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50
+          },
+          {
+            "id": "col_system_logs_timestamp",
+            "name": "timestamp",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_system_parameters",
+      "kind": "erd.entity",
+      "name": "system_parameters",
+      "data": {
+        "logicalName": "SystemParameter",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_system_parameters_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_system_parameters_tag",
+            "name": "tag",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 100
+          },
+          {
+            "id": "col_system_parameters_value",
+            "name": "value",
+            "type": "text",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_system_parameters_description",
+            "name": "description",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_system_parameters_is_visible",
+            "name": "is_visible",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "true"
+          },
+          {
+            "id": "col_system_parameters_created_by",
+            "name": "created_by",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_system_parameters_created_at",
+            "name": "created_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_system_parameters_updated_by",
+            "name": "updated_by",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_system_parameters_updated_at",
+            "name": "updated_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_system_parameters_module",
+            "name": "module",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 50
+          },
+          {
+            "id": "col_system_parameters_data_type",
+            "name": "data_type",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 30
+          },
+          {
+            "id": "col_system_parameters_is_multi",
+            "name": "is_multi",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "false"
+          },
+          {
+            "id": "col_system_parameters_default_value",
+            "name": "default_value",
+            "type": "text",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_system_parameters_sort_order",
+            "name": "sort_order",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "0"
+          },
+          {
+            "id": "col_system_parameters_is_config_web",
+            "name": "is_config_web",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "true"
+          },
+          {
+            "id": "col_system_parameters_is_deleted",
+            "name": "is_deleted",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "false"
+          },
+          {
+            "id": "col_system_parameters_deleted_at",
+            "name": "deleted_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_system_parameters_deleted_by",
+            "name": "deleted_by",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_system_settings",
+      "kind": "erd.entity",
+      "name": "system_settings",
+      "data": {
+        "logicalName": "SystemSetting",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_system_settings_key",
+            "name": "key",
+            "type": "varchar",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "length": 100
+          },
+          {
+            "id": "col_system_settings_value",
+            "name": "value",
+            "type": "jsonb",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_system_settings_updated_by",
+            "name": "updated_by",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_system_settings_updated_at",
+            "name": "updated_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_camera_configs",
+      "kind": "erd.entity",
+      "name": "camera_configs",
+      "data": {
+        "logicalName": "CameraConfig",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_camera_configs_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_camera_configs_camera_code",
+            "name": "camera_code",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_camera_configs_type",
+            "name": "type",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'entry_gate'",
+            "comment": "Giá trị: entry_gate, exit_gate, surveillance, face"
+          },
+          {
+            "id": "col_camera_configs_gate_id",
+            "name": "gate_id",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu gates (mã cổng) (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_camera_configs_roi_region",
+            "name": "roi_region",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_camera_configs_angle_threshold",
+            "name": "angle_threshold",
+            "type": "double precision",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_camera_configs_ip_camera",
+            "name": "ip_camera",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_camera_configs_stream_url",
+            "name": "stream_url",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_camera_configs_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_camera_configs_updated_at",
+            "name": "updated_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_gates",
+      "kind": "erd.entity",
+      "name": "gates",
+      "data": {
+        "logicalName": "Gate",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_gates_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_gates_code",
+            "name": "code",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_gates_name",
+            "name": "name",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_gates_entry_camera_id",
+            "name": "entry_camera_id",
+            "type": "uuid",
+            "pk": false,
+            "nullable": true,
+            "unique": true,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_gates_entry_camera_id",
+              "refEntityId": "m_tbl_camera_configs",
+              "refColumnId": "col_camera_configs_id"
+            }
+          },
+          {
+            "id": "col_gates_exit_camera_id",
+            "name": "exit_camera_id",
+            "type": "uuid",
+            "pk": false,
+            "nullable": true,
+            "unique": true,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_gates_exit_camera_id",
+              "refEntityId": "m_tbl_camera_configs",
+              "refColumnId": "col_camera_configs_id"
+            }
+          },
+          {
+            "id": "col_gates_is_active",
+            "name": "is_active",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "true"
+          },
+          {
+            "id": "col_gates_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_gates_updated_at",
+            "name": "updated_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_parking_sessions",
+      "kind": "erd.entity",
+      "name": "parking_sessions",
+      "data": {
+        "logicalName": "ParkingSession",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_parking_sessions_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_parking_sessions_vehicle_id",
+            "name": "vehicle_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_parking_sessions_vehicle_id",
+              "refEntityId": "m_tbl_vehicles",
+              "refColumnId": "col_vehicles_id"
+            }
+          },
+          {
+            "id": "col_parking_sessions_package_id",
+            "name": "package_id",
+            "type": "uuid",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Lưu ý: kiểu uuid trong entity, còn service_packages.id là integer",
+            "fk": {
+              "relationshipId": "m_rel_parking_sessions_package_id",
+              "refEntityId": "m_tbl_service_packages",
+              "refColumnId": "col_service_packages_id"
+            }
+          },
+          {
+            "id": "col_parking_sessions_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu users.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_parking_sessions_entry_time",
+            "name": "entry_time",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_parking_sessions_exit_time",
+            "name": "exit_time",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_fee_charged",
+            "name": "fee_charged",
+            "type": "decimal",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "precision": 12,
+            "scale": 2
+          },
+          {
+            "id": "col_parking_sessions_status",
+            "name": "status",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "'checked_in'",
+            "comment": "Giá trị: checked_in, checked_out, awaiting_payment"
+          },
+          {
+            "id": "col_parking_sessions_entry_plate",
+            "name": "entry_plate",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_exit_plate",
+            "name": "exit_plate",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_entry_image",
+            "name": "entry_image",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_exit_image",
+            "name": "exit_image",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_card_uid",
+            "name": "card_uid",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu rfid_cards.card_uid (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_parking_sessions_payment_reference_code",
+            "name": "payment_reference_code",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_checkout_payment_method",
+            "name": "checkout_payment_method",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Giá trị: ACTIVE_PACKAGE, WALLET_DEDUCTED, WALLET_DEBT, SEPAY_PENDING"
+          },
+          {
+            "id": "col_parking_sessions_payment_transaction_id",
+            "name": "payment_transaction_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "comment": "Tham chiếu transactions.id (không có ràng buộc FK)"
+          },
+          {
+            "id": "col_parking_sessions_duration_minutes",
+            "name": "duration_minutes",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_overnight_penalty",
+            "name": "overnight_penalty",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_entry_confirmed_at",
+            "name": "entry_confirmed_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_entry_face_image",
+            "name": "entry_face_image",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_exit_face_image",
+            "name": "exit_face_image",
+            "type": "text",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_face_embedding",
+            "name": "face_embedding",
+            "type": "real[]",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_face_match_score",
+            "name": "face_match_score",
+            "type": "real",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_parking_sessions_exit_confirmed_at",
+            "name": "exit_confirmed_at",
+            "type": "timestamp with time zone",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          }
+        ],
+        "indexes": [
+          {
+            "id": "ix_parking_sessions_1",
+            "name": "UQ_parking_sessions_open_card_uid",
+            "columns": [
+              "col_parking_sessions_card_uid"
+            ],
+            "unique": true
+          }
+        ],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_rfid_cards",
+      "kind": "erd.entity",
+      "name": "rfid_cards",
+      "data": {
+        "logicalName": "RfidCard",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_rfid_cards_id",
+            "name": "id",
+            "type": "uuid",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "gen_random_uuid()"
+          },
+          {
+            "id": "col_rfid_cards_card_uid",
+            "name": "card_uid",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_rfid_cards_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_rfid_cards_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_rfid_cards_is_active",
+            "name": "is_active",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "true"
+          },
+          {
+            "id": "col_rfid_cards_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_rfid_cards_updated_at",
+            "name": "updated_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_tbl_vehicles",
+      "kind": "erd.entity",
+      "name": "vehicles",
+      "data": {
+        "logicalName": "Vehicle",
+        "schema": "public",
+        "comment": "",
+        "columns": [
+          {
+            "id": "col_vehicles_id",
+            "name": "id",
+            "type": "integer",
+            "pk": true,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": true
+          },
+          {
+            "id": "col_vehicles_plate",
+            "name": "plate",
+            "type": "varchar",
+            "pk": false,
+            "nullable": false,
+            "unique": true,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_vehicles_user_id",
+            "name": "user_id",
+            "type": "integer",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false,
+            "fk": {
+              "relationshipId": "m_rel_vehicles_user_id",
+              "refEntityId": "m_tbl_users",
+              "refColumnId": "col_users_id"
+            }
+          },
+          {
+            "id": "col_vehicles_vehicle_type",
+            "name": "vehicle_type",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_vehicles_brand_name",
+            "name": "brand_name",
+            "type": "varchar",
+            "pk": false,
+            "nullable": true,
+            "unique": false,
+            "autoIncrement": false
+          },
+          {
+            "id": "col_vehicles_is_default",
+            "name": "is_default",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "false"
+          },
+          {
+            "id": "col_vehicles_is_delete",
+            "name": "is_delete",
+            "type": "boolean",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "false"
+          },
+          {
+            "id": "col_vehicles_created_at",
+            "name": "created_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          },
+          {
+            "id": "col_vehicles_updated_at",
+            "name": "updated_at",
+            "type": "timestamp",
+            "pk": false,
+            "nullable": false,
+            "unique": false,
+            "autoIncrement": false,
+            "default": "now()"
+          }
+        ],
+        "indexes": [],
+        "uniqueConstraints": [],
+        "checks": []
+      }
+    },
+    {
+      "id": "m_rel_guard_shifts_guard_id",
+      "kind": "erd.relationship",
+      "name": "fk_guard_shifts_guard_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_guard_shifts",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_guard_shifts_guard_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_rfid_card_history_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_rfid_card_history_user_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_rfid_card_history",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_rfid_card_history_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "SET NULL",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_rfid_card_history_actor_id",
+      "kind": "erd.relationship",
+      "name": "fk_rfid_card_history_actor_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_rfid_card_history",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_rfid_card_history_actor_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "SET NULL",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_notifications_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_notifications_user_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_notifications",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_notifications_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_user_fcm_tokens_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_user_fcm_tokens_user_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_user_fcm_tokens",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_user_fcm_tokens_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_transactions_wallet_id",
+      "kind": "erd.relationship",
+      "name": "fk_transactions_wallet_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_wallets",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_transactions",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_transactions_wallet_id",
+            "parentColumnId": "col_wallets_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_user_packages_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_user_packages_user_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_user_packages",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_user_packages_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_user_packages_package_id",
+      "kind": "erd.relationship",
+      "name": "fk_user_packages_package_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_service_packages",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_user_packages",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_user_packages_package_id",
+            "parentColumnId": "col_service_packages_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_wallets_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_wallets_user_id",
+      "data": {
+        "kind": "rel11",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_wallets",
+          "cardinality": "zeroOrOne"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_wallets_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_reputation_complaints_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_reputation_complaints_user_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_reputation_complaints",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_reputation_complaints_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "RESTRICT",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_reputation_complaints_origin_event_id",
+      "kind": "erd.relationship",
+      "name": "fk_reputation_complaints_origin_event_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_reputation_events",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_reputation_complaints",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_reputation_complaints_origin_event_id",
+            "parentColumnId": "col_reputation_events_id"
+          }
+        ],
+        "onDelete": "RESTRICT",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_reputation_complaints_handled_by",
+      "kind": "erd.relationship",
+      "name": "fk_reputation_complaints_handled_by",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_reputation_complaints",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_reputation_complaints_handled_by",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "RESTRICT",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_reputation_events_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_reputation_events_user_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_reputation_events",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_reputation_events_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "RESTRICT",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_reputation_events_camera_id",
+      "kind": "erd.relationship",
+      "name": "fk_reputation_events_camera_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_camera_configs",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_reputation_events",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_reputation_events_camera_id",
+            "parentColumnId": "col_camera_configs_id"
+          }
+        ],
+        "onDelete": "RESTRICT",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_reputation_events_handled_by",
+      "kind": "erd.relationship",
+      "name": "fk_reputation_events_handled_by",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_reputation_events",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_reputation_events_handled_by",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "RESTRICT",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_reputation_events_complaint_id",
+      "kind": "erd.relationship",
+      "name": "fk_reputation_events_complaint_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_reputation_complaints",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_reputation_events",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_reputation_events_complaint_id",
+            "parentColumnId": "col_reputation_complaints_id"
+          }
+        ],
+        "onDelete": "RESTRICT",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_gates_entry_camera_id",
+      "kind": "erd.relationship",
+      "name": "fk_gates_entry_camera_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_camera_configs",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_gates",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_gates_entry_camera_id",
+            "parentColumnId": "col_camera_configs_id"
+          }
+        ],
+        "onDelete": "SET NULL",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_gates_exit_camera_id",
+      "kind": "erd.relationship",
+      "name": "fk_gates_exit_camera_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_camera_configs",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_gates",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_gates_exit_camera_id",
+            "parentColumnId": "col_camera_configs_id"
+          }
+        ],
+        "onDelete": "SET NULL",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_parking_sessions_vehicle_id",
+      "kind": "erd.relationship",
+      "name": "fk_parking_sessions_vehicle_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_vehicles",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_parking_sessions",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_parking_sessions_vehicle_id",
+            "parentColumnId": "col_vehicles_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_parking_sessions_package_id",
+      "kind": "erd.relationship",
+      "name": "fk_parking_sessions_package_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_service_packages",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_parking_sessions",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_parking_sessions_package_id",
+            "parentColumnId": "col_service_packages_id"
+          }
+        ],
+        "onDelete": "SET NULL",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_rfid_cards_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_rfid_cards_user_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "one"
+        },
+        "child": {
+          "entityId": "m_tbl_rfid_cards",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_rfid_cards_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "NO ACTION"
+      }
+    },
+    {
+      "id": "m_rel_vehicles_user_id",
+      "kind": "erd.relationship",
+      "name": "fk_vehicles_user_id",
+      "data": {
+        "kind": "rel1n",
+        "identifying": false,
+        "parent": {
+          "entityId": "m_tbl_users",
+          "cardinality": "zeroOrOne"
+        },
+        "child": {
+          "entityId": "m_tbl_vehicles",
+          "cardinality": "zeroOrMany"
+        },
+        "fkColumns": [
+          {
+            "childColumnId": "col_vehicles_user_id",
+            "parentColumnId": "col_users_id"
+          }
+        ],
+        "onDelete": "SET NULL",
+        "onUpdate": "NO ACTION"
+      }
+    }
+  ]
+}
