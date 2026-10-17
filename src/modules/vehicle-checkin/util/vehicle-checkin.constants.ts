@@ -33,7 +33,7 @@ export enum VehicleCheckinErrorMessage {
   AI_SERVICE_UNAVAILABLE = 'Không gọi được AI service để nhận diện biển số',
   PLATE_ALREADY_REGISTERED = 'Biển số này đã được đăng ký cho một tài khoản khác',
   VEHICLE_NOT_OWNED = 'Phương tiện không thuộc về tài khoản này',
-  CARD_NOT_FOUND = 'Thẻ RFID không tồn tại hoặc đã bị vô hiệu hoá',
+  CARD_NOT_FOUND = 'Thẻ RFID không tồn tại, đang bị chủ thẻ khoá hoặc đã bị vô hiệu hoá',
   NO_REGISTERED_VEHICLE = 'Chủ thẻ chưa đăng ký phương tiện nào',
   PLATE_MISMATCH = 'Biển số nhận diện không khớp với phương tiện đã đăng ký',
   CARD_ALREADY_OWNED = 'Thẻ này đang được gán cho một tài khoản khác',

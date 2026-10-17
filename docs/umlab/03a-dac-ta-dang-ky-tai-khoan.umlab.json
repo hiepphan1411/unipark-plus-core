@@ -1,0 +1,502 @@
+{
+  "format": "umlab",
+  "schemaVersion": 1,
+  "kind": "diagram",
+  "exportedAt": "2026-10-17T00:00:00.000Z",
+  "diagram": {
+    "id": "dg_spec_dang-ky-tai-khoan",
+    "type": "usecase-spec",
+    "name": "Đặc tả UC04 Đăng ký tài khoản",
+    "canvas": {
+      "background": "#FFFFFF",
+      "grid": false
+    },
+    "views": [],
+    "connectors": [],
+    "data": {
+      "useCaseId": "m_uc_dangkytaikhoan",
+      "version": 1,
+      "primaryActors": [
+        "m_act_sinhvien"
+      ],
+      "secondaryActors": [],
+      "description": "Sinh viên / Giảng viên tự tạo tài khoản trên ứng dụng: khai thông tin cá nhân, xác thực email bằng OTP, đặt mật khẩu; sau đó có thể khai báo phương tiện và xem các gói dịch vụ trước khi vào ứng dụng.",
+      "priority": "Cao",
+      "trigger": "Người dùng chọn \"Tạo tài khoản\" trên màn hình đăng nhập.",
+      "preconditions": [
+        "Người dùng chưa có tài khoản UniPark+ đã xác thực với email này.",
+        "Thiết bị có kết nối Internet."
+      ],
+      "postconditions": {
+        "success": [
+          "Tài khoản được tạo (vai trò Sinh viên), email đã xác thực, mật khẩu đã băm.",
+          "Thiết bị hiện tại được ghi nhận tin cậy; người dùng đăng nhập vào Trang chủ.",
+          "Phương tiện (nếu khai báo) được lưu vào tài khoản."
+        ],
+        "failure": [
+          "Không tạo tài khoản hoàn chỉnh; hồ sơ chưa xác thực (nếu có) được phép khai lại."
+        ]
+      },
+      "mainFlow": [
+        {
+          "id": "st_24",
+          "no": 1,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Chọn \"Tạo tài khoản\" trên màn hình đăng nhập."
+        },
+        {
+          "id": "st_25",
+          "no": 2,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Hiển thị form thông tin cá nhân."
+        },
+        {
+          "id": "st_26",
+          "no": 3,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Nhập họ tên, email, giới tính, ngày sinh, số điện thoại (tuỳ chọn) và nhấn \"Tiếp tục\"."
+        },
+        {
+          "id": "st_27",
+          "no": 4,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kiểm tra dữ liệu: đủ trường bắt buộc, email đúng định dạng, ngày sinh hợp lệ."
+        },
+        {
+          "id": "st_28",
+          "no": 5,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kiểm tra email chưa được đăng ký và lưu hồ sơ ở trạng thái chưa xác thực."
+        },
+        {
+          "id": "st_29",
+          "no": 6,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Sinh mã OTP, gửi tới email và hiển thị màn hình nhập OTP (email đã che bớt)."
+        },
+        {
+          "id": "st_30",
+          "no": 7,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Nhập mã OTP 6 chữ số."
+        },
+        {
+          "id": "st_31",
+          "no": 8,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Xác thực OTP, đánh dấu email đã xác thực và cấp vé đăng ký tạm (hiệu lực 15 phút)."
+        },
+        {
+          "id": "st_32",
+          "no": 9,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Hiển thị màn hình đặt mật khẩu."
+        },
+        {
+          "id": "st_33",
+          "no": 10,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Nhập mật khẩu và xác nhận mật khẩu."
+        },
+        {
+          "id": "st_34",
+          "no": 11,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Lưu mật khẩu (bcrypt), ghi nhận thiết bị tin cậy và cấp access / refresh token."
+        },
+        {
+          "id": "st_35",
+          "no": 12,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Hiển thị bước khai báo phương tiện."
+        },
+        {
+          "id": "st_36",
+          "no": 13,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Khai báo phương tiện: biển số, loại xe, hãng xe.",
+          "includeUseCaseId": "m_uc_dangkyxe"
+        },
+        {
+          "id": "st_37",
+          "no": 14,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kiểm tra biển số chưa thuộc tài khoản khác và lưu phương tiện."
+        },
+        {
+          "id": "st_38",
+          "no": 15,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Hiển thị danh sách gói dịch vụ đang mở bán."
+        },
+        {
+          "id": "st_39",
+          "no": 16,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Xem gói dịch vụ và chọn \"Vào ứng dụng\"."
+        },
+        {
+          "id": "st_40",
+          "no": 17,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kích hoạt phiên đăng nhập và chuyển đến màn hình Trang chủ."
+        }
+      ],
+      "alternativeFlows": [
+        {
+          "id": "fl_A1_42",
+          "code": "A1",
+          "name": "Dữ liệu không hợp lệ",
+          "branchAt": 4,
+          "condition": "Thiếu trường bắt buộc, email sai định dạng hoặc ngày sinh không hợp lệ",
+          "steps": [
+            {
+              "id": "st_41",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Hiển thị lỗi ngay tại trường nhập sai."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 3
+          }
+        },
+        {
+          "id": "fl_A2_44",
+          "code": "A2",
+          "name": "Email có hồ sơ chưa xác thực",
+          "branchAt": 5,
+          "condition": "Email đã có hồ sơ nhưng chưa xác thực (bỏ dở lần trước)",
+          "steps": [
+            {
+              "id": "st_43",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Cập nhật lại thông tin vào hồ sơ cũ thay vì báo trùng email."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 6
+          }
+        },
+        {
+          "id": "fl_A3_47",
+          "code": "A3",
+          "name": "OTP sai hoặc hết hạn",
+          "branchAt": 8,
+          "condition": "Mã OTP không đúng hoặc đã hết hạn",
+          "steps": [
+            {
+              "id": "st_45",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Thông báo \"Mã OTP không đúng hoặc đã hết hạn\"."
+            },
+            {
+              "id": "st_46",
+              "no": 2,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_sinhvien"
+              },
+              "text": "Nhập lại mã, hoặc chọn \"Gửi lại mã\" sau thời gian chờ để nhận OTP mới."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 8
+          }
+        },
+        {
+          "id": "fl_A4_49",
+          "code": "A4",
+          "name": "Mật khẩu không hợp lệ",
+          "branchAt": 10,
+          "condition": "Mật khẩu dưới 8 ký tự hoặc xác nhận mật khẩu không khớp",
+          "steps": [
+            {
+              "id": "st_48",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Báo lỗi tại ô mật khẩu."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 10
+          }
+        },
+        {
+          "id": "fl_A5_51",
+          "code": "A5",
+          "name": "Bỏ qua khai báo phương tiện",
+          "branchAt": 12,
+          "condition": "Người dùng chọn \"Bỏ qua\"",
+          "steps": [
+            {
+              "id": "st_50",
+              "no": 1,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_sinhvien"
+              },
+              "text": "Chọn \"Bỏ qua\" (khai báo xe sau trong mục Tài khoản & Phương tiện)."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 15
+          }
+        },
+        {
+          "id": "fl_A6_53",
+          "code": "A6",
+          "name": "Biển số đã được đăng ký",
+          "branchAt": 14,
+          "condition": "Biển số đã thuộc một tài khoản khác",
+          "steps": [
+            {
+              "id": "st_52",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Thông báo \"Biển số này đã được đăng ký cho một tài khoản khác\"."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 13
+          }
+        }
+      ],
+      "exceptionFlows": [
+        {
+          "id": "fl_E1_55",
+          "code": "E1",
+          "name": "Email đã được đăng ký",
+          "branchAt": 5,
+          "condition": "Email đã thuộc một tài khoản đã xác thực",
+          "steps": [
+            {
+              "id": "st_54",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Thông báo \"Email đã được đăng ký\", gợi ý đăng nhập hoặc dùng Quên mật khẩu."
+            }
+          ],
+          "end": {
+            "kind": "endFailure"
+          }
+        },
+        {
+          "id": "fl_E2_57",
+          "code": "E2",
+          "name": "Phiên đăng ký hết hạn",
+          "branchAt": 11,
+          "condition": "Vé đăng ký quá 15 phút hoặc đã dùng",
+          "steps": [
+            {
+              "id": "st_56",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Thông báo \"Phiên đăng ký đã hết hạn, vui lòng đăng ký lại\"."
+            }
+          ],
+          "end": {
+            "kind": "endFailure"
+          }
+        }
+      ],
+      "businessRules": [
+        {
+          "code": "BR01",
+          "text": "Tài khoản tự đăng ký có vai trò Sinh viên; vai trò Giảng viên / Bảo vệ / Quản trị do Quản trị viên cấp."
+        },
+        {
+          "code": "BR02",
+          "text": "Mỗi email chỉ gắn một tài khoản; hồ sơ chưa xác thực email được phép khai lại từ đầu."
+        },
+        {
+          "code": "BR03",
+          "text": "OTP gồm 6 chữ số, hiệu lực 10 phút, sai tối đa 5 lần."
+        },
+        {
+          "code": "BR04",
+          "text": "Vé đăng ký (registrationToken) hiệu lực 15 phút và chỉ dùng một lần."
+        },
+        {
+          "code": "BR05",
+          "text": "Mật khẩu tối thiểu 8 ký tự, lưu dạng băm bcrypt."
+        },
+        {
+          "code": "BR06",
+          "text": "Điểm uy tín khởi tạo lấy theo tham số hệ thống reputation.initialPoints."
+        },
+        {
+          "code": "BR07",
+          "text": "Biển số xe là duy nhất trong toàn hệ thống."
+        }
+      ],
+      "nonFunctional": [
+        {
+          "code": "NFR01",
+          "text": "Gửi / xác thực OTP đăng ký giới hạn 5 lần / 15 phút / IP."
+        },
+        {
+          "code": "NFR02",
+          "text": "Email OTP được gửi trong vòng 30 giây."
+        },
+        {
+          "code": "NFR03",
+          "text": "Phiên chỉ được kích hoạt ở bước cuối để không cắt ngang bước khai báo xe / xem gói."
+        }
+      ],
+      "includes": [],
+      "extends": [],
+      "screens": [
+        {
+          "id": "sc_reg",
+          "name": "Màn hình đăng ký"
+        },
+        {
+          "id": "sc_reg_otp",
+          "name": "Màn hình nhập OTP"
+        },
+        {
+          "id": "sc_reg_pw",
+          "name": "Màn hình đặt mật khẩu"
+        },
+        {
+          "id": "sc_reg_vehicle",
+          "name": "Màn hình khai báo phương tiện"
+        },
+        {
+          "id": "sc_reg_offer",
+          "name": "Màn hình gói dịch vụ"
+        }
+      ],
+      "entities": [
+        {
+          "id": "en_r_user",
+          "name": "User"
+        },
+        {
+          "id": "en_r_otp",
+          "name": "OtpCode"
+        },
+        {
+          "id": "en_r_regtoken",
+          "name": "RegistrationToken"
+        },
+        {
+          "id": "en_r_trusted",
+          "name": "TrustedDevice"
+        },
+        {
+          "id": "en_r_vehicle",
+          "name": "Vehicle"
+        },
+        {
+          "id": "en_r_package",
+          "name": "ServicePackage"
+        }
+      ],
+      "frequency": "Một lần cho mỗi người dùng."
+    }
+  },
+  "model": [
+    {
+      "id": "m_act_sinhvien",
+      "kind": "uml.actor",
+      "name": "Sinh viên / Giảng viên",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Người gửi xe có tài khoản UniPark+ (app di động)."
+      }
+    },
+    {
+      "id": "m_uc_dangkytaikhoan",
+      "kind": "uml.usecase",
+      "name": "Đăng ký tài khoản",
+      "data": {
+        "code": "UC04",
+        "description": "",
+        "rank": "high",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": "dg_spec_dang-ky-tai-khoan"
+      }
+    },
+    {
+      "id": "m_uc_dangkyxe",
+      "kind": "uml.usecase",
+      "name": "Đăng ký / Chỉnh sửa phương tiện",
+      "data": {
+        "code": "UC08",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    }
+  ]
+}

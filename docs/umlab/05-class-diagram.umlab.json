@@ -1,0 +1,4991 @@
+{
+  "format": "umlab",
+  "schemaVersion": 1,
+  "kind": "diagram",
+  "exportedAt": "2026-10-17T00:00:00.000Z",
+  "diagram": {
+    "id": "dg_class_unipark",
+    "type": "class",
+    "name": "Class Diagram UniPark+",
+    "canvas": {
+      "background": "#FFFFFF",
+      "grid": true
+    },
+    "views": [
+      {
+        "id": "v_m_cls_CameraConfig",
+        "shape": "cls.class",
+        "modelId": "m_cls_CameraConfig",
+        "x": 40,
+        "y": 40,
+        "w": 300,
+        "h": 223,
+        "z": 0,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_Gate",
+        "shape": "cls.class",
+        "modelId": "m_cls_Gate",
+        "x": 40,
+        "y": 313,
+        "w": 300,
+        "h": 151,
+        "z": 1,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_CameraType",
+        "shape": "cls.enum",
+        "modelId": "m_enum_CameraType",
+        "x": 40,
+        "y": 514,
+        "w": 300,
+        "h": 125,
+        "z": 2,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_SystemParameter",
+        "shape": "cls.class",
+        "modelId": "m_cls_SystemParameter",
+        "x": 40,
+        "y": 689,
+        "w": 300,
+        "h": 205,
+        "z": 3,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_ReputationEvent",
+        "shape": "cls.class",
+        "modelId": "m_cls_ReputationEvent",
+        "x": 410,
+        "y": 40,
+        "w": 300,
+        "h": 223,
+        "z": 4,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_ReputationComplaint",
+        "shape": "cls.class",
+        "modelId": "m_cls_ReputationComplaint",
+        "x": 410,
+        "y": 313,
+        "w": 300,
+        "h": 223,
+        "z": 5,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_ReputationEventType",
+        "shape": "cls.enum",
+        "modelId": "m_enum_ReputationEventType",
+        "x": 410,
+        "y": 586,
+        "w": 300,
+        "h": 161,
+        "z": 6,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_ComplaintStatus",
+        "shape": "cls.enum",
+        "modelId": "m_enum_ComplaintStatus",
+        "x": 410,
+        "y": 797,
+        "w": 300,
+        "h": 125,
+        "z": 7,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_ComplaintSource",
+        "shape": "cls.enum",
+        "modelId": "m_enum_ComplaintSource",
+        "x": 410,
+        "y": 972,
+        "w": 300,
+        "h": 89,
+        "z": 8,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_Notification",
+        "shape": "cls.class",
+        "modelId": "m_cls_Notification",
+        "x": 780,
+        "y": 40,
+        "w": 300,
+        "h": 205,
+        "z": 9,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_UserFcmToken",
+        "shape": "cls.class",
+        "modelId": "m_cls_UserFcmToken",
+        "x": 780,
+        "y": 295,
+        "w": 300,
+        "h": 169,
+        "z": 10,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_NotificationType",
+        "shape": "cls.enum",
+        "modelId": "m_enum_NotificationType",
+        "x": 780,
+        "y": 514,
+        "w": 300,
+        "h": 251,
+        "z": 11,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_DevicePlatform",
+        "shape": "cls.enum",
+        "modelId": "m_enum_DevicePlatform",
+        "x": 780,
+        "y": 815,
+        "w": 300,
+        "h": 107,
+        "z": 12,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_GuardShift",
+        "shape": "cls.class",
+        "modelId": "m_cls_GuardShift",
+        "x": 780,
+        "y": 972,
+        "w": 300,
+        "h": 205,
+        "z": 13,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_ShiftKind",
+        "shape": "cls.enum",
+        "modelId": "m_enum_ShiftKind",
+        "x": 780,
+        "y": 1227,
+        "w": 300,
+        "h": 89,
+        "z": 14,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_User",
+        "shape": "cls.class",
+        "modelId": "m_cls_User",
+        "x": 1150,
+        "y": 40,
+        "w": 300,
+        "h": 385,
+        "z": 15,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_UserRole",
+        "shape": "cls.enum",
+        "modelId": "m_enum_UserRole",
+        "x": 1150,
+        "y": 475,
+        "w": 300,
+        "h": 125,
+        "z": 16,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_UserStatus",
+        "shape": "cls.enum",
+        "modelId": "m_enum_UserStatus",
+        "x": 1150,
+        "y": 650,
+        "w": 300,
+        "h": 89,
+        "z": 17,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_Gender",
+        "shape": "cls.enum",
+        "modelId": "m_enum_Gender",
+        "x": 1150,
+        "y": 789,
+        "w": 300,
+        "h": 107,
+        "z": 18,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_TrustedDevice",
+        "shape": "cls.class",
+        "modelId": "m_cls_TrustedDevice",
+        "x": 1520,
+        "y": 40,
+        "w": 300,
+        "h": 169,
+        "z": 19,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_OtpCode",
+        "shape": "cls.class",
+        "modelId": "m_cls_OtpCode",
+        "x": 1520,
+        "y": 259,
+        "w": 300,
+        "h": 187,
+        "z": 20,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_OtpPurpose",
+        "shape": "cls.enum",
+        "modelId": "m_enum_OtpPurpose",
+        "x": 1520,
+        "y": 496,
+        "w": 300,
+        "h": 107,
+        "z": 21,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_RfidCard",
+        "shape": "cls.class",
+        "modelId": "m_cls_RfidCard",
+        "x": 1520,
+        "y": 653,
+        "w": 300,
+        "h": 151,
+        "z": 22,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_RfidCardHistory",
+        "shape": "cls.class",
+        "modelId": "m_cls_RfidCardHistory",
+        "x": 1520,
+        "y": 854,
+        "w": 300,
+        "h": 169,
+        "z": 23,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_RfidCardAction",
+        "shape": "cls.enum",
+        "modelId": "m_enum_RfidCardAction",
+        "x": 1520,
+        "y": 1073,
+        "w": 300,
+        "h": 89,
+        "z": 24,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_Wallet",
+        "shape": "cls.class",
+        "modelId": "m_cls_Wallet",
+        "x": 1890,
+        "y": 40,
+        "w": 300,
+        "h": 169,
+        "z": 25,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_Transaction",
+        "shape": "cls.class",
+        "modelId": "m_cls_Transaction",
+        "x": 1890,
+        "y": 259,
+        "w": 300,
+        "h": 241,
+        "z": 26,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_TransactionType",
+        "shape": "cls.enum",
+        "modelId": "m_enum_TransactionType",
+        "x": 1890,
+        "y": 550,
+        "w": 300,
+        "h": 125,
+        "z": 27,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_TransactionStatus",
+        "shape": "cls.enum",
+        "modelId": "m_enum_TransactionStatus",
+        "x": 1890,
+        "y": 725,
+        "w": 300,
+        "h": 107,
+        "z": 28,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_PaymentMethod",
+        "shape": "cls.enum",
+        "modelId": "m_enum_PaymentMethod",
+        "x": 1890,
+        "y": 882,
+        "w": 300,
+        "h": 107,
+        "z": 29,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_Vehicle",
+        "shape": "cls.class",
+        "modelId": "m_cls_Vehicle",
+        "x": 2260,
+        "y": 40,
+        "w": 300,
+        "h": 205,
+        "z": 30,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_ParkingSession",
+        "shape": "cls.class",
+        "modelId": "m_cls_ParkingSession",
+        "x": 2260,
+        "y": 295,
+        "w": 300,
+        "h": 439,
+        "z": 31,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_CheckinStatus",
+        "shape": "cls.enum",
+        "modelId": "m_enum_CheckinStatus",
+        "x": 2260,
+        "y": 784,
+        "w": 300,
+        "h": 107,
+        "z": 32,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_CheckoutPaymentMethod",
+        "shape": "cls.enum",
+        "modelId": "m_enum_CheckoutPaymentMethod",
+        "x": 2260,
+        "y": 941,
+        "w": 300,
+        "h": 125,
+        "z": 33,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_ServicePackage",
+        "shape": "cls.class",
+        "modelId": "m_cls_ServicePackage",
+        "x": 2630,
+        "y": 40,
+        "w": 300,
+        "h": 205,
+        "z": 34,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_UserPackage",
+        "shape": "cls.class",
+        "modelId": "m_cls_UserPackage",
+        "x": 2630,
+        "y": 295,
+        "w": 300,
+        "h": 187,
+        "z": 35,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_enum_PackageTargetRole",
+        "shape": "cls.enum",
+        "modelId": "m_enum_PackageTargetRole",
+        "x": 2630,
+        "y": 532,
+        "w": 300,
+        "h": 107,
+        "z": 36,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_cls_PricingRule",
+        "shape": "cls.class",
+        "modelId": "m_cls_PricingRule",
+        "x": 2630,
+        "y": 689,
+        "w": 300,
+        "h": 241,
+        "z": 37,
+        "parentId": null,
+        "props": {
+          "autoSize": true
+        },
+        "style": {}
+      }
+    ],
+    "connectors": [
+      {
+        "id": "c_cls_1",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_1",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_Wallet"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 500
+      },
+      {
+        "id": "c_cls_2",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_2",
+        "source": {
+          "viewId": "v_m_cls_Wallet"
+        },
+        "target": {
+          "viewId": "v_m_cls_Transaction"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 501
+      },
+      {
+        "id": "c_cls_3",
+        "kind": "cls.aggregation",
+        "modelId": "m_assoc_3",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_Vehicle"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 502
+      },
+      {
+        "id": "c_cls_4",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_4",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_RfidCard"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 503
+      },
+      {
+        "id": "c_cls_5",
+        "kind": "cls.association",
+        "modelId": "m_assoc_5",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_RfidCardHistory"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 504
+      },
+      {
+        "id": "c_cls_6",
+        "kind": "cls.association",
+        "modelId": "m_assoc_6",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_RfidCardHistory"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 505
+      },
+      {
+        "id": "c_cls_7",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_7",
+        "source": {
+          "viewId": "v_m_cls_Vehicle"
+        },
+        "target": {
+          "viewId": "v_m_cls_ParkingSession"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 506
+      },
+      {
+        "id": "c_cls_8",
+        "kind": "cls.aggregation",
+        "modelId": "m_assoc_8",
+        "source": {
+          "viewId": "v_m_cls_ServicePackage"
+        },
+        "target": {
+          "viewId": "v_m_cls_ParkingSession"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 507
+      },
+      {
+        "id": "c_cls_9",
+        "kind": "cls.association",
+        "modelId": "m_assoc_9",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_ParkingSession"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 508
+      },
+      {
+        "id": "c_cls_10",
+        "kind": "cls.association",
+        "modelId": "m_assoc_10",
+        "source": {
+          "viewId": "v_m_cls_ParkingSession"
+        },
+        "target": {
+          "viewId": "v_m_cls_Transaction"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 509
+      },
+      {
+        "id": "c_cls_11",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_11",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_UserPackage"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 510
+      },
+      {
+        "id": "c_cls_12",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_12",
+        "source": {
+          "viewId": "v_m_cls_ServicePackage"
+        },
+        "target": {
+          "viewId": "v_m_cls_UserPackage"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 511
+      },
+      {
+        "id": "c_cls_13",
+        "kind": "cls.association",
+        "modelId": "m_assoc_13",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_ReputationEvent"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 512
+      },
+      {
+        "id": "c_cls_14",
+        "kind": "cls.association",
+        "modelId": "m_assoc_14",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_ReputationEvent"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 513
+      },
+      {
+        "id": "c_cls_15",
+        "kind": "cls.aggregation",
+        "modelId": "m_assoc_15",
+        "source": {
+          "viewId": "v_m_cls_CameraConfig"
+        },
+        "target": {
+          "viewId": "v_m_cls_ReputationEvent"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 514
+      },
+      {
+        "id": "c_cls_16",
+        "kind": "cls.association",
+        "modelId": "m_assoc_16",
+        "source": {
+          "viewId": "v_m_cls_ReputationEvent"
+        },
+        "target": {
+          "viewId": "v_m_cls_ReputationComplaint"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 515
+      },
+      {
+        "id": "c_cls_17",
+        "kind": "cls.association",
+        "modelId": "m_assoc_17",
+        "source": {
+          "viewId": "v_m_cls_ReputationComplaint"
+        },
+        "target": {
+          "viewId": "v_m_cls_ReputationEvent"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 516
+      },
+      {
+        "id": "c_cls_18",
+        "kind": "cls.association",
+        "modelId": "m_assoc_18",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_ReputationComplaint"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 517
+      },
+      {
+        "id": "c_cls_19",
+        "kind": "cls.association",
+        "modelId": "m_assoc_19",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_ReputationComplaint"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 518
+      },
+      {
+        "id": "c_cls_20",
+        "kind": "cls.association",
+        "modelId": "m_assoc_20",
+        "source": {
+          "viewId": "v_m_cls_Gate"
+        },
+        "target": {
+          "viewId": "v_m_cls_CameraConfig"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 519
+      },
+      {
+        "id": "c_cls_21",
+        "kind": "cls.association",
+        "modelId": "m_assoc_21",
+        "source": {
+          "viewId": "v_m_cls_Gate"
+        },
+        "target": {
+          "viewId": "v_m_cls_CameraConfig"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 520
+      },
+      {
+        "id": "c_cls_22",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_22",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_Notification"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 521
+      },
+      {
+        "id": "c_cls_23",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_23",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_UserFcmToken"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 522
+      },
+      {
+        "id": "c_cls_24",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_24",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_TrustedDevice"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 523
+      },
+      {
+        "id": "c_cls_25",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_25",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_OtpCode"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 524
+      },
+      {
+        "id": "c_cls_26",
+        "kind": "cls.composition",
+        "modelId": "m_assoc_26",
+        "source": {
+          "viewId": "v_m_cls_User"
+        },
+        "target": {
+          "viewId": "v_m_cls_GuardShift"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 525
+      }
+    ],
+    "data": null
+  },
+  "model": [
+    {
+      "id": "m_enum_UserRole",
+      "kind": "uml.enumeration",
+      "name": "UserRole",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_UserRole_l1",
+            "name": "STUDENT"
+          },
+          {
+            "id": "m_enum_UserRole_l2",
+            "name": "LECTURER"
+          },
+          {
+            "id": "m_enum_UserRole_l3",
+            "name": "SECURITY"
+          },
+          {
+            "id": "m_enum_UserRole_l4",
+            "name": "ADMIN"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_UserStatus",
+      "kind": "uml.enumeration",
+      "name": "UserStatus",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_UserStatus_l1",
+            "name": "ACTIVE"
+          },
+          {
+            "id": "m_enum_UserStatus_l2",
+            "name": "LOCKED"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_Gender",
+      "kind": "uml.enumeration",
+      "name": "Gender",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_Gender_l1",
+            "name": "MALE"
+          },
+          {
+            "id": "m_enum_Gender_l2",
+            "name": "FEMALE"
+          },
+          {
+            "id": "m_enum_Gender_l3",
+            "name": "OTHER"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_CameraType",
+      "kind": "uml.enumeration",
+      "name": "CameraType",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_CameraType_l1",
+            "name": "ENTRY_GATE"
+          },
+          {
+            "id": "m_enum_CameraType_l2",
+            "name": "EXIT_GATE"
+          },
+          {
+            "id": "m_enum_CameraType_l3",
+            "name": "SURVEILLANCE"
+          },
+          {
+            "id": "m_enum_CameraType_l4",
+            "name": "FACE"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_CheckinStatus",
+      "kind": "uml.enumeration",
+      "name": "CheckinStatus",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_CheckinStatus_l1",
+            "name": "CHECKED_IN"
+          },
+          {
+            "id": "m_enum_CheckinStatus_l2",
+            "name": "AWAITING_PAYMENT"
+          },
+          {
+            "id": "m_enum_CheckinStatus_l3",
+            "name": "CHECKED_OUT"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_CheckoutPaymentMethod",
+      "kind": "uml.enumeration",
+      "name": "CheckoutPaymentMethod",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_CheckoutPaymentMethod_l1",
+            "name": "ACTIVE_PACKAGE"
+          },
+          {
+            "id": "m_enum_CheckoutPaymentMethod_l2",
+            "name": "WALLET_DEDUCTED"
+          },
+          {
+            "id": "m_enum_CheckoutPaymentMethod_l3",
+            "name": "WALLET_DEBT"
+          },
+          {
+            "id": "m_enum_CheckoutPaymentMethod_l4",
+            "name": "SEPAY_PENDING"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_TransactionType",
+      "kind": "uml.enumeration",
+      "name": "TransactionType",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_TransactionType_l1",
+            "name": "TOPUP"
+          },
+          {
+            "id": "m_enum_TransactionType_l2",
+            "name": "PARKING_FEE"
+          },
+          {
+            "id": "m_enum_TransactionType_l3",
+            "name": "PACKAGE_PURCHASE"
+          },
+          {
+            "id": "m_enum_TransactionType_l4",
+            "name": "REFUND"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_TransactionStatus",
+      "kind": "uml.enumeration",
+      "name": "TransactionStatus",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_TransactionStatus_l1",
+            "name": "PENDING"
+          },
+          {
+            "id": "m_enum_TransactionStatus_l2",
+            "name": "SUCCESS"
+          },
+          {
+            "id": "m_enum_TransactionStatus_l3",
+            "name": "FAILED"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_PaymentMethod",
+      "kind": "uml.enumeration",
+      "name": "PaymentMethod",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_PaymentMethod_l1",
+            "name": "WALLET"
+          },
+          {
+            "id": "m_enum_PaymentMethod_l2",
+            "name": "CASH"
+          },
+          {
+            "id": "m_enum_PaymentMethod_l3",
+            "name": "BANK_TRANSFER"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_PackageTargetRole",
+      "kind": "uml.enumeration",
+      "name": "PackageTargetRole",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_PackageTargetRole_l1",
+            "name": "ALL"
+          },
+          {
+            "id": "m_enum_PackageTargetRole_l2",
+            "name": "STUDENT"
+          },
+          {
+            "id": "m_enum_PackageTargetRole_l3",
+            "name": "LECTURER"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_ReputationEventType",
+      "kind": "uml.enumeration",
+      "name": "ReputationEventType",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_ReputationEventType_l1",
+            "name": "VIOLATION_MINOR"
+          },
+          {
+            "id": "m_enum_ReputationEventType_l2",
+            "name": "VIOLATION_MODERATE"
+          },
+          {
+            "id": "m_enum_ReputationEventType_l3",
+            "name": "VIOLATION_SEVERE"
+          },
+          {
+            "id": "m_enum_ReputationEventType_l4",
+            "name": "FRAUD_SUSPECTED"
+          },
+          {
+            "id": "m_enum_ReputationEventType_l5",
+            "name": "CHECKIN_CLEAN"
+          },
+          {
+            "id": "m_enum_ReputationEventType_l6",
+            "name": "COMPLAINT_ACCEPTED"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_ComplaintStatus",
+      "kind": "uml.enumeration",
+      "name": "ComplaintStatus",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_ComplaintStatus_l1",
+            "name": "PENDING"
+          },
+          {
+            "id": "m_enum_ComplaintStatus_l2",
+            "name": "ACCEPTED"
+          },
+          {
+            "id": "m_enum_ComplaintStatus_l3",
+            "name": "REJECTED"
+          },
+          {
+            "id": "m_enum_ComplaintStatus_l4",
+            "name": "ESCALATED"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_ComplaintSource",
+      "kind": "uml.enumeration",
+      "name": "ComplaintSource",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_ComplaintSource_l1",
+            "name": "USER"
+          },
+          {
+            "id": "m_enum_ComplaintSource_l2",
+            "name": "SYSTEM_REVIEW"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_NotificationType",
+      "kind": "uml.enumeration",
+      "name": "NotificationType",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_NotificationType_l1",
+            "name": "CHECKIN_SUCCESS"
+          },
+          {
+            "id": "m_enum_NotificationType_l2",
+            "name": "CHECKOUT_SUCCESS"
+          },
+          {
+            "id": "m_enum_NotificationType_l3",
+            "name": "VIOLATION_DETECTED"
+          },
+          {
+            "id": "m_enum_NotificationType_l4",
+            "name": "VIOLATION_COMPLAINT_RESOLVED"
+          },
+          {
+            "id": "m_enum_NotificationType_l5",
+            "name": "PAYMENT_TOPUP_SUCCESS"
+          },
+          {
+            "id": "m_enum_NotificationType_l6",
+            "name": "PAYMENT_BALANCE_LOW"
+          },
+          {
+            "id": "m_enum_NotificationType_l7",
+            "name": "PACKAGE_EXPIRING"
+          },
+          {
+            "id": "m_enum_NotificationType_l8",
+            "name": "PACKAGE_EXPIRED"
+          },
+          {
+            "id": "m_enum_NotificationType_l9",
+            "name": "PACKAGE_RENEWED"
+          },
+          {
+            "id": "m_enum_NotificationType_l10",
+            "name": "NEW_DEVICE_LOGIN"
+          },
+          {
+            "id": "m_enum_NotificationType_l11",
+            "name": "SYSTEM_ANNOUNCEMENT"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_DevicePlatform",
+      "kind": "uml.enumeration",
+      "name": "DevicePlatform",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_DevicePlatform_l1",
+            "name": "ANDROID"
+          },
+          {
+            "id": "m_enum_DevicePlatform_l2",
+            "name": "IOS"
+          },
+          {
+            "id": "m_enum_DevicePlatform_l3",
+            "name": "WEB"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_OtpPurpose",
+      "kind": "uml.enumeration",
+      "name": "OtpPurpose",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_OtpPurpose_l1",
+            "name": "EMAIL_VERIFICATION"
+          },
+          {
+            "id": "m_enum_OtpPurpose_l2",
+            "name": "PASSWORD_RESET"
+          },
+          {
+            "id": "m_enum_OtpPurpose_l3",
+            "name": "NEW_DEVICE_LOGIN"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_ShiftKind",
+      "kind": "uml.enumeration",
+      "name": "ShiftKind",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_ShiftKind_l1",
+            "name": "REGULAR"
+          },
+          {
+            "id": "m_enum_ShiftKind_l2",
+            "name": "EXTRA"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_enum_RfidCardAction",
+      "kind": "uml.enumeration",
+      "name": "RfidCardAction",
+      "data": {
+        "stereotypes": [],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [],
+        "operations": [],
+        "literals": [
+          {
+            "id": "m_enum_RfidCardAction_l1",
+            "name": "ASSIGN"
+          },
+          {
+            "id": "m_enum_RfidCardAction_l2",
+            "name": "REVOKE"
+          }
+        ],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_User",
+      "kind": "uml.class",
+      "name": "User",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_User_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a2",
+            "name": "userIdNumber",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a3",
+            "name": "email",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a4",
+            "name": "passwordHash",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a5",
+            "name": "hoTen",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a6",
+            "name": "soDienThoai",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a7",
+            "name": "gioiTinh",
+            "type": "Gender",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a8",
+            "name": "ngaySinh",
+            "type": "Date",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a9",
+            "name": "role",
+            "type": "UserRole",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "STUDENT",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a10",
+            "name": "status",
+            "type": "UserStatus",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "ACTIVE",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a11",
+            "name": "diemUyTin",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "100",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a12",
+            "name": "emailVerified",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "false",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a13",
+            "name": "isDelete",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "false",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a14",
+            "name": "tokenVersion",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "0",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a15",
+            "name": "createdAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_a16",
+            "name": "updatedAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [
+          {
+            "id": "m_cls_User_o1",
+            "name": "dangNhap",
+            "visibility": "+",
+            "params": [
+              {
+                "name": "email",
+                "type": "String",
+                "direction": "in"
+              },
+              {
+                "name": "matKhau",
+                "type": "String",
+                "direction": "in"
+              }
+            ],
+            "returnType": "TokenPair",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_User_o2",
+            "name": "doiMatKhau",
+            "visibility": "+",
+            "params": [
+              {
+                "name": "matKhauCu",
+                "type": "String",
+                "direction": "in"
+              },
+              {
+                "name": "matKhauMoi",
+                "type": "String",
+                "direction": "in"
+              }
+            ],
+            "returnType": "void",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          }
+        ],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_Wallet",
+      "kind": "uml.class",
+      "name": "Wallet",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_Wallet_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Wallet_a2",
+            "name": "soDu",
+            "type": "Decimal",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "0",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Wallet_a3",
+            "name": "createdAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Wallet_a4",
+            "name": "updatedAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [
+          {
+            "id": "m_cls_Wallet_o1",
+            "name": "napTien",
+            "visibility": "+",
+            "params": [
+              {
+                "name": "soTien",
+                "type": "Decimal",
+                "direction": "in"
+              }
+            ],
+            "returnType": "Transaction",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Wallet_o2",
+            "name": "truTien",
+            "visibility": "+",
+            "params": [
+              {
+                "name": "soTien",
+                "type": "Decimal",
+                "direction": "in"
+              }
+            ],
+            "returnType": "Transaction",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          }
+        ],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_Transaction",
+      "kind": "uml.class",
+      "name": "Transaction",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_Transaction_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Transaction_a2",
+            "name": "amount",
+            "type": "Decimal",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Transaction_a3",
+            "name": "type",
+            "type": "TransactionType",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "PARKING_FEE",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Transaction_a4",
+            "name": "status",
+            "type": "TransactionStatus",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "PENDING",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Transaction_a5",
+            "name": "method",
+            "type": "PaymentMethod",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Transaction_a6",
+            "name": "referenceCode",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Transaction_a7",
+            "name": "sepayTransactionId",
+            "type": "long",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Transaction_a8",
+            "name": "sepayRawPayload",
+            "type": "Json",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Transaction_a9",
+            "name": "createdAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_Vehicle",
+      "kind": "uml.class",
+      "name": "Vehicle",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_Vehicle_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Vehicle_a2",
+            "name": "bienSo",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Vehicle_a3",
+            "name": "loaiXe",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Vehicle_a4",
+            "name": "hangXe",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Vehicle_a5",
+            "name": "isDefault",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "false",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Vehicle_a6",
+            "name": "isDelete",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "false",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Vehicle_a7",
+            "name": "createdAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [
+          {
+            "id": "m_cls_Vehicle_o1",
+            "name": "datMacDinh",
+            "visibility": "+",
+            "params": [],
+            "returnType": "void",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          }
+        ],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_RfidCard",
+      "kind": "uml.class",
+      "name": "RfidCard",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_RfidCard_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_RfidCard_a2",
+            "name": "maThe",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_RfidCard_a3",
+            "name": "isActive",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "true",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_RfidCard_a4",
+            "name": "createdAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_RfidCardHistory",
+      "kind": "uml.class",
+      "name": "RfidCardHistory",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_RfidCardHistory_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_RfidCardHistory_a2",
+            "name": "maThe",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_RfidCardHistory_a3",
+            "name": "hanhDong",
+            "type": "RfidCardAction",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_RfidCardHistory_a4",
+            "name": "ghiChu",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_RfidCardHistory_a5",
+            "name": "createdAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_ParkingSession",
+      "kind": "uml.class",
+      "name": "ParkingSession",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_ParkingSession_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a2",
+            "name": "bienSoVao",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a3",
+            "name": "bienSoRa",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a4",
+            "name": "thoiGianVao",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a5",
+            "name": "thoiGianRa",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a6",
+            "name": "phiThu",
+            "type": "Decimal",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a7",
+            "name": "trangThai",
+            "type": "CheckinStatus",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "CHECKED_IN",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a8",
+            "name": "maThe",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a9",
+            "name": "anhVao",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a10",
+            "name": "anhRa",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a11",
+            "name": "phuongThucThanhToan",
+            "type": "CheckoutPaymentMethod",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a12",
+            "name": "maThamChieuThanhToan",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a13",
+            "name": "soPhutGui",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a14",
+            "name": "phatQuaDem",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a15",
+            "name": "xacNhanVaoLuc",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a16",
+            "name": "xacNhanRaLuc",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a17",
+            "name": "anhKhuonMatVao",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a18",
+            "name": "vectorKhuonMat",
+            "type": "float",
+            "visibility": "-",
+            "multiplicity": "0..*",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_a19",
+            "name": "diemKhopKhuonMat",
+            "type": "float",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [
+          {
+            "id": "m_cls_ParkingSession_o1",
+            "name": "tinhPhi",
+            "visibility": "+",
+            "params": [
+              {
+                "name": "bangGia",
+                "type": "PricingRule",
+                "direction": "in"
+              }
+            ],
+            "returnType": "Decimal",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ParkingSession_o2",
+            "name": "dong",
+            "visibility": "+",
+            "params": [
+              {
+                "name": "bienSoRa",
+                "type": "String",
+                "direction": "in"
+              },
+              {
+                "name": "anhRa",
+                "type": "String",
+                "direction": "in"
+              }
+            ],
+            "returnType": "void",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          }
+        ],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_ServicePackage",
+      "kind": "uml.class",
+      "name": "ServicePackage",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_ServicePackage_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ServicePackage_a2",
+            "name": "tenGoi",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ServicePackage_a3",
+            "name": "gia",
+            "type": "Decimal",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ServicePackage_a4",
+            "name": "soNgay",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ServicePackage_a5",
+            "name": "isActive",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "true",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ServicePackage_a6",
+            "name": "doiTuong",
+            "type": "PackageTargetRole",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "ALL",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ServicePackage_a7",
+            "name": "moTa",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_UserPackage",
+      "kind": "uml.class",
+      "name": "UserPackage",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_UserPackage_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserPackage_a2",
+            "name": "ngayMua",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserPackage_a3",
+            "name": "batDau",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserPackage_a4",
+            "name": "hetHan",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserPackage_a5",
+            "name": "tuGiaHan",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "true",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserPackage_a6",
+            "name": "daXuLyGiaHanLuc",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [
+          {
+            "id": "m_cls_UserPackage_o1",
+            "name": "conHieuLuc",
+            "visibility": "+",
+            "params": [],
+            "returnType": "boolean",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          }
+        ],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_PricingRule",
+      "kind": "uml.class",
+      "name": "PricingRule",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_PricingRule_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_PricingRule_a2",
+            "name": "loaiXe",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_PricingRule_a3",
+            "name": "giaCoBan",
+            "type": "Decimal",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "0",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_PricingRule_a4",
+            "name": "phatQuaDem",
+            "type": "Decimal",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "15000",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_PricingRule_a5",
+            "name": "soGioToiDa",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "4",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_PricingRule_a6",
+            "name": "phiQuaGio",
+            "type": "Decimal",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "0",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_PricingRule_a7",
+            "name": "giaBanDem",
+            "type": "Decimal",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "0",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_PricingRule_a8",
+            "name": "gioBatDauDem",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "22",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_PricingRule_a9",
+            "name": "gioKetThucDem",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "6",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_CameraConfig",
+      "kind": "uml.class",
+      "name": "CameraConfig",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_CameraConfig_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_CameraConfig_a2",
+            "name": "maCamera",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_CameraConfig_a3",
+            "name": "type",
+            "type": "CameraType",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "ENTRY_GATE",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_CameraConfig_a4",
+            "name": "gateId",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_CameraConfig_a5",
+            "name": "vungROI",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_CameraConfig_a6",
+            "name": "nguongGocLech",
+            "type": "float",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_CameraConfig_a7",
+            "name": "ipCamera",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_CameraConfig_a8",
+            "name": "streamUrl",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [
+          {
+            "id": "m_cls_CameraConfig_o1",
+            "name": "chupAnh",
+            "visibility": "+",
+            "params": [],
+            "returnType": "byte[]",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          }
+        ],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_Gate",
+      "kind": "uml.class",
+      "name": "Gate",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_Gate_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Gate_a2",
+            "name": "maCong",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Gate_a3",
+            "name": "tenCong",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Gate_a4",
+            "name": "isActive",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "true",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_ReputationEvent",
+      "kind": "uml.class",
+      "name": "ReputationEvent",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_ReputationEvent_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationEvent_a2",
+            "name": "loaiSuKien",
+            "type": "ReputationEventType",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationEvent_a3",
+            "name": "diemAnhHuong",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationEvent_a4",
+            "name": "diemTruocKhi",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationEvent_a5",
+            "name": "diemSauKhi",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationEvent_a6",
+            "name": "anhMinhChung",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationEvent_a7",
+            "name": "thoiGian",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationEvent_a8",
+            "name": "ghiChu",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_ReputationComplaint",
+      "kind": "uml.class",
+      "name": "ReputationComplaint",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_ReputationComplaint_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationComplaint_a2",
+            "name": "nguon",
+            "type": "ComplaintSource",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "USER",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationComplaint_a3",
+            "name": "lyDoKhieuNai",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationComplaint_a4",
+            "name": "anhDinhKem",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationComplaint_a5",
+            "name": "trangThai",
+            "type": "ComplaintStatus",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "PENDING",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationComplaint_a6",
+            "name": "ketQua",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationComplaint_a7",
+            "name": "thoiGianGui",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_ReputationComplaint_a8",
+            "name": "thoiGianXuLy",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_Notification",
+      "kind": "uml.class",
+      "name": "Notification",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_Notification_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Notification_a2",
+            "name": "tieuDe",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Notification_a3",
+            "name": "noiDung",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Notification_a4",
+            "name": "loai",
+            "type": "NotificationType",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Notification_a5",
+            "name": "duLieu",
+            "type": "Json",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Notification_a6",
+            "name": "daDoc",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "false",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_Notification_a7",
+            "name": "createdAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_UserFcmToken",
+      "kind": "uml.class",
+      "name": "UserFcmToken",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_UserFcmToken_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserFcmToken_a2",
+            "name": "fcmToken",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "unique"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserFcmToken_a3",
+            "name": "tenThietBi",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserFcmToken_a4",
+            "name": "nenTang",
+            "type": "DevicePlatform",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_UserFcmToken_a5",
+            "name": "lanDungCuoi",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_TrustedDevice",
+      "kind": "uml.class",
+      "name": "TrustedDevice",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_TrustedDevice_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_TrustedDevice_a2",
+            "name": "deviceFingerprint",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_TrustedDevice_a3",
+            "name": "tenThietBi",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_TrustedDevice_a4",
+            "name": "lanDungCuoi",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_TrustedDevice_a5",
+            "name": "createdAt",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_OtpCode",
+      "kind": "uml.class",
+      "name": "OtpCode",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_OtpCode_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_OtpCode_a2",
+            "name": "codeHash",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_OtpCode_a3",
+            "name": "mucDich",
+            "type": "OtpPurpose",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_OtpCode_a4",
+            "name": "hetHan",
+            "type": "DateTime",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_OtpCode_a5",
+            "name": "soLanSai",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "0",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_OtpCode_a6",
+            "name": "daDung",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "false",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [
+          {
+            "id": "m_cls_OtpCode_o1",
+            "name": "conHieuLuc",
+            "visibility": "+",
+            "params": [],
+            "returnType": "boolean",
+            "isStatic": false,
+            "isAbstract": false,
+            "isQuery": false,
+            "stereotypes": []
+          }
+        ],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_GuardShift",
+      "kind": "uml.class",
+      "name": "GuardShift",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_GuardShift_a1",
+            "name": "id",
+            "type": "UUID",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_GuardShift_a2",
+            "name": "ngayTruc",
+            "type": "Date",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_GuardShift_a3",
+            "name": "gioBatDau",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_GuardShift_a4",
+            "name": "gioKetThuc",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_GuardShift_a5",
+            "name": "viTri",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_GuardShift_a6",
+            "name": "loaiCa",
+            "type": "ShiftKind",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "REGULAR",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_GuardShift_a7",
+            "name": "ghiChu",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_cls_SystemParameter",
+      "kind": "uml.class",
+      "name": "SystemParameter",
+      "data": {
+        "stereotypes": [
+          "entity"
+        ],
+        "visibility": "+",
+        "isAbstract": false,
+        "isLeaf": false,
+        "isActive": false,
+        "templateParams": [],
+        "attributes": [
+          {
+            "id": "m_cls_SystemParameter_a1",
+            "name": "id",
+            "type": "int",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [
+              "id"
+            ],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_SystemParameter_a2",
+            "name": "tag",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_SystemParameter_a3",
+            "name": "value",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_SystemParameter_a4",
+            "name": "dataType",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_SystemParameter_a5",
+            "name": "defaultValue",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_SystemParameter_a6",
+            "name": "module",
+            "type": "String",
+            "visibility": "-",
+            "multiplicity": "0..1",
+            "default": null,
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          },
+          {
+            "id": "m_cls_SystemParameter_a7",
+            "name": "isVisible",
+            "type": "boolean",
+            "visibility": "-",
+            "multiplicity": "",
+            "default": "true",
+            "isStatic": false,
+            "isDerived": false,
+            "isReadOnly": false,
+            "constraints": [],
+            "stereotypes": []
+          }
+        ],
+        "operations": [],
+        "literals": [],
+        "documentation": ""
+      }
+    },
+    {
+      "id": "m_assoc_1",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_Wallet",
+            "role": "vi",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_2",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_Wallet",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_Transaction",
+            "role": "giaoDich",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_3",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "chuXe",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "shared",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_Vehicle",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_4",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "chuThe",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_RfidCard",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_5",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "chuThe",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_RfidCardHistory",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_6",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "nguoiThaoTac",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_RfidCardHistory",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_7",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_Vehicle",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ParkingSession",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_8",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_ServicePackage",
+            "role": "",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "shared",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ParkingSession",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_9",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "nguoiGui",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ParkingSession",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_10",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_ParkingSession",
+            "role": "",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_Transaction",
+            "role": "giaoDichThanhToan",
+            "multiplicity": "0..1",
+            "navigable": "yes",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_11",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_UserPackage",
+            "role": "goiDaMua",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_12",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_ServicePackage",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_UserPackage",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_13",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "nguoiViPham",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ReputationEvent",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_14",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "nguoiXuLy",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ReputationEvent",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_15",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_CameraConfig",
+            "role": "",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "shared",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ReputationEvent",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_16",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_ReputationEvent",
+            "role": "suKienGoc",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ReputationComplaint",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_17",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_ReputationComplaint",
+            "role": "khieuNai",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ReputationEvent",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_18",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "nguoiGui",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ReputationComplaint",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_19",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "nguoiXuLy",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_ReputationComplaint",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_20",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_Gate",
+            "role": "",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_CameraConfig",
+            "role": "cameraVao",
+            "multiplicity": "0..1",
+            "navigable": "yes",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_21",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_Gate",
+            "role": "",
+            "multiplicity": "0..1",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_CameraConfig",
+            "role": "cameraRa",
+            "multiplicity": "0..1",
+            "navigable": "yes",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_22",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_Notification",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_23",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_UserFcmToken",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_24",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_TrustedDevice",
+            "role": "thietBiTinCay",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_25",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_OtpCode",
+            "role": "",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m_assoc_26",
+      "kind": "uml.association",
+      "name": "",
+      "data": {
+        "showDirection": false,
+        "ends": [
+          {
+            "classId": "m_cls_User",
+            "role": "baoVe",
+            "multiplicity": "1",
+            "navigable": "unspecified",
+            "aggregation": "composite",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          },
+          {
+            "classId": "m_cls_GuardShift",
+            "role": "caTruc",
+            "multiplicity": "0..*",
+            "navigable": "unspecified",
+            "aggregation": "none",
+            "visibility": "",
+            "isOrdered": false,
+            "isUnique": false
+          }
+        ]
+      }
+    }
+  ]
+}

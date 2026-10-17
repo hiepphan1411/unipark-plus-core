@@ -105,6 +105,10 @@ export class AdminRfidService {
       const card = existing ?? Object.assign(new RfidCard(), { cardUid });
       card.userId = user.id;
       card.isActive = true;
+      // UID tái sử dụng không được mang trạng thái khoá/mất của chủ cũ
+      card.lockedAt = null;
+      card.lostAt = null;
+      card.issuedAt = new Date();
       await this.repository.saveCard(manager, card);
       await this.repository.addHistory(manager, {
         cardUid,

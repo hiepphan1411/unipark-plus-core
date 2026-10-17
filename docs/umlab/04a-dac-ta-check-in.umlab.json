@@ -1,0 +1,537 @@
+{
+  "format": "umlab",
+  "schemaVersion": 1,
+  "kind": "diagram",
+  "exportedAt": "2026-10-17T00:00:00.000Z",
+  "diagram": {
+    "id": "dg_spec_check-in",
+    "type": "usecase-spec",
+    "name": "Đặc tả UC21 Check-in bãi xe",
+    "canvas": {
+      "background": "#FFFFFF",
+      "grid": false
+    },
+    "views": [],
+    "connectors": [],
+    "data": {
+      "useCaseId": "m_uc_checkin",
+      "version": 1,
+      "primaryActors": [
+        "m_act_sinhvien"
+      ],
+      "secondaryActors": [
+        "m_act_thietbicong",
+        "m_act_aivision",
+        "m_act_baove"
+      ],
+      "description": "Sinh viên / Giảng viên đưa xe vào bãi bằng thẻ RFID đã gán cho tài khoản. Hệ thống xác thực thẻ, chụp ảnh và nhờ AI nhận diện biển số, đối chiếu với xe đã đăng ký rồi tạo phiên gửi xe và mở barrier. Phí gửi xe được tính khi check-out.",
+      "priority": "Cao",
+      "trigger": "Người dùng quẹt thẻ RFID tại đầu đọc của cổng vào.",
+      "preconditions": [
+        "Tài khoản đang hoạt động, đã được gán thẻ RFID còn hiệu lực.",
+        "Tài khoản đã đăng ký ít nhất một phương tiện.",
+        "Thiết bị cổng, camera cổng vào và dịch vụ AI đang hoạt động."
+      ],
+      "postconditions": {
+        "success": [
+          "Phiên gửi xe ở trạng thái CHECKED_IN (giờ vào, biển số, ảnh vào) được tạo; số chỗ trống được cập nhật.",
+          "Barrier mở cho xe vào rồi đóng lại; người dùng nhận thông báo \"Xe đã vào bãi\"."
+        ],
+        "failure": [
+          "Không tạo phiên gửi xe; barrier giữ đóng và thiết bị cổng báo từ chối."
+        ]
+      },
+      "mainFlow": [
+        {
+          "id": "st_58",
+          "no": 1,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Dừng xe trước cổng vào và quẹt thẻ RFID vào đầu đọc."
+        },
+        {
+          "id": "st_59",
+          "no": 2,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_thietbicong"
+          },
+          "text": "Đọc UID thẻ và gửi sự kiện quẹt thẻ tới hệ thống qua MQTT."
+        },
+        {
+          "id": "st_60",
+          "no": 3,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Xác thực thẻ RFID (tồn tại, đang hoạt động) và lấy thông tin chủ thẻ."
+        },
+        {
+          "id": "st_61",
+          "no": 4,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kiểm tra thẻ và tài khoản không có phiên gửi xe đang mở."
+        },
+        {
+          "id": "st_62",
+          "no": 5,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Lấy danh sách phương tiện đã đăng ký của chủ thẻ."
+        },
+        {
+          "id": "st_63",
+          "no": 6,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Chụp ảnh từ camera cổng vào."
+        },
+        {
+          "id": "st_64",
+          "no": 7,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_aivision"
+          },
+          "text": "Nhận diện biển số trên ảnh, trả về biển số và độ tin cậy."
+        },
+        {
+          "id": "st_65",
+          "no": 8,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kiểm tra độ tin cậy đạt ngưỡng và đối chiếu biển số (đã chuẩn hoá) với phương tiện đã đăng ký."
+        },
+        {
+          "id": "st_66",
+          "no": 9,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Tạo phiên gửi xe (giờ vào, biển số, ảnh vào) và cập nhật số chỗ trống."
+        },
+        {
+          "id": "st_67",
+          "no": 10,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Gửi lệnh mở barrier, cập nhật màn hình giám sát và gửi thông báo \"Xe đã vào bãi\"."
+        },
+        {
+          "id": "st_68",
+          "no": 11,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_thietbicong"
+          },
+          "text": "Mở barrier."
+        },
+        {
+          "id": "st_69",
+          "no": 12,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Đưa xe vào bãi."
+        },
+        {
+          "id": "st_70",
+          "no": 13,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_thietbicong"
+          },
+          "text": "Đóng barrier khi cảm biến xác nhận xe đã qua hết và báo trạng thái về hệ thống."
+        },
+        {
+          "id": "st_71",
+          "no": 14,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Ghi nhận thời điểm barrier đóng, hoàn tất lượt vào."
+        }
+      ],
+      "alternativeFlows": [
+        {
+          "id": "fl_A1_75",
+          "code": "A1",
+          "name": "Nhận diện thất bại (dưới 3 lần)",
+          "branchAt": 8,
+          "condition": "Độ tin cậy thấp hoặc biển số không khớp xe đã đăng ký, chưa quá 3 lần liên tiếp",
+          "steps": [
+            {
+              "id": "st_72",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Ghi nhận lần thất bại, hiển thị ảnh và kết quả lên màn hình giám sát, gửi lệnh từ chối tới thiết bị cổng."
+            },
+            {
+              "id": "st_73",
+              "no": 2,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_thietbicong"
+              },
+              "text": "Báo hiệu từ chối, barrier giữ đóng."
+            },
+            {
+              "id": "st_74",
+              "no": 3,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_sinhvien"
+              },
+              "text": "Chỉnh lại vị trí xe và quẹt lại thẻ."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 2
+          }
+        },
+        {
+          "id": "fl_A2_79",
+          "code": "A2",
+          "name": "Nhận diện thất bại lần thứ 3",
+          "branchAt": 8,
+          "condition": "Thất bại liên tiếp 3 lần với cùng một thẻ",
+          "steps": [
+            {
+              "id": "st_76",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Bật yêu cầu xử lý thủ công (kèm ảnh, chủ thẻ) trên màn hình giám sát của Bảo vệ."
+            },
+            {
+              "id": "st_77",
+              "no": 2,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_baove"
+              },
+              "text": "Kiểm tra xe, đối chiếu biển số và xác nhận cho xe vào.",
+              "includeUseCaseId": "m_uc_xacnhanxevao"
+            },
+            {
+              "id": "st_78",
+              "no": 3,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Tạo phiên gửi xe theo xác nhận của Bảo vệ."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 10
+          }
+        }
+      ],
+      "exceptionFlows": [
+        {
+          "id": "fl_E1_82",
+          "code": "E1",
+          "name": "Thẻ không hợp lệ",
+          "branchAt": 3,
+          "condition": "Thẻ không tồn tại hoặc đã bị vô hiệu hoá",
+          "steps": [
+            {
+              "id": "st_80",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Từ chối (CARD_NOT_FOUND), gửi lệnh từ chối tới thiết bị cổng."
+            },
+            {
+              "id": "st_81",
+              "no": 2,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_thietbicong"
+              },
+              "text": "Báo hiệu từ chối, barrier giữ đóng."
+            }
+          ],
+          "end": {
+            "kind": "endFailure"
+          }
+        },
+        {
+          "id": "fl_E2_85",
+          "code": "E2",
+          "name": "Đã có xe trong bãi",
+          "branchAt": 4,
+          "condition": "Thẻ hoặc tài khoản đang có phiên gửi xe chưa check-out",
+          "steps": [
+            {
+              "id": "st_83",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Từ chối (ALREADY_PARKED), hiển thị phiên đang mở trên màn hình giám sát."
+            },
+            {
+              "id": "st_84",
+              "no": 2,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_thietbicong"
+              },
+              "text": "Báo hiệu từ chối, barrier giữ đóng."
+            }
+          ],
+          "end": {
+            "kind": "endFailure"
+          }
+        },
+        {
+          "id": "fl_E3_88",
+          "code": "E3",
+          "name": "Chưa đăng ký phương tiện",
+          "branchAt": 5,
+          "condition": "Chủ thẻ chưa đăng ký phương tiện nào",
+          "steps": [
+            {
+              "id": "st_86",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Từ chối (NO_REGISTERED_VEHICLE), gửi lệnh từ chối tới thiết bị cổng."
+            },
+            {
+              "id": "st_87",
+              "no": 2,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_thietbicong"
+              },
+              "text": "Báo hiệu từ chối, barrier giữ đóng."
+            }
+          ],
+          "end": {
+            "kind": "endFailure"
+          }
+        },
+        {
+          "id": "fl_E4_91",
+          "code": "E4",
+          "name": "Camera lỗi",
+          "branchAt": 6,
+          "condition": "Chưa cấu hình hoặc không chụp được ảnh từ camera cổng vào",
+          "steps": [
+            {
+              "id": "st_89",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Từ chối (CAMERA_ERROR), báo lỗi trên màn hình giám sát để Bảo vệ xử lý thủ công."
+            },
+            {
+              "id": "st_90",
+              "no": 2,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_thietbicong"
+              },
+              "text": "Báo hiệu từ chối, barrier giữ đóng."
+            }
+          ],
+          "end": {
+            "kind": "endFailure"
+          }
+        }
+      ],
+      "businessRules": [
+        {
+          "code": "BR01",
+          "text": "Mỗi thẻ RFID và mỗi tài khoản chỉ có tối đa 1 phiên gửi xe đang mở."
+        },
+        {
+          "code": "BR02",
+          "text": "Biển số được chuẩn hoá (bỏ khoảng trắng, dấu phân cách) trước khi so khớp; xe phải thuộc chủ thẻ."
+        },
+        {
+          "code": "BR03",
+          "text": "Kết quả AI chỉ được chấp nhận khi độ tin cậy ≥ ngưỡng cấu hình trong tham số hệ thống."
+        },
+        {
+          "code": "BR04",
+          "text": "Thất bại nhận diện 3 lần liên tiếp với cùng một thẻ thì chuyển Bảo vệ xử lý thủ công."
+        },
+        {
+          "code": "BR05",
+          "text": "Không thu phí ở cổng vào; phí gửi xe được tính khi check-out theo gói tháng / bảng giá."
+        },
+        {
+          "code": "BR06",
+          "text": "Barrier chỉ đóng khi cảm biến siêu âm xác nhận xe đã qua hết."
+        },
+        {
+          "code": "BR07",
+          "text": "Mỗi làn xử lý một lượt tại một thời điểm; lượt quẹt khác trong lúc làn bận bị từ chối."
+        }
+      ],
+      "nonFunctional": [
+        {
+          "code": "NFR01",
+          "text": "Toàn bộ lượt check-in (quẹt thẻ → mở barrier) hoàn tất trong khoảng 3–5 giây."
+        },
+        {
+          "code": "NFR02",
+          "text": "Thiết bị cổng giao tiếp với hệ thống qua MQTT; màn hình giám sát cập nhật thời gian thực qua WebSocket."
+        },
+        {
+          "code": "NFR03",
+          "text": "Ảnh vào được lưu làm minh chứng cho phiên gửi xe."
+        }
+      ],
+      "includes": [
+        "m_uc_xacthucthe"
+      ],
+      "extends": [
+        "m_uc_giahan"
+      ],
+      "screens": [
+        {
+          "id": "sc_ci_gate",
+          "name": "Thiết bị cổng vào"
+        },
+        {
+          "id": "sc_ci_monitor",
+          "name": "Màn hình giám sát (Bảo vệ)"
+        }
+      ],
+      "entities": [
+        {
+          "id": "en_ci_card",
+          "name": "RfidCard"
+        },
+        {
+          "id": "en_ci_session",
+          "name": "ParkingSession"
+        },
+        {
+          "id": "en_ci_vehicle",
+          "name": "Vehicle"
+        }
+      ],
+      "frequency": "Mỗi lượt xe vào bãi (cao điểm đầu giờ học)."
+    }
+  },
+  "model": [
+    {
+      "id": "m_act_sinhvien",
+      "kind": "uml.actor",
+      "name": "Sinh viên / Giảng viên",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Người gửi xe có tài khoản UniPark+ (app di động)."
+      }
+    },
+    {
+      "id": "m_act_baove",
+      "kind": "uml.actor",
+      "name": "Bảo vệ",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Nhân viên trực cổng, dùng Web giám sát."
+      }
+    },
+    {
+      "id": "m_act_aivision",
+      "kind": "uml.actor",
+      "name": "Hệ thống AI Vision",
+      "data": {
+        "type": "system",
+        "isBusiness": false,
+        "description": "Dịch vụ nhận diện biển số và phát hiện vi phạm."
+      }
+    },
+    {
+      "id": "m_act_thietbicong",
+      "kind": "uml.actor",
+      "name": "Thiết bị cổng (IoT)",
+      "data": {
+        "type": "device",
+        "isBusiness": false,
+        "description": "ESP32 + đầu đọc RFID MFRC522 + barrier + cảm biến siêu âm, giao tiếp MQTT."
+      }
+    },
+    {
+      "id": "m_uc_checkin",
+      "kind": "uml.usecase",
+      "name": "Check-in bãi xe",
+      "data": {
+        "code": "UC21",
+        "description": "",
+        "rank": "high",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": "dg_spec_check-in"
+      }
+    },
+    {
+      "id": "m_uc_xacthucthe",
+      "kind": "uml.usecase",
+      "name": "Xác thực thẻ RFID hoặc quét QR động",
+      "data": {
+        "code": "UC22",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_giahan",
+      "kind": "uml.usecase",
+      "name": "Đăng ký gia hạn gửi xe",
+      "data": {
+        "code": "UC23",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xacnhanxevao",
+      "kind": "uml.usecase",
+      "name": "Xác nhận xe vào",
+      "data": {
+        "code": "UC31",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    }
+  ]
+}

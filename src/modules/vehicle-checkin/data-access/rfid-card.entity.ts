@@ -23,6 +23,21 @@ export class RfidCard {
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive!: boolean;
 
+  /**
+   * Chủ thẻ tự khoá tạm trên app. Cổng chỉ nhận thẻ is_active và chưa khoá
+   * (VehicleCheckinRepository.findActiveCardByUid).
+   */
+  @Column({ name: 'locked_at', type: 'timestamptz', nullable: true })
+  lockedAt!: Date | null;
+
+  /** Chủ thẻ báo mất - đi kèm is_active = false, không mở lại được */
+  @Column({ name: 'lost_at', type: 'timestamptz', nullable: true })
+  lostAt!: Date | null;
+
+  /** Lần gán/cấp gần nhất cho chủ hiện tại - UID tái sử dụng nên created_at không đúng ngày cấp */
+  @Column({ name: 'issued_at', type: 'timestamptz', nullable: true })
+  issuedAt!: Date | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

@@ -1,0 +1,1137 @@
+{
+  "format": "unipark-diagram",
+  "version": 2,
+  "name": "UniPark+ Nhận diện khuôn mặt – xử lý ảnh & hiệu chỉnh",
+  "background": "#FFFFFF",
+  "elements": [
+    {
+      "type": "shape",
+      "id": "bg",
+      "name": "Nền sơ đồ",
+      "shape": "rect",
+      "text": "",
+      "fill": "#F6F3EE",
+      "stroke": "#E6E1D8",
+      "strokeWidth": 1.2,
+      "radius": 18,
+      "x": 8,
+      "y": 8,
+      "w": 1544,
+      "h": 992,
+      "locked": true
+    },
+    {
+      "type": "text",
+      "id": "t_title",
+      "text": "UniPark+ – Nhận diện khuôn mặt khách vãng lai: xử lý ảnh & hiệu chỉnh ngưỡng",
+      "fontSize": 20,
+      "weight": 700,
+      "color": "#1F2937",
+      "align": "center",
+      "x": 30,
+      "y": 22,
+      "w": 1500,
+      "h": 28
+    },
+    {
+      "type": "group",
+      "id": "g_calib",
+      "title": "① HIỆU CHỈNH NGƯỠNG (OFFLINE) – bước \"train\" của luồng khách vãng lai",
+      "titleSize": 15,
+      "titleWeight": 700,
+      "fill": "#EEE5F4",
+      "stroke": "#A98BC4",
+      "strokeWidth": 1.4,
+      "dash": false,
+      "radius": 14,
+      "x": 30,
+      "y": 62,
+      "w": 1500,
+      "h": 246
+    },
+    {
+      "type": "node",
+      "id": "a_celeb",
+      "title": "Dataset người nổi tiếng VN",
+      "subtitle": "HuggingFace: fptudsc/face-celeb-vietnamese\n224 người · 8.557 ảnh\ndownload_celeb_faces.py",
+      "icons": [
+        {
+          "k": "lucide:images",
+          "c": "#6D4AA0"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FBF8FE",
+      "stroke": "#8E6BB8",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 48,
+      "y": 100,
+      "w": 300,
+      "h": 92
+    },
+    {
+      "type": "node",
+      "id": "a_cam",
+      "title": "Ảnh thật từ ESP32-CAM",
+      "subtitle": "collect_faces.py → dataset/faces/<người>\n20–30 ảnh/người, đúng ánh sáng cổng",
+      "icons": [
+        {
+          "k": "lucide:camera",
+          "c": "#6D4AA0"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FBF8FE",
+      "stroke": "#8E6BB8",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 48,
+      "y": 206,
+      "w": 300,
+      "h": 84
+    },
+    {
+      "type": "node",
+      "id": "a_embed",
+      "title": "Trích vector",
+      "subtitle": "Cùng pipeline với AI Service\nYuNet → căn chỉnh → ArcFace",
+      "icons": [
+        {
+          "k": "lucide:cpu",
+          "c": "#6D4AA0"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FBF8FE",
+      "stroke": "#8E6BB8",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 385,
+      "y": 148,
+      "w": 235,
+      "h": 92
+    },
+    {
+      "type": "node",
+      "id": "a_pairs",
+      "title": "Ghép cặp + cosine",
+      "subtitle": "Cùng người (genuine)\nKhác người (impostor)\n~36 triệu cặp, tính bằng ma trận",
+      "icons": [
+        {
+          "k": "lucide:git-compare-arrows",
+          "c": "#6D4AA0"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FBF8FE",
+      "stroke": "#8E6BB8",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 655,
+      "y": 148,
+      "w": 250,
+      "h": 92
+    },
+    {
+      "type": "node",
+      "id": "a_far",
+      "title": "Đo FAR / FRR",
+      "subtitle": "FAR: người lạ bị nhận nhầm\nFRR: đúng người bị từ chối",
+      "icons": [
+        {
+          "k": "lucide:chart-column",
+          "c": "#6D4AA0"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FBF8FE",
+      "stroke": "#8E6BB8",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 940,
+      "y": 148,
+      "w": 230,
+      "h": 92
+    },
+    {
+      "type": "node",
+      "id": "a_th",
+      "title": "Chọn ngưỡng",
+      "subtitle": "FRR thấp nhất với FAR ≤ 0,1%\n(calibrate_face_threshold.py)",
+      "icons": [
+        {
+          "k": "lucide:target",
+          "c": "#6D4AA0"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FBF8FE",
+      "stroke": "#8E6BB8",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 1205,
+      "y": 100,
+      "w": 305,
+      "h": 80
+    },
+    {
+      "type": "node",
+      "id": "a_env",
+      "title": "FACE_MATCH_THRESHOLD",
+      "subtitle": ".env của AI Service\nArcFace 0.45 · SFace 0.55",
+      "icons": [
+        {
+          "k": "lucide:sliders-horizontal",
+          "c": "#6D4AA0"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FBF8FE",
+      "stroke": "#8E6BB8",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 1205,
+      "y": 210,
+      "w": 305,
+      "h": 80
+    },
+    {
+      "type": "text",
+      "id": "t_result",
+      "text": "Kết quả trên 224 người, cùng FAR 0,1%: SFace từ chối nhầm 55% – ArcFace chỉ 21% → chọn ArcFace",
+      "fontSize": 13,
+      "weight": 600,
+      "color": "#5E4E86",
+      "align": "center",
+      "x": 385,
+      "y": 262,
+      "w": 785,
+      "h": 20
+    },
+    {
+      "type": "group",
+      "id": "g_ai",
+      "title": "② XỬ LÝ ẢNH – AI SERVICE  ·  POST /api/v1/face/analyze  (~135 ms/ảnh, CPU)",
+      "titleSize": 15,
+      "titleWeight": 700,
+      "fill": "#E6EEF8",
+      "stroke": "#7393C2",
+      "strokeWidth": 1.4,
+      "dash": false,
+      "radius": 14,
+      "x": 30,
+      "y": 336,
+      "w": 1500,
+      "h": 254
+    },
+    {
+      "type": "node",
+      "id": "b_cam",
+      "title": "ESP32-CAM",
+      "subtitle": "GET /capture → JPEG\nqua gateway laptop + ngrok",
+      "icons": [
+        {
+          "k": "lucide:cctv",
+          "c": "#3B5F94"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#F9FBFF",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 48,
+      "y": 380,
+      "w": 205,
+      "h": 90
+    },
+    {
+      "type": "node",
+      "id": "b_detect",
+      "title": "YuNet",
+      "subtitle": "Phát hiện khuôn mặt\n+ 5 điểm mốc",
+      "icons": [
+        {
+          "k": "lucide:scan-face",
+          "c": "#3B5F94"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#F9FBFF",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 285,
+      "y": 380,
+      "w": 190,
+      "h": 90
+    },
+    {
+      "type": "shape",
+      "id": "b_check",
+      "shape": "diamond",
+      "text": "Đúng 1 người?\nMặt ≥ 80px?",
+      "fontSize": 12.5,
+      "color": "#1F2937",
+      "fill": "#FFFFFF",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.6,
+      "x": 510,
+      "y": 370,
+      "w": 180,
+      "h": 110
+    },
+    {
+      "type": "node",
+      "id": "b_align",
+      "title": "Căn chỉnh 112×112",
+      "subtitle": "SFace alignCrop\ntheo 5 điểm mốc",
+      "icons": [
+        {
+          "k": "lucide:crop",
+          "c": "#3B5F94"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#F9FBFF",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 725,
+      "y": 380,
+      "w": 200,
+      "h": 90
+    },
+    {
+      "type": "shape",
+      "id": "b_quality",
+      "shape": "diamond",
+      "text": "Đủ nét? Đủ sáng?\nLaplacian ≥ 40\nđộ sáng 40–220",
+      "fontSize": 12.5,
+      "color": "#1F2937",
+      "fill": "#FFFFFF",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.6,
+      "x": 960,
+      "y": 365,
+      "w": 190,
+      "h": 120
+    },
+    {
+      "type": "node",
+      "id": "b_arc",
+      "title": "ArcFace r50 (InsightFace)",
+      "subtitle": "Vector 512 chiều, chuẩn hoá L2\n→ trả \"embedding\" cho Backend",
+      "icons": [
+        {
+          "k": "lucide:brain",
+          "c": "#3B5F94"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#F9FBFF",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 1185,
+      "y": 380,
+      "w": 325,
+      "h": 90
+    },
+    {
+      "type": "node",
+      "id": "b_reason",
+      "title": "ok = false + reason",
+      "subtitle": "\"Không thấy mặt\" · \"Quá nhỏ\" · \"Nhiều người\" · \"Ảnh mờ / tối / chói\"\n→ hiện cho khách, Backend chụp lại sau 0,7s (tối đa 30s)",
+      "icons": [
+        {
+          "k": "lucide:circle-x",
+          "c": "#C8473A"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FFF5F4",
+      "stroke": "#C8473A",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 510,
+      "y": 512,
+      "w": 640,
+      "h": 64
+    },
+    {
+      "type": "group",
+      "id": "g_be",
+      "title": "③ LUỒNG KHÁCH VÃNG LAI – BACKEND (NestJS)",
+      "titleSize": 15,
+      "titleWeight": 700,
+      "fill": "#F9EBDD",
+      "stroke": "#E2B08A",
+      "strokeWidth": 1.4,
+      "dash": false,
+      "radius": 14,
+      "x": 30,
+      "y": 620,
+      "w": 1500,
+      "h": 370
+    },
+    {
+      "type": "text",
+      "id": "t_in",
+      "text": "LƯỢT VÀO (check-in)",
+      "fontSize": 13.5,
+      "weight": 700,
+      "color": "#8A4A20",
+      "align": "left",
+      "x": 48,
+      "y": 654,
+      "w": 300,
+      "h": 20
+    },
+    {
+      "type": "node",
+      "id": "c_in_face",
+      "title": "Chụp + /face/analyze",
+      "subtitle": "Lặp mỗi 0,7s, tối đa 30s\ncho tới khi ok = true",
+      "icons": [
+        {
+          "k": "lucide:camera",
+          "c": "#B8652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FCE4D0",
+      "stroke": "#E1A06F",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 48,
+      "y": 680,
+      "w": 245,
+      "h": 84
+    },
+    {
+      "type": "node",
+      "id": "c_in_save",
+      "title": "Lưu vector vào phiên",
+      "subtitle": "parking_sessions.face_embedding\n+ ảnh khuôn mặt minh chứng",
+      "icons": [
+        {
+          "k": "lucide:database",
+          "c": "#B8652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FCE4D0",
+      "stroke": "#E1A06F",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 328,
+      "y": 680,
+      "w": 275,
+      "h": 84
+    },
+    {
+      "type": "node",
+      "id": "c_in_alpr",
+      "title": "Đọc biển số (ALPR)",
+      "subtitle": "YOLO + PaddleOCR\nbiển chưa có phiên",
+      "icons": [
+        {
+          "k": "lucide:car-front",
+          "c": "#B8652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FCE4D0",
+      "stroke": "#E1A06F",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 638,
+      "y": 680,
+      "w": 230,
+      "h": 84
+    },
+    {
+      "type": "node",
+      "id": "c_in_open",
+      "title": "Mở phiên + barrier",
+      "subtitle": "Xe vào bãi",
+      "icons": [
+        {
+          "k": "custom:barrier",
+          "c": "#B8652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FCE4D0",
+      "stroke": "#E1A06F",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 903,
+      "y": 680,
+      "w": 230,
+      "h": 84
+    },
+    {
+      "type": "text",
+      "id": "t_out",
+      "text": "LƯỢT RA (check-out)",
+      "fontSize": 13.5,
+      "weight": 700,
+      "color": "#8A4A20",
+      "align": "left",
+      "x": 48,
+      "y": 800,
+      "w": 300,
+      "h": 20
+    },
+    {
+      "type": "node",
+      "id": "c_out_face",
+      "title": "Chụp + /face/analyze",
+      "subtitle": "Vector mới lúc ra\n(512 chiều)",
+      "icons": [
+        {
+          "k": "lucide:camera",
+          "c": "#B8652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FCE4D0",
+      "stroke": "#E1A06F",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 48,
+      "y": 826,
+      "w": 245,
+      "h": 84
+    },
+    {
+      "type": "node",
+      "id": "c_verify",
+      "title": "POST /face/verify",
+      "subtitle": "cosine(vector ra, vector vào)",
+      "icons": [
+        {
+          "k": "lucide:fingerprint",
+          "c": "#B8652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FCE4D0",
+      "stroke": "#E1A06F",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 328,
+      "y": 826,
+      "w": 275,
+      "h": 84
+    },
+    {
+      "type": "shape",
+      "id": "c_dec",
+      "shape": "diamond",
+      "text": "cosine ≥ ngưỡng ①\n2 khung liên tiếp?",
+      "fontSize": 12.5,
+      "color": "#1F2937",
+      "fill": "#FFFFFF",
+      "stroke": "#E1A06F",
+      "strokeWidth": 1.6,
+      "x": 638,
+      "y": 813,
+      "w": 230,
+      "h": 110
+    },
+    {
+      "type": "node",
+      "id": "c_pay",
+      "title": "Khớp → thanh toán QR",
+      "subtitle": "SePay xác nhận → mở barrier",
+      "icons": [
+        {
+          "k": "lucide:user-check",
+          "c": "#2F7D40"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#EAF7EF",
+      "stroke": "#3F9A4F",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 903,
+      "y": 792,
+      "w": 230,
+      "h": 76
+    },
+    {
+      "type": "node",
+      "id": "c_guard",
+      "title": "Không khớp sau 30s",
+      "subtitle": "Bảo vệ kiểm tra thủ công",
+      "icons": [
+        {
+          "k": "lucide:shield-alert",
+          "c": "#C8473A"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12,
+      "subColor": "#2B2F36",
+      "fill": "#FFF5F4",
+      "stroke": "#C8473A",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 903,
+      "y": 888,
+      "w": 230,
+      "h": 76
+    },
+    {
+      "type": "node",
+      "id": "c_note",
+      "title": "Vì sao không train theo từng người?",
+      "subtitle": "Khách vãng lai không có ảnh từ trước, nên đây là\nbài toán XÁC MINH 1:1 (người ra = người vào?),\nkhông phải phân loại N người.\n\nArcFace đã train sẵn trên hàng triệu khuôn mặt.\nViệc cần làm là chọn NGƯỠNG đúng cho camera\nvà ánh sáng thật ở cổng (làn ①).",
+      "icons": [
+        {
+          "k": "lucide:file-text",
+          "c": "#6B6358"
+        }
+      ],
+      "layout": "top",
+      "iconSize": 30,
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 12.5,
+      "subColor": "#2B2F36",
+      "fill": "#FFFDF7",
+      "stroke": "#BDB6AC",
+      "strokeWidth": 1.6,
+      "radius": 9,
+      "x": 1168,
+      "y": 680,
+      "w": 344,
+      "h": 284,
+      "textAlign": "left",
+      "dash": true
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_a0",
+      "color": "#7A4FA8",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "a_celeb",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "a_embed",
+        "side": "left",
+        "t": 0.3
+      }
+    },
+    {
+      "id": "e_a1",
+      "color": "#7A4FA8",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "a_cam",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "a_embed",
+        "side": "left",
+        "t": 0.75
+      }
+    },
+    {
+      "id": "e_a2",
+      "color": "#7A4FA8",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "a_embed",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "a_pairs",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_a3",
+      "color": "#7A4FA8",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "a_pairs",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "a_far",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_a4",
+      "color": "#7A4FA8",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "a_far",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "a_th",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_a5",
+      "color": "#7A4FA8",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "a_th",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "a_env",
+        "side": "top",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_b0",
+      "color": "#3F63A0",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "b_cam",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "b_detect",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_b1",
+      "color": "#3F63A0",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "b_detect",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "b_check",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_b2",
+      "color": "#3F63A0",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "Đạt",
+      "labelPos": 0.5,
+      "from": {
+        "id": "b_check",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "b_align",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_b3",
+      "color": "#3F63A0",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "b_align",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "b_quality",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_b4",
+      "color": "#3F63A0",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "Đạt",
+      "labelPos": 0.5,
+      "from": {
+        "id": "b_quality",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "b_arc",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_b5",
+      "color": "#C8473A",
+      "width": 1.8,
+      "dash": false,
+      "routing": "straight",
+      "label": "Không",
+      "labelPos": 0.5,
+      "from": {
+        "id": "b_check",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "b_reason",
+        "side": "top",
+        "t": 0.140625
+      }
+    },
+    {
+      "id": "e_b6",
+      "color": "#C8473A",
+      "width": 1.8,
+      "dash": false,
+      "routing": "straight",
+      "label": "Không",
+      "labelPos": 0.5,
+      "from": {
+        "id": "b_quality",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "b_reason",
+        "side": "top",
+        "t": 0.8515625
+      }
+    },
+    {
+      "id": "e_c0",
+      "color": "#B5602E",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "c_in_face",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "c_in_save",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_c1",
+      "color": "#B5602E",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "c_in_save",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "c_in_alpr",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_c2",
+      "color": "#B5602E",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "c_in_alpr",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "c_in_open",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_c3",
+      "color": "#B5602E",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "c_out_face",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "c_verify",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_c4",
+      "color": "#B5602E",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "c_verify",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "c_dec",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_c5",
+      "color": "#B5602E",
+      "width": 1.8,
+      "dash": true,
+      "routing": "straight",
+      "label": "vector lúc vào",
+      "labelPos": 0.5,
+      "from": {
+        "id": "c_in_save",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "c_verify",
+        "side": "top",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_c6",
+      "color": "#2F7D40",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "Có",
+      "labelPos": 0.5,
+      "from": {
+        "id": "c_dec",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "c_pay",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_c7",
+      "color": "#C8473A",
+      "width": 1.8,
+      "dash": false,
+      "routing": "ortho",
+      "label": "Không",
+      "labelPos": 0.5,
+      "from": {
+        "id": "c_dec",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "c_guard",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_x0",
+      "color": "#3F63A0",
+      "width": 1.8,
+      "dash": false,
+      "routing": "straight",
+      "label": "embedding 512 chiều",
+      "labelPos": 0.5,
+      "from": {
+        "id": "b_arc",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "g_be",
+        "side": "top",
+        "t": 0.8783333333333333
+      }
+    }
+  ]
+}

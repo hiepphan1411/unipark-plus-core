@@ -16,6 +16,8 @@ export enum NotificationType {
   PACKAGE_RENEWED = 'PACKAGE_RENEWED',
   PACKAGE_CANCELLED = 'PACKAGE_CANCELLED',
   NEW_DEVICE_LOGIN = 'NEW_DEVICE_LOGIN',
+  /** Yêu cầu cấp thẻ RFID được duyệt / từ chối / đã cấp thẻ - mở màn "Thẻ của tôi" */
+  RFID_CARD_REQUEST_UPDATED = 'RFID_CARD_REQUEST_UPDATED',
   SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
 }
 

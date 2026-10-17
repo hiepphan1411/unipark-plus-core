@@ -1,0 +1,3599 @@
+{
+  "format": "umlab",
+  "schemaVersion": 1,
+  "kind": "diagram",
+  "exportedAt": "2026-10-17T00:00:00.000Z",
+  "diagram": {
+    "id": "dg_usecase_tongquat",
+    "type": "usecase",
+    "name": "Use Case tổng quát UniPark+",
+    "canvas": {
+      "background": "#FFFFFF",
+      "grid": true
+    },
+    "views": [
+      {
+        "id": "v_uc_system",
+        "shape": "uc.system",
+        "modelId": "m_sys_unipark",
+        "x": 200,
+        "y": 20,
+        "w": 1420,
+        "h": 1850,
+        "z": -1,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_uc_dangnhap",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_dangnhap",
+        "x": 720,
+        "y": 760,
+        "w": 220,
+        "h": 80,
+        "z": 0,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_quenmatkhau",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_quenmatkhau",
+        "x": 610,
+        "y": 905,
+        "w": 180,
+        "h": 58,
+        "z": 1,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xacthucthietbi",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xacthucthietbi",
+        "x": 840,
+        "y": 905,
+        "w": 180,
+        "h": 58,
+        "z": 2,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_dangkytaikhoan",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_dangkytaikhoan",
+        "x": 250,
+        "y": 45,
+        "w": 180,
+        "h": 58,
+        "z": 3,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_dangkythe",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_dangkythe",
+        "x": 250,
+        "y": 130,
+        "w": 180,
+        "h": 58,
+        "z": 4,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_qltaikhoan",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_qltaikhoan",
+        "x": 250,
+        "y": 220,
+        "w": 180,
+        "h": 58,
+        "z": 5,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_capnhathoso",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_capnhathoso",
+        "x": 225,
+        "y": 305,
+        "w": 180,
+        "h": 58,
+        "z": 6,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_dangkyxe",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_dangkyxe",
+        "x": 420,
+        "y": 305,
+        "w": 180,
+        "h": 58,
+        "z": 7,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_doimatkhau",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_doimatkhau",
+        "x": 225,
+        "y": 380,
+        "w": 180,
+        "h": 58,
+        "z": 8,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_thietbitincay",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_thietbitincay",
+        "x": 420,
+        "y": 380,
+        "w": 180,
+        "h": 58,
+        "z": 9,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xemuytin",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xemuytin",
+        "x": 250,
+        "y": 480,
+        "w": 180,
+        "h": 58,
+        "z": 10,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_chitietuytin",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_chitietuytin",
+        "x": 225,
+        "y": 565,
+        "w": 180,
+        "h": 58,
+        "z": 11,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_khieunai",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_khieunai",
+        "x": 420,
+        "y": 565,
+        "w": 180,
+        "h": 58,
+        "z": 12,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_qltaichinh",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_qltaichinh",
+        "x": 250,
+        "y": 665,
+        "w": 180,
+        "h": 58,
+        "z": 13,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_muagoithang",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_muagoithang",
+        "x": 225,
+        "y": 750,
+        "w": 180,
+        "h": 58,
+        "z": 14,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_naptien",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_naptien",
+        "x": 420,
+        "y": 750,
+        "w": 180,
+        "h": 58,
+        "z": 15,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_huygoi",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_huygoi",
+        "x": 225,
+        "y": 825,
+        "w": 180,
+        "h": 58,
+        "z": 16,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_thanhtoanno",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_thanhtoanno",
+        "x": 420,
+        "y": 825,
+        "w": 180,
+        "h": 58,
+        "z": 17,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_lichsuguixe",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_lichsuguixe",
+        "x": 250,
+        "y": 925,
+        "w": 180,
+        "h": 58,
+        "z": 18,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xemthongbao",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xemthongbao",
+        "x": 250,
+        "y": 1005,
+        "w": 180,
+        "h": 58,
+        "z": 19,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_checkin",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_checkin",
+        "x": 250,
+        "y": 1110,
+        "w": 180,
+        "h": 58,
+        "z": 20,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xacthucthe",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xacthucthe",
+        "x": 475,
+        "y": 1150,
+        "w": 200,
+        "h": 62,
+        "z": 21,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_giahan",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_giahan",
+        "x": 225,
+        "y": 1195,
+        "w": 180,
+        "h": 58,
+        "z": 22,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_checkout",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_checkout",
+        "x": 250,
+        "y": 1285,
+        "w": 180,
+        "h": 58,
+        "z": 23,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_thanhtoan",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_thanhtoan",
+        "x": 475,
+        "y": 1285,
+        "w": 180,
+        "h": 58,
+        "z": 24,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_giamsatbai",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_giamsatbai",
+        "x": 250,
+        "y": 1420,
+        "w": 180,
+        "h": 58,
+        "z": 25,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xemcamera",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xemcamera",
+        "x": 225,
+        "y": 1505,
+        "w": 180,
+        "h": 58,
+        "z": 26,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_trangthaiday",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_trangthaiday",
+        "x": 420,
+        "y": 1505,
+        "w": 180,
+        "h": 58,
+        "z": 27,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_tracuuchuxe",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_tracuuchuxe",
+        "x": 615,
+        "y": 1505,
+        "w": 180,
+        "h": 58,
+        "z": 28,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xulythucong",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xulythucong",
+        "x": 250,
+        "y": 1640,
+        "w": 180,
+        "h": 58,
+        "z": 29,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xacnhanxevao",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xacnhanxevao",
+        "x": 225,
+        "y": 1730,
+        "w": 180,
+        "h": 58,
+        "z": 30,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_invegiay",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_invegiay",
+        "x": 420,
+        "y": 1730,
+        "w": 180,
+        "h": 58,
+        "z": 31,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_khachvanglai",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_khachvanglai",
+        "x": 615,
+        "y": 1730,
+        "w": 180,
+        "h": 58,
+        "z": 32,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xulykhieunai",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xulykhieunai",
+        "x": 660,
+        "y": 1395,
+        "w": 180,
+        "h": 58,
+        "z": 33,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xulycanhbao",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xulycanhbao",
+        "x": 850,
+        "y": 1640,
+        "w": 180,
+        "h": 58,
+        "z": 34,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xemminhchung",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xemminhchung",
+        "x": 1080,
+        "y": 1560,
+        "w": 180,
+        "h": 58,
+        "z": 35,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_baonham",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_baonham",
+        "x": 1080,
+        "y": 1645,
+        "w": 180,
+        "h": 58,
+        "z": 36,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_vipham",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_vipham",
+        "x": 1080,
+        "y": 1730,
+        "w": 180,
+        "h": 58,
+        "z": 37,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_taocanhbao",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_taocanhbao",
+        "x": 1300,
+        "y": 1470,
+        "w": 180,
+        "h": 58,
+        "z": 38,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_dichvu",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_dichvu",
+        "x": 1180,
+        "y": 40,
+        "w": 180,
+        "h": 58,
+        "z": 39,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_themgoi",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_themgoi",
+        "x": 1080,
+        "y": 125,
+        "w": 180,
+        "h": 58,
+        "z": 40,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_suabanggia",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_suabanggia",
+        "x": 1290,
+        "y": 125,
+        "w": 180,
+        "h": 58,
+        "z": 41,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_camera",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_camera",
+        "x": 1180,
+        "y": 220,
+        "w": 180,
+        "h": 58,
+        "z": 42,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_vaitrocamera",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_vaitrocamera",
+        "x": 985,
+        "y": 305,
+        "w": 180,
+        "h": 58,
+        "z": 43,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_roi",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_roi",
+        "x": 1180,
+        "y": 305,
+        "w": 180,
+        "h": 58,
+        "z": 44,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_nguong",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_nguong",
+        "x": 1375,
+        "y": 305,
+        "w": 200,
+        "h": 58,
+        "z": 45,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_souytin",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_souytin",
+        "x": 1180,
+        "y": 405,
+        "w": 180,
+        "h": 58,
+        "z": 46,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_tracuuuytin",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_tracuuuytin",
+        "x": 1290,
+        "y": 480,
+        "w": 180,
+        "h": 58,
+        "z": 47,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_baocao",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_baocao",
+        "x": 1180,
+        "y": 580,
+        "w": 180,
+        "h": 58,
+        "z": 48,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_xuatbaocao",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_xuatbaocao",
+        "x": 960,
+        "y": 520,
+        "w": 180,
+        "h": 58,
+        "z": 49,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_tkai",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_tkai",
+        "x": 985,
+        "y": 665,
+        "w": 180,
+        "h": 58,
+        "z": 50,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_tkvipham",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_tkvipham",
+        "x": 1180,
+        "y": 665,
+        "w": 180,
+        "h": 58,
+        "z": 51,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_tkdoanhthu",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_tkdoanhthu",
+        "x": 1375,
+        "y": 665,
+        "w": 180,
+        "h": 58,
+        "z": 52,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_nguoidung",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_nguoidung",
+        "x": 1180,
+        "y": 790,
+        "w": 180,
+        "h": 58,
+        "z": 53,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_dsnguoidung",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_dsnguoidung",
+        "x": 985,
+        "y": 875,
+        "w": 180,
+        "h": 58,
+        "z": 54,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_khoataikhoan",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_khoataikhoan",
+        "x": 1180,
+        "y": 875,
+        "w": 180,
+        "h": 58,
+        "z": 55,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_themsuataikhoan",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_themsuataikhoan",
+        "x": 1375,
+        "y": 875,
+        "w": 180,
+        "h": 58,
+        "z": 56,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_nhatky",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_nhatky",
+        "x": 1180,
+        "y": 975,
+        "w": 180,
+        "h": 58,
+        "z": 57,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_qlthe",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_qlthe",
+        "x": 1180,
+        "y": 1060,
+        "w": 180,
+        "h": 58,
+        "z": 58,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_qlphuongtien",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_qlphuongtien",
+        "x": 1180,
+        "y": 1145,
+        "w": 180,
+        "h": 58,
+        "z": 59,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_catruc",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_catruc",
+        "x": 1180,
+        "y": 1230,
+        "w": 180,
+        "h": 58,
+        "z": 60,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_giaodich",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_giaodich",
+        "x": 1180,
+        "y": 1315,
+        "w": 180,
+        "h": 58,
+        "z": 61,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_guithongbao",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_guithongbao",
+        "x": 1400,
+        "y": 1145,
+        "w": 180,
+        "h": 58,
+        "z": 62,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uc_thamso",
+        "shape": "uc.usecase",
+        "modelId": "m_uc_thamso",
+        "x": 1400,
+        "y": 1230,
+        "w": 180,
+        "h": 58,
+        "z": 63,
+        "parentId": "v_uc_system",
+        "props": {
+          "showExtensionPoints": false,
+          "showCode": false
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_act_sinhvien",
+        "shape": "uc.actor",
+        "modelId": "m_act_sinhvien",
+        "x": 40,
+        "y": 520,
+        "w": 46,
+        "h": 96,
+        "z": 64,
+        "parentId": null,
+        "props": {
+          "display": "stick"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_act_thietbicong",
+        "shape": "uc.actor",
+        "modelId": "m_act_thietbicong",
+        "x": 40,
+        "y": 1170,
+        "w": 46,
+        "h": 96,
+        "z": 65,
+        "parentId": null,
+        "props": {
+          "display": "stick"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_act_baove",
+        "shape": "uc.actor",
+        "modelId": "m_act_baove",
+        "x": 40,
+        "y": 1560,
+        "w": 46,
+        "h": 96,
+        "z": 66,
+        "parentId": null,
+        "props": {
+          "display": "stick"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_act_quantri",
+        "shape": "uc.actor",
+        "modelId": "m_act_quantri",
+        "x": 1700,
+        "y": 640,
+        "w": 46,
+        "h": 96,
+        "z": 67,
+        "parentId": null,
+        "props": {
+          "display": "stick"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_m_act_aivision",
+        "shape": "uc.actor",
+        "modelId": "m_act_aivision",
+        "x": 1700,
+        "y": 1420,
+        "w": 46,
+        "h": 96,
+        "z": 68,
+        "parentId": null,
+        "props": {
+          "display": "stick"
+        },
+        "style": {}
+      }
+    ],
+    "connectors": [
+      {
+        "id": "c_uc_1",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_dangkytaikhoan"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1000
+      },
+      {
+        "id": "c_uc_2",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_dangkythe"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1001
+      },
+      {
+        "id": "c_uc_3",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_qltaikhoan"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1002
+      },
+      {
+        "id": "c_uc_4",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_xemuytin"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1003
+      },
+      {
+        "id": "c_uc_5",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_qltaichinh"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1004
+      },
+      {
+        "id": "c_uc_6",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_lichsuguixe"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1005
+      },
+      {
+        "id": "c_uc_7",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_xemthongbao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1006
+      },
+      {
+        "id": "c_uc_8",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_checkin"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1007
+      },
+      {
+        "id": "c_uc_9",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_sinhvien"
+        },
+        "target": {
+          "viewId": "v_uc_checkout"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1008
+      },
+      {
+        "id": "c_uc_10",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_thietbicong"
+        },
+        "target": {
+          "viewId": "v_uc_checkin"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1009
+      },
+      {
+        "id": "c_uc_11",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_thietbicong"
+        },
+        "target": {
+          "viewId": "v_uc_checkout"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1010
+      },
+      {
+        "id": "c_uc_12",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_baove"
+        },
+        "target": {
+          "viewId": "v_uc_giamsatbai"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1011
+      },
+      {
+        "id": "c_uc_13",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_baove"
+        },
+        "target": {
+          "viewId": "v_uc_xulythucong"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1012
+      },
+      {
+        "id": "c_uc_14",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_baove"
+        },
+        "target": {
+          "viewId": "v_uc_xulycanhbao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1013
+      },
+      {
+        "id": "c_uc_15",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_baove"
+        },
+        "target": {
+          "viewId": "v_uc_xulykhieunai"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1014
+      },
+      {
+        "id": "c_uc_16",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_dichvu"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1015
+      },
+      {
+        "id": "c_uc_17",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_camera"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1016
+      },
+      {
+        "id": "c_uc_18",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_souytin"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1017
+      },
+      {
+        "id": "c_uc_19",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_baocao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1018
+      },
+      {
+        "id": "c_uc_20",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_nguoidung"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1019
+      },
+      {
+        "id": "c_uc_21",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_nhatky"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1020
+      },
+      {
+        "id": "c_uc_22",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_qlthe"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1021
+      },
+      {
+        "id": "c_uc_23",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_qlphuongtien"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1022
+      },
+      {
+        "id": "c_uc_24",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_catruc"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1023
+      },
+      {
+        "id": "c_uc_25",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_giaodich"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1024
+      },
+      {
+        "id": "c_uc_26",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_guithongbao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1025
+      },
+      {
+        "id": "c_uc_27",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_quantri"
+        },
+        "target": {
+          "viewId": "v_uc_thamso"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1026
+      },
+      {
+        "id": "c_uc_28",
+        "kind": "uc.association",
+        "modelId": null,
+        "source": {
+          "viewId": "v_m_act_aivision"
+        },
+        "target": {
+          "viewId": "v_uc_taocanhbao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1027
+      },
+      {
+        "id": "c_uc_29",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_dangkythe"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1028
+      },
+      {
+        "id": "c_uc_30",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_qltaikhoan"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1029
+      },
+      {
+        "id": "c_uc_31",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xemuytin"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1030
+      },
+      {
+        "id": "c_uc_32",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_qltaichinh"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1031
+      },
+      {
+        "id": "c_uc_33",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_lichsuguixe"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1032
+      },
+      {
+        "id": "c_uc_34",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xemthongbao"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1033
+      },
+      {
+        "id": "c_uc_35",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_giamsatbai"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1034
+      },
+      {
+        "id": "c_uc_36",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xulythucong"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1035
+      },
+      {
+        "id": "c_uc_37",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xulykhieunai"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1036
+      },
+      {
+        "id": "c_uc_38",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xulycanhbao"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1037
+      },
+      {
+        "id": "c_uc_39",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_dichvu"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1038
+      },
+      {
+        "id": "c_uc_40",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_camera"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1039
+      },
+      {
+        "id": "c_uc_41",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_souytin"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1040
+      },
+      {
+        "id": "c_uc_42",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_baocao"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1041
+      },
+      {
+        "id": "c_uc_43",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_nguoidung"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1042
+      },
+      {
+        "id": "c_uc_44",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_nhatky"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1043
+      },
+      {
+        "id": "c_uc_45",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_qlthe"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1044
+      },
+      {
+        "id": "c_uc_46",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_qlphuongtien"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1045
+      },
+      {
+        "id": "c_uc_47",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_catruc"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1046
+      },
+      {
+        "id": "c_uc_48",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_giaodich"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1047
+      },
+      {
+        "id": "c_uc_49",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_guithongbao"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1048
+      },
+      {
+        "id": "c_uc_50",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_thamso"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1049
+      },
+      {
+        "id": "c_uc_51",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_quenmatkhau"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1050
+      },
+      {
+        "id": "c_uc_52",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xacthucthietbi"
+        },
+        "target": {
+          "viewId": "v_uc_dangnhap"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1051
+      },
+      {
+        "id": "c_uc_53",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_capnhathoso"
+        },
+        "target": {
+          "viewId": "v_uc_qltaikhoan"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1052
+      },
+      {
+        "id": "c_uc_54",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_dangkyxe"
+        },
+        "target": {
+          "viewId": "v_uc_qltaikhoan"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1053
+      },
+      {
+        "id": "c_uc_55",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_doimatkhau"
+        },
+        "target": {
+          "viewId": "v_uc_qltaikhoan"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1054
+      },
+      {
+        "id": "c_uc_56",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_thietbitincay"
+        },
+        "target": {
+          "viewId": "v_uc_qltaikhoan"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1055
+      },
+      {
+        "id": "c_uc_57",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_chitietuytin"
+        },
+        "target": {
+          "viewId": "v_uc_xemuytin"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1056
+      },
+      {
+        "id": "c_uc_58",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_khieunai"
+        },
+        "target": {
+          "viewId": "v_uc_xemuytin"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1057
+      },
+      {
+        "id": "c_uc_59",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_muagoithang"
+        },
+        "target": {
+          "viewId": "v_uc_qltaichinh"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1058
+      },
+      {
+        "id": "c_uc_60",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_naptien"
+        },
+        "target": {
+          "viewId": "v_uc_qltaichinh"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1059
+      },
+      {
+        "id": "c_uc_61",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_huygoi"
+        },
+        "target": {
+          "viewId": "v_uc_qltaichinh"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1060
+      },
+      {
+        "id": "c_uc_62",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_thanhtoanno"
+        },
+        "target": {
+          "viewId": "v_uc_qltaichinh"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1061
+      },
+      {
+        "id": "c_uc_63",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_checkin"
+        },
+        "target": {
+          "viewId": "v_uc_xacthucthe"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1062
+      },
+      {
+        "id": "c_uc_64",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_giahan"
+        },
+        "target": {
+          "viewId": "v_uc_checkin"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1063
+      },
+      {
+        "id": "c_uc_65",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_checkout"
+        },
+        "target": {
+          "viewId": "v_uc_xacthucthe"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1064
+      },
+      {
+        "id": "c_uc_66",
+        "kind": "uc.include",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_checkout"
+        },
+        "target": {
+          "viewId": "v_uc_thanhtoan"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1065
+      },
+      {
+        "id": "c_uc_67",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xemcamera"
+        },
+        "target": {
+          "viewId": "v_uc_giamsatbai"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1066
+      },
+      {
+        "id": "c_uc_68",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_trangthaiday"
+        },
+        "target": {
+          "viewId": "v_uc_giamsatbai"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1067
+      },
+      {
+        "id": "c_uc_69",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_tracuuchuxe"
+        },
+        "target": {
+          "viewId": "v_uc_giamsatbai"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1068
+      },
+      {
+        "id": "c_uc_70",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xacnhanxevao"
+        },
+        "target": {
+          "viewId": "v_uc_xulythucong"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1069
+      },
+      {
+        "id": "c_uc_71",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_invegiay"
+        },
+        "target": {
+          "viewId": "v_uc_xulythucong"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1070
+      },
+      {
+        "id": "c_uc_72",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_khachvanglai"
+        },
+        "target": {
+          "viewId": "v_uc_xulythucong"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1071
+      },
+      {
+        "id": "c_uc_73",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xemminhchung"
+        },
+        "target": {
+          "viewId": "v_uc_xulycanhbao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1072
+      },
+      {
+        "id": "c_uc_74",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_baonham"
+        },
+        "target": {
+          "viewId": "v_uc_xulycanhbao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1073
+      },
+      {
+        "id": "c_uc_75",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_vipham"
+        },
+        "target": {
+          "viewId": "v_uc_xulycanhbao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1074
+      },
+      {
+        "id": "c_uc_76",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xulycanhbao"
+        },
+        "target": {
+          "viewId": "v_uc_taocanhbao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1075
+      },
+      {
+        "id": "c_uc_77",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_themgoi"
+        },
+        "target": {
+          "viewId": "v_uc_dichvu"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1076
+      },
+      {
+        "id": "c_uc_78",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_suabanggia"
+        },
+        "target": {
+          "viewId": "v_uc_dichvu"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1077
+      },
+      {
+        "id": "c_uc_79",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_vaitrocamera"
+        },
+        "target": {
+          "viewId": "v_uc_camera"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1078
+      },
+      {
+        "id": "c_uc_80",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_roi"
+        },
+        "target": {
+          "viewId": "v_uc_camera"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1079
+      },
+      {
+        "id": "c_uc_81",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_nguong"
+        },
+        "target": {
+          "viewId": "v_uc_camera"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1080
+      },
+      {
+        "id": "c_uc_82",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_tracuuuytin"
+        },
+        "target": {
+          "viewId": "v_uc_souytin"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1081
+      },
+      {
+        "id": "c_uc_83",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_xuatbaocao"
+        },
+        "target": {
+          "viewId": "v_uc_baocao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1082
+      },
+      {
+        "id": "c_uc_84",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_tkai"
+        },
+        "target": {
+          "viewId": "v_uc_baocao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1083
+      },
+      {
+        "id": "c_uc_85",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_tkvipham"
+        },
+        "target": {
+          "viewId": "v_uc_baocao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1084
+      },
+      {
+        "id": "c_uc_86",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_tkdoanhthu"
+        },
+        "target": {
+          "viewId": "v_uc_baocao"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1085
+      },
+      {
+        "id": "c_uc_87",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_dsnguoidung"
+        },
+        "target": {
+          "viewId": "v_uc_nguoidung"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1086
+      },
+      {
+        "id": "c_uc_88",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_khoataikhoan"
+        },
+        "target": {
+          "viewId": "v_uc_nguoidung"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1087
+      },
+      {
+        "id": "c_uc_89",
+        "kind": "uc.extend",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uc_themsuataikhoan"
+        },
+        "target": {
+          "viewId": "v_uc_nguoidung"
+        },
+        "routing": "smart",
+        "waypoints": [],
+        "labels": [],
+        "props": {},
+        "style": {},
+        "z": 1088
+      }
+    ],
+    "data": null
+  },
+  "model": [
+    {
+      "id": "m_act_sinhvien",
+      "kind": "uml.actor",
+      "name": "Sinh viên / Giảng viên",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Người gửi xe có tài khoản UniPark+ (app di động)."
+      }
+    },
+    {
+      "id": "m_act_baove",
+      "kind": "uml.actor",
+      "name": "Bảo vệ",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Nhân viên trực cổng, dùng Web giám sát."
+      }
+    },
+    {
+      "id": "m_act_quantri",
+      "kind": "uml.actor",
+      "name": "Quản trị viên",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Quản lý hệ thống trên Web quản trị."
+      }
+    },
+    {
+      "id": "m_act_aivision",
+      "kind": "uml.actor",
+      "name": "Hệ thống AI Vision",
+      "data": {
+        "type": "system",
+        "isBusiness": false,
+        "description": "Dịch vụ nhận diện biển số và phát hiện vi phạm."
+      }
+    },
+    {
+      "id": "m_act_thietbicong",
+      "kind": "uml.actor",
+      "name": "Thiết bị cổng (IoT)",
+      "data": {
+        "type": "device",
+        "isBusiness": false,
+        "description": "ESP32 + đầu đọc RFID MFRC522 + barrier + cảm biến siêu âm, giao tiếp MQTT."
+      }
+    },
+    {
+      "id": "m_sys_unipark",
+      "kind": "uml.subject",
+      "name": "UniPark_Plus System",
+      "data": {}
+    },
+    {
+      "id": "m_uc_dangnhap",
+      "kind": "uml.usecase",
+      "name": "Đăng nhập",
+      "data": {
+        "code": "UC01",
+        "description": "",
+        "rank": "high",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": "dg_spec_dang-nhap"
+      }
+    },
+    {
+      "id": "m_uc_quenmatkhau",
+      "kind": "uml.usecase",
+      "name": "Quên mật khẩu",
+      "data": {
+        "code": "UC02",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xacthucthietbi",
+      "kind": "uml.usecase",
+      "name": "Xác thực thiết bị mới (OTP)",
+      "data": {
+        "code": "UC03",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_dangkytaikhoan",
+      "kind": "uml.usecase",
+      "name": "Đăng ký tài khoản",
+      "data": {
+        "code": "UC04",
+        "description": "",
+        "rank": "high",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": "dg_spec_dang-ky-tai-khoan"
+      }
+    },
+    {
+      "id": "m_uc_dangkythe",
+      "kind": "uml.usecase",
+      "name": "Đăng ký nhận thẻ định danh",
+      "data": {
+        "code": "UC05",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_qltaikhoan",
+      "kind": "uml.usecase",
+      "name": "Quản lý Tài khoản & Phương tiện",
+      "data": {
+        "code": "UC06",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_capnhathoso",
+      "kind": "uml.usecase",
+      "name": "Cập nhật hồ sơ cá nhân",
+      "data": {
+        "code": "UC07",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_dangkyxe",
+      "kind": "uml.usecase",
+      "name": "Đăng ký / Chỉnh sửa phương tiện",
+      "data": {
+        "code": "UC08",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_doimatkhau",
+      "kind": "uml.usecase",
+      "name": "Đổi mật khẩu",
+      "data": {
+        "code": "UC09",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_thietbitincay",
+      "kind": "uml.usecase",
+      "name": "Quản lý thiết bị tin cậy",
+      "data": {
+        "code": "UC10",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xemuytin",
+      "kind": "uml.usecase",
+      "name": "Xem điểm uy tín & lịch sử",
+      "data": {
+        "code": "UC11",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_chitietuytin",
+      "kind": "uml.usecase",
+      "name": "Xem chi tiết sự kiện uy tín",
+      "data": {
+        "code": "UC12",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_khieunai",
+      "kind": "uml.usecase",
+      "name": "Phản hồi / Khiếu nại cảnh báo",
+      "data": {
+        "code": "UC13",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_qltaichinh",
+      "kind": "uml.usecase",
+      "name": "Quản lý tài chính",
+      "data": {
+        "code": "UC14",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_muagoithang",
+      "kind": "uml.usecase",
+      "name": "Mua gói tháng",
+      "data": {
+        "code": "UC15",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_naptien",
+      "kind": "uml.usecase",
+      "name": "Nạp tiền vào ví điện tử",
+      "data": {
+        "code": "UC16",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_huygoi",
+      "kind": "uml.usecase",
+      "name": "Huỷ gói tháng & hoàn tiền",
+      "data": {
+        "code": "UC17",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_thanhtoanno",
+      "kind": "uml.usecase",
+      "name": "Thanh toán nợ phí gửi xe",
+      "data": {
+        "code": "UC18",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_lichsuguixe",
+      "kind": "uml.usecase",
+      "name": "Xem lịch sử gửi xe",
+      "data": {
+        "code": "UC19",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xemthongbao",
+      "kind": "uml.usecase",
+      "name": "Xem thông báo",
+      "data": {
+        "code": "UC20",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_checkin",
+      "kind": "uml.usecase",
+      "name": "Check-in bãi xe",
+      "data": {
+        "code": "UC21",
+        "description": "",
+        "rank": "high",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": "dg_spec_check-in"
+      }
+    },
+    {
+      "id": "m_uc_xacthucthe",
+      "kind": "uml.usecase",
+      "name": "Xác thực thẻ RFID hoặc quét QR động",
+      "data": {
+        "code": "UC22",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_giahan",
+      "kind": "uml.usecase",
+      "name": "Đăng ký gia hạn gửi xe",
+      "data": {
+        "code": "UC23",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_checkout",
+      "kind": "uml.usecase",
+      "name": "Check-out bãi xe",
+      "data": {
+        "code": "UC24",
+        "description": "",
+        "rank": "high",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_thanhtoan",
+      "kind": "uml.usecase",
+      "name": "Thanh toán",
+      "data": {
+        "code": "UC25",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_giamsatbai",
+      "kind": "uml.usecase",
+      "name": "Giám sát bãi xe",
+      "data": {
+        "code": "UC26",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xemcamera",
+      "kind": "uml.usecase",
+      "name": "Xem camera (Live view)",
+      "data": {
+        "code": "UC27",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_trangthaiday",
+      "kind": "uml.usecase",
+      "name": "Xem trạng thái các dãy",
+      "data": {
+        "code": "UC28",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_tracuuchuxe",
+      "kind": "uml.usecase",
+      "name": "Tra cứu chủ xe theo biển số",
+      "data": {
+        "code": "UC29",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xulythucong",
+      "kind": "uml.usecase",
+      "name": "Xử lý thủ công",
+      "data": {
+        "code": "UC30",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xacnhanxevao",
+      "kind": "uml.usecase",
+      "name": "Xác nhận xe vào",
+      "data": {
+        "code": "UC31",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_invegiay",
+      "kind": "uml.usecase",
+      "name": "In vé giấy",
+      "data": {
+        "code": "UC32",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_khachvanglai",
+      "kind": "uml.usecase",
+      "name": "Xử lý xe khách vãng lai",
+      "data": {
+        "code": "UC33",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xulykhieunai",
+      "kind": "uml.usecase",
+      "name": "Xử lý khiếu nại vi phạm",
+      "data": {
+        "code": "UC34",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xulycanhbao",
+      "kind": "uml.usecase",
+      "name": "Xử lý cảnh báo vi phạm",
+      "data": {
+        "code": "UC35",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xemminhchung",
+      "kind": "uml.usecase",
+      "name": "Xem ảnh/video minh chứng",
+      "data": {
+        "code": "UC36",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_baonham",
+      "kind": "uml.usecase",
+      "name": "Đánh dấu báo nhầm",
+      "data": {
+        "code": "UC37",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_vipham",
+      "kind": "uml.usecase",
+      "name": "Đánh dấu vi phạm hợp lệ",
+      "data": {
+        "code": "UC38",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_taocanhbao",
+      "kind": "uml.usecase",
+      "name": "Tạo cảnh báo vi phạm",
+      "data": {
+        "code": "UC39",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_dichvu",
+      "kind": "uml.usecase",
+      "name": "Quản lý dịch vụ & bảng giá",
+      "data": {
+        "code": "UC40",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_themgoi",
+      "kind": "uml.usecase",
+      "name": "Thêm gói dịch vụ",
+      "data": {
+        "code": "UC41",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_suabanggia",
+      "kind": "uml.usecase",
+      "name": "Chỉnh sửa bảng giá",
+      "data": {
+        "code": "UC42",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_camera",
+      "kind": "uml.usecase",
+      "name": "Quản lý cấu hình Camera",
+      "data": {
+        "code": "UC43",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_vaitrocamera",
+      "kind": "uml.usecase",
+      "name": "Gán vai trò camera",
+      "data": {
+        "code": "UC44",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_roi",
+      "kind": "uml.usecase",
+      "name": "Cấu hình vùng ô hợp lệ (ROI)",
+      "data": {
+        "code": "UC45",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_nguong",
+      "kind": "uml.usecase",
+      "name": "Cấu hình ngưỡng phát hiện vi phạm",
+      "data": {
+        "code": "UC46",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_souytin",
+      "kind": "uml.usecase",
+      "name": "Quản lý sổ uy tín",
+      "data": {
+        "code": "UC47",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_tracuuuytin",
+      "kind": "uml.usecase",
+      "name": "Tra cứu lịch sử uy tín",
+      "data": {
+        "code": "UC48",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_baocao",
+      "kind": "uml.usecase",
+      "name": "Xem báo cáo thống kê",
+      "data": {
+        "code": "UC49",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xuatbaocao",
+      "kind": "uml.usecase",
+      "name": "Xuất báo cáo",
+      "data": {
+        "code": "UC50",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_tkai",
+      "kind": "uml.usecase",
+      "name": "Thống kê hiệu suất AI",
+      "data": {
+        "code": "UC51",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_tkvipham",
+      "kind": "uml.usecase",
+      "name": "Thống kê tỷ lệ vi phạm",
+      "data": {
+        "code": "UC52",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_tkdoanhthu",
+      "kind": "uml.usecase",
+      "name": "Thống kê doanh thu",
+      "data": {
+        "code": "UC53",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_nguoidung",
+      "kind": "uml.usecase",
+      "name": "Quản lý người dùng",
+      "data": {
+        "code": "UC54",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_dsnguoidung",
+      "kind": "uml.usecase",
+      "name": "Xem danh sách người dùng",
+      "data": {
+        "code": "UC55",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_khoataikhoan",
+      "kind": "uml.usecase",
+      "name": "Khoá / Mở tài khoản",
+      "data": {
+        "code": "UC56",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_themsuataikhoan",
+      "kind": "uml.usecase",
+      "name": "Thêm / sửa tài khoản",
+      "data": {
+        "code": "UC57",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_nhatky",
+      "kind": "uml.usecase",
+      "name": "Giám sát nhật ký",
+      "data": {
+        "code": "UC58",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_qlthe",
+      "kind": "uml.usecase",
+      "name": "Cấp / thu hồi thẻ RFID",
+      "data": {
+        "code": "UC59",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_qlphuongtien",
+      "kind": "uml.usecase",
+      "name": "Quản lý phương tiện",
+      "data": {
+        "code": "UC60",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_catruc",
+      "kind": "uml.usecase",
+      "name": "Quản lý ca trực bảo vệ",
+      "data": {
+        "code": "UC61",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_giaodich",
+      "kind": "uml.usecase",
+      "name": "Tra cứu giao dịch & phiên gửi xe",
+      "data": {
+        "code": "UC62",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_guithongbao",
+      "kind": "uml.usecase",
+      "name": "Gửi thông báo hệ thống",
+      "data": {
+        "code": "UC63",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_thamso",
+      "kind": "uml.usecase",
+      "name": "Cấu hình tham số hệ thống",
+      "data": {
+        "code": "UC64",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    }
+  ]
+}

@@ -19,6 +19,7 @@ import { ConfigModule as AppConfigModule } from './modules/config/config.module'
 import { SecurityModule } from './modules/security/security.module';
 import { SystemModule } from './modules/system/system.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { RfidCardModule } from './modules/rfid-card/rfid-card.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { AdminModule } from './modules/admin/admin.module';
     SecurityModule,
     SystemModule,
     AdminModule,
+    RfidCardModule,
   ],
   controllers: [AppController],
   providers: [AppService],

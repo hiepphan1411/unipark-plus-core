@@ -1027,6 +1027,10 @@ export class VehicleCheckinService {
     card.cardUid = dto.cardUid;
     card.userId = dto.userId;
     card.isActive = true;
+    // UID tái sử dụng (thẻ báo mất được nhặt lại) không được mang trạng thái khoá/mất của chủ cũ
+    card.lockedAt = null;
+    card.lostAt = null;
+    card.issuedAt = new Date();
     // existingCard (nếu có) được nạp kèm relation `user` (chủ CŨ) để kiểm tra xung đột ở
     // trên - phải xoá relation đó trước khi save, nếu không TypeORM sẽ ghi lại user_id theo
     // user.id cũ (đã nạp) thay vì theo card.userId vừa gán, do cả 2 cùng map 1 cột user_id.
