@@ -9,6 +9,10 @@ export const MIN_ADMIN_PASSWORD_LENGTH = 8;
 export enum RfidCardAction {
   ASSIGN = 'ASSIGN',
   REVOKE = 'REVOKE',
+  // Ba thao tác dưới do chủ thẻ tự làm trên app (module rfid-card)
+  LOCK = 'LOCK',
+  UNLOCK = 'UNLOCK',
+  REPORT_LOST = 'REPORT_LOST',
 }
 
 export enum ShiftKind {
