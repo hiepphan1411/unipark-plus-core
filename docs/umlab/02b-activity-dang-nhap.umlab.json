@@ -1,0 +1,1329 @@
+{
+  "format": "umlab",
+  "schemaVersion": 1,
+  "kind": "diagram",
+  "exportedAt": "2026-10-17T00:00:00.000Z",
+  "diagram": {
+    "id": "dg_act_dang-nhap",
+    "type": "activity",
+    "name": "Activity - UC01 Đăng nhập",
+    "canvas": {
+      "background": "#FFFFFF",
+      "grid": true
+    },
+    "views": [
+      {
+        "id": "v_tdyem39gso",
+        "shape": "act.swimlaneV",
+        "modelId": null,
+        "x": 40,
+        "y": 40,
+        "w": 976,
+        "h": 2026,
+        "z": 0,
+        "parentId": null,
+        "props": {
+          "header": 34,
+          "lanes": [
+            {
+              "id": "l_sv",
+              "name": "Sinh viên / Giảng viên",
+              "size": 256,
+              "represents": "m_act_sinhvien"
+            },
+            {
+              "id": "l_ht",
+              "name": "Hệ thống UniPark+",
+              "size": 720
+            }
+          ]
+        },
+        "style": {}
+      },
+      {
+        "id": "v_583unwkb49",
+        "shape": "act.initial",
+        "modelId": null,
+        "x": 155,
+        "y": 102,
+        "w": 26,
+        "h": 26,
+        "z": 1,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_sv"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_jkkwgxa5a7",
+        "shape": "act.action",
+        "modelId": "m_cxekithd17",
+        "x": 68,
+        "y": 172,
+        "w": 200,
+        "h": 54,
+        "z": 2,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_sv",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_xqq1i4245m",
+        "shape": "act.action",
+        "modelId": "m_xvho8f2okj",
+        "x": 556,
+        "y": 270,
+        "w": 200,
+        "h": 54,
+        "z": 3,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_nphmhyis9w",
+        "shape": "act.merge",
+        "modelId": null,
+        "x": 150,
+        "y": 368,
+        "w": 36,
+        "h": 36,
+        "z": 4,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_sv"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_rtr334i09i",
+        "shape": "act.action",
+        "modelId": "m_lb3kqcg85b",
+        "x": 68,
+        "y": 448,
+        "w": 200,
+        "h": 54,
+        "z": 5,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_sv",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_24wn6i18lp",
+        "shape": "act.action",
+        "modelId": "m_rkdhbbednj",
+        "x": 573,
+        "y": 546,
+        "w": 167,
+        "h": 42,
+        "z": 6,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_xtnce6k3bz",
+        "shape": "act.decision",
+        "modelId": null,
+        "x": 638,
+        "y": 632,
+        "w": 36,
+        "h": 36,
+        "z": 7,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_nb5yadsf66",
+        "shape": "act.action",
+        "modelId": "m_v34wlnw6ri",
+        "x": 440,
+        "y": 712,
+        "w": 200,
+        "h": 54,
+        "z": 8,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_qsg6ean33f",
+        "shape": "act.action",
+        "modelId": "m_vaz678s90n",
+        "x": 672,
+        "y": 712,
+        "w": 200,
+        "h": 54,
+        "z": 9,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_40vn45qxt8",
+        "shape": "act.decision",
+        "modelId": null,
+        "x": 638,
+        "y": 810,
+        "w": 36,
+        "h": 36,
+        "z": 10,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_60zulao0wt",
+        "shape": "act.action",
+        "modelId": "m_obzwykgbqv",
+        "x": 440,
+        "y": 890,
+        "w": 200,
+        "h": 54,
+        "z": 11,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_q3r9ue95sg",
+        "shape": "act.action",
+        "modelId": "m_mzgii4fnog",
+        "x": 672,
+        "y": 890,
+        "w": 200,
+        "h": 54,
+        "z": 12,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_g0mi3nthqg",
+        "shape": "act.decision",
+        "modelId": null,
+        "x": 638,
+        "y": 988,
+        "w": 36,
+        "h": 36,
+        "z": 13,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_srn1sku8kq",
+        "shape": "act.action",
+        "modelId": "m_mdo2oy9h3l",
+        "x": 444,
+        "y": 1068,
+        "w": 200,
+        "h": 54,
+        "z": 14,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_uaj5wjr1ec",
+        "shape": "act.flowFinal",
+        "modelId": null,
+        "x": 608,
+        "y": 1170,
+        "w": 28,
+        "h": 28,
+        "z": 15,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_rtzyx3ur67",
+        "shape": "act.action",
+        "modelId": "m_pd7e1v7hu3",
+        "x": 676,
+        "y": 1074,
+        "w": 193,
+        "h": 42,
+        "z": 16,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_xh79needc9",
+        "shape": "act.decision",
+        "modelId": null,
+        "x": 668,
+        "y": 1166,
+        "w": 36,
+        "h": 36,
+        "z": 17,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_hzf8z9az5e",
+        "shape": "act.action",
+        "modelId": "m_6oro2zlb2y",
+        "x": 440,
+        "y": 1246,
+        "w": 200,
+        "h": 71,
+        "z": 18,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_5dky0t40a2",
+        "shape": "act.action",
+        "modelId": "m_yckaiou4d8",
+        "x": 672,
+        "y": 1255,
+        "w": 200,
+        "h": 54,
+        "z": 19,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_y2a3k1y1m4",
+        "shape": "act.merge",
+        "modelId": null,
+        "x": 150,
+        "y": 1361,
+        "w": 36,
+        "h": 36,
+        "z": 20,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_sv"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_wnq39rm8tz",
+        "shape": "act.action",
+        "modelId": "m_5so2wzo42p",
+        "x": 113,
+        "y": 1441,
+        "w": 110,
+        "h": 42,
+        "z": 21,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_sv",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_8rr7t8cjcq",
+        "shape": "act.action",
+        "modelId": "m_400q51txbo",
+        "x": 593,
+        "y": 1527,
+        "w": 127,
+        "h": 42,
+        "z": 22,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_mp5fza6yv5",
+        "shape": "act.decision",
+        "modelId": null,
+        "x": 638,
+        "y": 1613,
+        "w": 36,
+        "h": 36,
+        "z": 23,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_1ndpt8clbk",
+        "shape": "act.action",
+        "modelId": "m_5j75tt2whm",
+        "x": 324,
+        "y": 1702,
+        "w": 200,
+        "h": 54,
+        "z": 24,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_imf5kp0osj",
+        "shape": "act.action",
+        "modelId": "m_kfgjkct8ck",
+        "x": 556,
+        "y": 1693,
+        "w": 200,
+        "h": 71,
+        "z": 25,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_twwyv3ug49",
+        "shape": "act.flowFinal",
+        "modelId": null,
+        "x": 608,
+        "y": 1812,
+        "w": 28,
+        "h": 28,
+        "z": 26,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_9zeh37c1a7",
+        "shape": "act.action",
+        "modelId": "m_2evi2m59h2",
+        "x": 788,
+        "y": 1693,
+        "w": 200,
+        "h": 71,
+        "z": 27,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_pdctsvk2kd",
+        "shape": "act.merge",
+        "modelId": null,
+        "x": 668,
+        "y": 1808,
+        "w": 36,
+        "h": 36,
+        "z": 28,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      },
+      {
+        "id": "v_tvz92cfz1z",
+        "shape": "act.action",
+        "modelId": "m_vor770t20o",
+        "x": 556,
+        "y": 1888,
+        "w": 200,
+        "h": 54,
+        "z": 29,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht",
+          "autoSize": true
+        },
+        "style": {}
+      },
+      {
+        "id": "v_qfbno972ag",
+        "shape": "act.final",
+        "modelId": null,
+        "x": 642,
+        "y": 1986,
+        "w": 28,
+        "h": 28,
+        "z": 30,
+        "parentId": "v_tdyem39gso",
+        "props": {
+          "laneId": "l_ht"
+        },
+        "style": {}
+      }
+    ],
+    "connectors": [
+      {
+        "id": "c_1a1p2sab9z",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_583unwkb49"
+        },
+        "target": {
+          "viewId": "v_jkkwgxa5a7"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 31
+      },
+      {
+        "id": "c_8g921ni17a",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_jkkwgxa5a7"
+        },
+        "target": {
+          "viewId": "v_xqq1i4245m"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 32
+      },
+      {
+        "id": "c_dh9anuphul",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_xqq1i4245m"
+        },
+        "target": {
+          "viewId": "v_nphmhyis9w"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 33
+      },
+      {
+        "id": "c_4ggbf3f4vw",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_nphmhyis9w"
+        },
+        "target": {
+          "viewId": "v_rtr334i09i"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 34
+      },
+      {
+        "id": "c_1id2knt7oy",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_rtr334i09i"
+        },
+        "target": {
+          "viewId": "v_24wn6i18lp"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 35
+      },
+      {
+        "id": "c_pl2e1iwbca",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_24wn6i18lp"
+        },
+        "target": {
+          "viewId": "v_xtnce6k3bz"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 36
+      },
+      {
+        "id": "c_o4mzcyh3m0",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_xtnce6k3bz"
+        },
+        "target": {
+          "viewId": "v_nb5yadsf66"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "không hợp lệ",
+          "weight": ""
+        },
+        "style": {},
+        "z": 37
+      },
+      {
+        "id": "c_6ndrqpvwok",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_nb5yadsf66"
+        },
+        "target": {
+          "viewId": "v_nphmhyis9w"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 38
+      },
+      {
+        "id": "c_xt4khsackm",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_xtnce6k3bz"
+        },
+        "target": {
+          "viewId": "v_qsg6ean33f"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "hợp lệ",
+          "weight": ""
+        },
+        "style": {},
+        "z": 39
+      },
+      {
+        "id": "c_7jx5i10x8h",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_qsg6ean33f"
+        },
+        "target": {
+          "viewId": "v_40vn45qxt8"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 40
+      },
+      {
+        "id": "c_dhuftywny9",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_40vn45qxt8"
+        },
+        "target": {
+          "viewId": "v_60zulao0wt"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "sai email hoặc mật khẩu",
+          "weight": ""
+        },
+        "style": {},
+        "z": 41
+      },
+      {
+        "id": "c_t0xa03c4y5",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_60zulao0wt"
+        },
+        "target": {
+          "viewId": "v_nphmhyis9w"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 42
+      },
+      {
+        "id": "c_vzqk9qywgg",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_40vn45qxt8"
+        },
+        "target": {
+          "viewId": "v_q3r9ue95sg"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "đúng",
+          "weight": ""
+        },
+        "style": {},
+        "z": 43
+      },
+      {
+        "id": "c_exvpm5i0j0",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_q3r9ue95sg"
+        },
+        "target": {
+          "viewId": "v_g0mi3nthqg"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 44
+      },
+      {
+        "id": "c_lfyu3qrc73",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_g0mi3nthqg"
+        },
+        "target": {
+          "viewId": "v_srn1sku8kq"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "bị khoá hoặc chưa xác thực email",
+          "weight": ""
+        },
+        "style": {},
+        "z": 45
+      },
+      {
+        "id": "c_cxacm7t4vm",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_srn1sku8kq"
+        },
+        "target": {
+          "viewId": "v_uaj5wjr1ec"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 46
+      },
+      {
+        "id": "c_jpe7dvs9z2",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_g0mi3nthqg"
+        },
+        "target": {
+          "viewId": "v_rtzyx3ur67"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "đang hoạt động",
+          "weight": ""
+        },
+        "style": {},
+        "z": 47
+      },
+      {
+        "id": "c_dtrvu8ddq9",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_rtzyx3ur67"
+        },
+        "target": {
+          "viewId": "v_xh79needc9"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 48
+      },
+      {
+        "id": "c_v6en4z75ys",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_xh79needc9"
+        },
+        "target": {
+          "viewId": "v_hzf8z9az5e"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "thiết bị đã tin cậy",
+          "weight": ""
+        },
+        "style": {},
+        "z": 49
+      },
+      {
+        "id": "c_3679htqsbb",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_hzf8z9az5e"
+        },
+        "target": {
+          "viewId": "v_pdctsvk2kd"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 50
+      },
+      {
+        "id": "c_zf2jbn219d",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_xh79needc9"
+        },
+        "target": {
+          "viewId": "v_5dky0t40a2"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "thiết bị mới",
+          "weight": ""
+        },
+        "style": {},
+        "z": 51
+      },
+      {
+        "id": "c_ml0dp92bnu",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_5dky0t40a2"
+        },
+        "target": {
+          "viewId": "v_y2a3k1y1m4"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 52
+      },
+      {
+        "id": "c_33ymgyvu2c",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_y2a3k1y1m4"
+        },
+        "target": {
+          "viewId": "v_wnq39rm8tz"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 53
+      },
+      {
+        "id": "c_zfq6xf2tgc",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_wnq39rm8tz"
+        },
+        "target": {
+          "viewId": "v_8rr7t8cjcq"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 54
+      },
+      {
+        "id": "c_8aq7xfb6r3",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_8rr7t8cjcq"
+        },
+        "target": {
+          "viewId": "v_mp5fza6yv5"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 55
+      },
+      {
+        "id": "c_raqli8qi36",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_mp5fza6yv5"
+        },
+        "target": {
+          "viewId": "v_1ndpt8clbk"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "sai, còn lượt nhập",
+          "weight": ""
+        },
+        "style": {},
+        "z": 56
+      },
+      {
+        "id": "c_24fwa3kv7v",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_1ndpt8clbk"
+        },
+        "target": {
+          "viewId": "v_y2a3k1y1m4"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 57
+      },
+      {
+        "id": "c_qx1br8gey0",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_mp5fza6yv5"
+        },
+        "target": {
+          "viewId": "v_imf5kp0osj"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "hết hạn hoặc sai quá 5 lần",
+          "weight": ""
+        },
+        "style": {},
+        "z": 58
+      },
+      {
+        "id": "c_run3fhtaai",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_imf5kp0osj"
+        },
+        "target": {
+          "viewId": "v_twwyv3ug49"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 59
+      },
+      {
+        "id": "c_b2b8vv6tbe",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_mp5fza6yv5"
+        },
+        "target": {
+          "viewId": "v_9zeh37c1a7"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "đúng",
+          "weight": ""
+        },
+        "style": {},
+        "z": 60
+      },
+      {
+        "id": "c_djnh88yg27",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_9zeh37c1a7"
+        },
+        "target": {
+          "viewId": "v_pdctsvk2kd"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 61
+      },
+      {
+        "id": "c_dmxpirkrrc",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_pdctsvk2kd"
+        },
+        "target": {
+          "viewId": "v_tvz92cfz1z"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 62
+      },
+      {
+        "id": "c_li5axw4kp9",
+        "kind": "act.controlFlow",
+        "modelId": null,
+        "source": {
+          "viewId": "v_tvz92cfz1z"
+        },
+        "target": {
+          "viewId": "v_qfbno972ag"
+        },
+        "routing": "orthogonal",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "",
+          "guard": "",
+          "weight": ""
+        },
+        "style": {},
+        "z": 63
+      }
+    ],
+    "data": null
+  },
+  "model": [
+    {
+      "id": "m_act_sinhvien",
+      "kind": "uml.actor",
+      "name": "Sinh viên / Giảng viên",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Người gửi xe có tài khoản UniPark+ (app di động)."
+      }
+    },
+    {
+      "id": "m_cxekithd17",
+      "kind": "uml.action",
+      "name": "Mở ứng dụng, chọn Đăng nhập",
+      "data": {}
+    },
+    {
+      "id": "m_xvho8f2okj",
+      "kind": "uml.action",
+      "name": "Hiển thị màn hình đăng nhập",
+      "data": {}
+    },
+    {
+      "id": "m_lb3kqcg85b",
+      "kind": "uml.action",
+      "name": "Nhập email, mật khẩu, nhấn Đăng nhập",
+      "data": {}
+    },
+    {
+      "id": "m_rkdhbbednj",
+      "kind": "uml.action",
+      "name": "Kiểm tra dữ liệu nhập",
+      "data": {}
+    },
+    {
+      "id": "m_v34wlnw6ri",
+      "kind": "uml.action",
+      "name": "Thông báo nhập thiếu / email sai định dạng",
+      "data": {}
+    },
+    {
+      "id": "m_vaz678s90n",
+      "kind": "uml.action",
+      "name": "Tìm tài khoản theo email, đối chiếu mật khẩu (bcrypt)",
+      "data": {}
+    },
+    {
+      "id": "m_obzwykgbqv",
+      "kind": "uml.action",
+      "name": "Thông báo sai email hoặc mật khẩu",
+      "data": {}
+    },
+    {
+      "id": "m_mzgii4fnog",
+      "kind": "uml.action",
+      "name": "Kiểm tra trạng thái tài khoản",
+      "data": {}
+    },
+    {
+      "id": "m_mdo2oy9h3l",
+      "kind": "uml.action",
+      "name": "Thông báo tài khoản bị khoá / chưa xác thực email",
+      "data": {}
+    },
+    {
+      "id": "m_pd7e1v7hu3",
+      "kind": "uml.action",
+      "name": "Kiểm tra thiết bị tin cậy",
+      "data": {}
+    },
+    {
+      "id": "m_6oro2zlb2y",
+      "kind": "uml.action",
+      "name": "Cập nhật lần dùng thiết bị, cấp access & refresh token",
+      "data": {}
+    },
+    {
+      "id": "m_yckaiou4d8",
+      "kind": "uml.action",
+      "name": "Sinh OTP, gửi email, tạo phiên chờ xác thực",
+      "data": {}
+    },
+    {
+      "id": "m_5so2wzo42p",
+      "kind": "uml.action",
+      "name": "Nhập mã OTP",
+      "data": {}
+    },
+    {
+      "id": "m_400q51txbo",
+      "kind": "uml.action",
+      "name": "Xác thực mã OTP",
+      "data": {}
+    },
+    {
+      "id": "m_5j75tt2whm",
+      "kind": "uml.action",
+      "name": "Thông báo mã OTP không đúng",
+      "data": {}
+    },
+    {
+      "id": "m_kfgjkct8ck",
+      "kind": "uml.action",
+      "name": "Thông báo OTP hết hạn / bị khoá, yêu cầu đăng nhập lại",
+      "data": {}
+    },
+    {
+      "id": "m_2evi2m59h2",
+      "kind": "uml.action",
+      "name": "Ghi nhận thiết bị tin cậy, cấp token, gửi email cảnh báo",
+      "data": {}
+    },
+    {
+      "id": "m_vor770t20o",
+      "kind": "uml.action",
+      "name": "Lưu phiên đăng nhập, chuyển đến Trang chủ",
+      "data": {}
+    }
+  ]
+}
