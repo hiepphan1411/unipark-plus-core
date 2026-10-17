@@ -1,0 +1,2983 @@
+{
+  "format": "unipark-diagram",
+  "version": 2,
+  "name": "UniPark+ Hạ tầng deploy & IoT",
+  "background": "#FFFFFF",
+  "elements": [
+    {
+      "type": "shape",
+      "id": "bg",
+      "name": "Nền sơ đồ",
+      "shape": "rect",
+      "text": "",
+      "fill": "#F6F3EE",
+      "stroke": "#E6E1D8",
+      "strokeWidth": 1.2,
+      "radius": 18,
+      "x": 8,
+      "y": 8,
+      "w": 2244,
+      "h": 1484,
+      "locked": true
+    },
+    {
+      "type": "text",
+      "id": "t_title",
+      "text": "UniPark+ – Sơ đồ hạ tầng triển khai (Deploy) & kết nối IoT bãi xe",
+      "fontSize": 22,
+      "weight": 700,
+      "color": "#1F2937",
+      "align": "center",
+      "x": 30,
+      "y": 20,
+      "w": 2200,
+      "h": 30
+    },
+    {
+      "type": "text",
+      "id": "t_sub",
+      "text": "Mũi tên chỉ chiều gửi request / dữ liệu · màu = loại kết nối (xem Chú thích) · MQTT vẽ 2 mũi tên riêng cho publish và subscribe",
+      "fontSize": 13,
+      "weight": 500,
+      "color": "#6B7280",
+      "align": "center",
+      "x": 30,
+      "y": 52,
+      "w": 2200,
+      "h": 20
+    },
+    {
+      "type": "group",
+      "id": "g_ci",
+      "title": "① MÃ NGUỒN & CI/CD",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#EEF0F3",
+      "stroke": "#A7B0BE",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 30,
+      "y": 85,
+      "w": 600,
+      "h": 460
+    },
+    {
+      "type": "node",
+      "id": "n_dev",
+      "title": "Developer",
+      "subtitle": "Code trên nhánh main\n→ merge vào nhánh deploy\n→ git push",
+      "icons": [
+        {
+          "k": "lucide:laptop",
+          "c": "#4B5563"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FAFBFC",
+      "stroke": "#5B6576",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 50,
+      "y": 128,
+      "w": 200,
+      "h": 112
+    },
+    {
+      "type": "node",
+      "id": "n_gh_web",
+      "title": "unipark-plus-web",
+      "subtitle": "GitHub · nhánh deploy",
+      "icons": [
+        {
+          "k": "brand:github"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FAFBFC",
+      "stroke": "#5B6576",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 290,
+      "y": 125,
+      "w": 320,
+      "h": 62
+    },
+    {
+      "type": "node",
+      "id": "n_gh_mobile",
+      "title": "unipark-plus-mobile",
+      "subtitle": "GitHub · Expo (React Native)",
+      "icons": [
+        {
+          "k": "brand:github"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FAFBFC",
+      "stroke": "#5B6576",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 290,
+      "y": 200,
+      "w": 320,
+      "h": 62
+    },
+    {
+      "type": "node",
+      "id": "n_gh_core",
+      "title": "unipark-plus-core",
+      "subtitle": "hiepphan1411/unipark-plus-core · nhánh deploy",
+      "icons": [
+        {
+          "k": "brand:github"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FAFBFC",
+      "stroke": "#5B6576",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 290,
+      "y": 275,
+      "w": 320,
+      "h": 62
+    },
+    {
+      "type": "node",
+      "id": "n_secrets",
+      "title": "Secrets & Variables",
+      "subtitle": "EC2_HOST · EC2_USER\nEC2_SSH_KEY\nENV_PRODUCTION (.env)\nFIREBASE_SERVICE_ACCOUNT\nvars: AI_SERVICE_URL,\nCORS_ORIGIN, CAMERA_PROXY_URL",
+      "icons": [
+        {
+          "k": "lucide:key-round",
+          "c": "#4B5563"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FAFBFC",
+      "stroke": "#5B6576",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 50,
+      "y": 372,
+      "w": 210,
+      "h": 158
+    },
+    {
+      "type": "node",
+      "id": "n_gha",
+      "title": "GitHub Actions",
+      "subtitle": "\"Deploy Core lên EC2\" · ubuntu-latest\n1. npm ci → npm run build (Node 24)\n2. đóng gói dist + .env + firebase.json\n   → unipark-release.tgz\n3. scp + ssh :22 → remote-deploy.sh\n4. curl https://…/health (kiểm tra)",
+      "icons": [
+        {
+          "k": "brand:githubactions"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FAFBFC",
+      "stroke": "#5B6576",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 290,
+      "y": 362,
+      "w": 320,
+      "h": 168
+    },
+    {
+      "type": "group",
+      "id": "g_fe",
+      "title": "② FRONTEND – HOSTING & NGƯỜI DÙNG",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#E8EEF6",
+      "stroke": "#8DA4C4",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 660,
+      "y": 85,
+      "w": 620,
+      "h": 230
+    },
+    {
+      "type": "node",
+      "id": "n_vercel",
+      "title": "Vercel (Hobby)",
+      "subtitle": "Build Vite → dist · CDN HTTPS\nchỉ build khi push nhánh deploy\nAPI: unipark-plus.duckdns.org",
+      "icons": [
+        {
+          "k": "brand:vercel"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#F8FAFD",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 680,
+      "y": 122,
+      "w": 290,
+      "h": 92
+    },
+    {
+      "type": "node",
+      "id": "n_web",
+      "title": "Web Admin (trình duyệt)",
+      "subtitle": "React + Vite + Tailwind\nunipark-plus-web.vercel.app\ncookie SameSite=None; Secure",
+      "icons": [
+        {
+          "k": "brand:react"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#F8FAFD",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1000,
+      "y": 122,
+      "w": 260,
+      "h": 92
+    },
+    {
+      "type": "node",
+      "id": "n_eas",
+      "title": "Expo EAS Build",
+      "subtitle": "preview → APK · production → AAB",
+      "icons": [
+        {
+          "k": "brand:expo"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#F8FAFD",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 680,
+      "y": 228,
+      "w": 290,
+      "h": 70
+    },
+    {
+      "type": "node",
+      "id": "n_mobile",
+      "title": "Mobile App (Android)",
+      "subtitle": "Expo · gọi API qua HTTPS\nnhận push qua FCM",
+      "icons": [
+        {
+          "k": "lucide:smartphone",
+          "c": "#3D6AA8"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#F8FAFD",
+      "stroke": "#4A6FA5",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1000,
+      "y": 228,
+      "w": 260,
+      "h": 70
+    },
+    {
+      "type": "group",
+      "id": "g_dns",
+      "title": "③ DNS ĐỘNG",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#E9F1F0",
+      "stroke": "#93B2AD",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 1310,
+      "y": 85,
+      "w": 270,
+      "h": 230
+    },
+    {
+      "type": "node",
+      "id": "n_duck",
+      "title": "DuckDNS",
+      "subtitle": "unipark-plus.duckdns.org\nA → 98.83.158.68\n(IP public của EC2,\nđổi mỗi lần stop/start –\nkhông dùng Elastic IP)",
+      "icons": [
+        {
+          "k": "lucide:globe",
+          "c": "#3E6F67"
+        }
+      ],
+      "layout": "top",
+      "iconSize": 30,
+      "textAlign": "center",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#F8FBFA",
+      "stroke": "#4F7A72",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1325,
+      "y": 122,
+      "w": 240,
+      "h": 176
+    },
+    {
+      "type": "group",
+      "id": "g_ext",
+      "title": "⑥ DỊCH VỤ NGOÀI (gọi vào Backend / cấp chứng chỉ)",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#F3ECEE",
+      "stroke": "#BC9AA4",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 1610,
+      "y": 85,
+      "w": 620,
+      "h": 230
+    },
+    {
+      "type": "node",
+      "id": "n_sepay",
+      "title": "SePay (webhook)",
+      "subtitle": "POST /payment/sepay-webhook\nHeader API key · nạp ví",
+      "icons": [
+        {
+          "k": "lucide:webhook",
+          "c": "#8E5466"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FDF9FA",
+      "stroke": "#8E5466",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1630,
+      "y": 122,
+      "w": 280,
+      "h": 80
+    },
+    {
+      "type": "node",
+      "id": "n_bank",
+      "title": "Ngân hàng / VietQR",
+      "subtitle": "Người dùng chuyển khoản\n→ SePay đọc biến động số dư",
+      "icons": [
+        {
+          "k": "lucide:landmark",
+          "c": "#8E5466"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FDF9FA",
+      "stroke": "#8E5466",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1930,
+      "y": 122,
+      "w": 280,
+      "h": 80
+    },
+    {
+      "type": "node",
+      "id": "n_le",
+      "title": "Let's Encrypt",
+      "subtitle": "ACME HTTP-01 (cổng 80)\ncấp/gia hạn chứng chỉ TLS",
+      "icons": [
+        {
+          "k": "lucide:badge-check",
+          "c": "#8E5466"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FDF9FA",
+      "stroke": "#8E5466",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1630,
+      "y": 222,
+      "w": 280,
+      "h": 78
+    },
+    {
+      "type": "group",
+      "id": "g_ec2",
+      "title": "④ AWS EC2 – Ubuntu · us-east-1",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#F6EEE3",
+      "stroke": "#C9A47A",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 660,
+      "y": 350,
+      "w": 920,
+      "h": 520
+    },
+    {
+      "type": "text",
+      "id": "t_ec2",
+      "text": "t3.micro/small (free tier) · Node 24 · swap 2 GB",
+      "fontSize": 12,
+      "weight": 500,
+      "color": "#7C4A0E",
+      "align": "left",
+      "x": 680,
+      "y": 380,
+      "w": 400,
+      "h": 18
+    },
+    {
+      "type": "text",
+      "id": "t_sg",
+      "text": "Security Group: 22 · 80/443 · 1883 · 3000",
+      "fontSize": 12,
+      "weight": 700,
+      "color": "#9A3412",
+      "align": "left",
+      "x": 680,
+      "y": 400,
+      "w": 400,
+      "h": 18
+    },
+    {
+      "type": "node",
+      "id": "n_deploysh",
+      "title": "remote-deploy.sh",
+      "subtitle": "giải nén bundle → npm ci\n(chỉ khi lock đổi) → cập nhật\nmật khẩu Mosquitto → pm2 reload\n→ health check",
+      "icons": [
+        {
+          "k": "lucide:terminal",
+          "c": "#96652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFCF8",
+      "stroke": "#A8743F",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 680,
+      "y": 440,
+      "w": 235,
+      "h": 120
+    },
+    {
+      "type": "node",
+      "id": "n_caddy",
+      "title": "API Gateway – Caddy 2",
+      "subtitle": ":80 → 301 chuyển HTTPS\n:443 TLS (Let's Encrypt) · gzip\nreverse_proxy → localhost:3000\nlog /var/log/caddy (roll 10 MB)",
+      "icons": [
+        {
+          "k": "lucide:shield-check",
+          "c": "#96652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFCF8",
+      "stroke": "#A8743F",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 980,
+      "y": 440,
+      "w": 300,
+      "h": 120
+    },
+    {
+      "type": "node",
+      "id": "n_cron",
+      "title": "cron · duck.sh",
+      "subtitle": "*/5 phút + @reboot\ncập nhật IP lên DuckDNS",
+      "icons": [
+        {
+          "k": "lucide:clock",
+          "c": "#96652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFCF8",
+      "stroke": "#A8743F",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1320,
+      "y": 440,
+      "w": 240,
+      "h": 84
+    },
+    {
+      "type": "node",
+      "id": "n_pm2",
+      "title": "PM2",
+      "subtitle": "pm2 startup + save (tự chạy\nkhi reboot) · logrotate\nmax_memory_restart 700M",
+      "icons": [
+        {
+          "k": "lucide:activity",
+          "c": "#96652F"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFCF8",
+      "stroke": "#A8743F",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 680,
+      "y": 600,
+      "w": 235,
+      "h": 100
+    },
+    {
+      "type": "node",
+      "id": "n_core",
+      "title": "UniPark+ Core – NestJS",
+      "subtitle": "localhost:3000 · dist/main.js\nREST + Swagger /api · GET /health\nSocket.IO: /ws/gate-monitor, /ws/wallet,\n/ws/notification, /ws/reputation\nModules: Auth (JWT, RBAC) · VehicleCheckin\nPayment · Reputation · Guest\nNotification · Admin · Camera",
+      "icons": [
+        {
+          "k": "brand:nestjs"
+        }
+      ],
+      "layout": "top",
+      "iconSize": 30,
+      "textAlign": "center",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFCF8",
+      "stroke": "#A8743F",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 980,
+      "y": 600,
+      "w": 300,
+      "h": 250
+    },
+    {
+      "type": "node",
+      "id": "n_mqtt",
+      "title": "MQTT Broker – Mosquitto",
+      "subtitle": "listener 1883 (TCP)\nallow_anonymous false\npassword_file · user unipark\ntopic gốc: unipark/#",
+      "icons": [
+        {
+          "k": "brand:eclipsemosquitto"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFCF8",
+      "stroke": "#A8743F",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 680,
+      "y": 730,
+      "w": 235,
+      "h": 120
+    },
+    {
+      "type": "group",
+      "id": "g_db",
+      "title": "⑤ DATABASE (dịch vụ cloud được quản lý)",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#EAF1EA",
+      "stroke": "#93B396",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 1610,
+      "y": 350,
+      "w": 620,
+      "h": 320
+    },
+    {
+      "type": "node",
+      "id": "n_pg",
+      "title": "PostgreSQL – Neon (serverless)",
+      "subtitle": "ep-square-king-…-pooler.c-2.us-east-2.aws.neon.tech:5432\nSSL · db neondb · TypeORM (dữ liệu nghiệp vụ chính)",
+      "icons": [
+        {
+          "k": "brand:postgresql"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#F9FCF9",
+      "stroke": "#4E7D57",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1630,
+      "y": 390,
+      "w": 580,
+      "h": 80
+    },
+    {
+      "type": "node",
+      "id": "n_mongo",
+      "title": "MongoDB Atlas",
+      "subtitle": "unipark.s7mmur1.mongodb.net · db unipark_core\nmongodb+srv (TLS) · log, thông báo, lịch sử check-in",
+      "icons": [
+        {
+          "k": "brand:mongodb"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#F9FCF9",
+      "stroke": "#4E7D57",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1630,
+      "y": 482,
+      "w": 580,
+      "h": 80
+    },
+    {
+      "type": "node",
+      "id": "n_redis",
+      "title": "Redis Cloud",
+      "subtitle": "ultrasmooth-…-24657.db.redis.io:19475\ncache · rate limit (token bucket) · OTP / phiên",
+      "icons": [
+        {
+          "k": "brand:redis"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#F9FCF9",
+      "stroke": "#4E7D57",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1630,
+      "y": 574,
+      "w": 580,
+      "h": 80
+    },
+    {
+      "type": "group",
+      "id": "g_push",
+      "title": "⑦ PUSH & EMAIL (Backend gọi ra)",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#F3ECEE",
+      "stroke": "#BC9AA4",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 1610,
+      "y": 690,
+      "w": 620,
+      "h": 140
+    },
+    {
+      "type": "node",
+      "id": "n_smtp",
+      "title": "Gmail SMTP",
+      "subtitle": "smtp.gmail.com:587 · STARTTLS\ngửi OTP / email xác thực",
+      "icons": [
+        {
+          "k": "brand:gmail"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FDF9FA",
+      "stroke": "#8E5466",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1630,
+      "y": 728,
+      "w": 280,
+      "h": 84
+    },
+    {
+      "type": "node",
+      "id": "n_fcm",
+      "title": "Firebase Cloud Messaging",
+      "subtitle": "firebase-admin (service account)\nđẩy thông báo tới Mobile",
+      "icons": [
+        {
+          "k": "brand:firebase"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FDF9FA",
+      "stroke": "#8E5466",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1930,
+      "y": 728,
+      "w": 280,
+      "h": 84
+    },
+    {
+      "type": "group",
+      "id": "g_tun",
+      "title": "⑧ TUNNEL – Internet → laptop tại bãi xe",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#EFECF5",
+      "stroke": "#A99BC6",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 1610,
+      "y": 850,
+      "w": 620,
+      "h": 150
+    },
+    {
+      "type": "node",
+      "id": "n_ngrok",
+      "title": "ngrok (domain free cố định)",
+      "subtitle": "https://crustedly-unshapen-ismael.ngrok-free.dev\nAI_SERVICE_URL = <domain>   ·   CAMERA_PROXY_URL = <domain>/cam\nheader ngrok-skip-browser-warning",
+      "icons": [
+        {
+          "k": "lucide:cable",
+          "c": "#5E4C8C"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FBFAFD",
+      "stroke": "#6D5A9C",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1630,
+      "y": 888,
+      "w": 580,
+      "h": 96
+    },
+    {
+      "type": "group",
+      "id": "g_legend",
+      "title": "CHÚ THÍCH MŨI TÊN",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#FFFFFF",
+      "stroke": "#D9D4CA",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 30,
+      "y": 575,
+      "w": 600,
+      "h": 200
+    },
+    {
+      "type": "shape",
+      "id": "lg_a0",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 48,
+      "y": 615,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b0",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 92,
+      "y": 615,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t0",
+      "text": "CI/CD: push code, build, deploy (scp/ssh)",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 104,
+      "y": 610,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "shape",
+      "id": "lg_a1",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 48,
+      "y": 645,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b1",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 92,
+      "y": 645,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t1",
+      "text": "HTTPS / WSS: client → API Gateway → Core",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 104,
+      "y": 640,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "shape",
+      "id": "lg_a2",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 48,
+      "y": 675,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b2",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 92,
+      "y": 675,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t2",
+      "text": "MQTT (TCP 1883): publish / subscribe",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 104,
+      "y": 670,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "shape",
+      "id": "lg_a3",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 48,
+      "y": 705,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b3",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 92,
+      "y": 705,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t3",
+      "text": "Kết nối database (TLS)",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 104,
+      "y": 700,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "shape",
+      "id": "lg_a4",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 48,
+      "y": 735,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b4",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 92,
+      "y": 735,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t4",
+      "text": "DNS: phân giải / cập nhật bản ghi A",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 104,
+      "y": 730,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "shape",
+      "id": "lg_a5",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 338,
+      "y": 615,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b5",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 382,
+      "y": 615,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t5",
+      "text": "Dịch vụ ngoài: webhook, push, email, ACME",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 394,
+      "y": 610,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "shape",
+      "id": "lg_a6",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 338,
+      "y": 645,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b6",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 382,
+      "y": 645,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t6",
+      "text": "HTTP qua tunnel ngrok → gateway → LAN",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 394,
+      "y": 640,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "shape",
+      "id": "lg_a7",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 338,
+      "y": 675,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b7",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 382,
+      "y": 675,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t7",
+      "text": "Dây nối phần cứng: SPI / PWM / GPIO",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 394,
+      "y": 670,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "shape",
+      "id": "lg_a8",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 338,
+      "y": 705,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "shape",
+      "id": "lg_b8",
+      "shape": "rect",
+      "text": "",
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "strokeWidth": 0,
+      "x": 382,
+      "y": 705,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "type": "text",
+      "id": "lg_t8",
+      "text": "Liên kết WiFi vật lý (không mũi tên)",
+      "fontSize": 11.5,
+      "weight": 500,
+      "color": "#374151",
+      "align": "left",
+      "x": 394,
+      "y": 700,
+      "w": 225,
+      "h": 18
+    },
+    {
+      "type": "group",
+      "id": "g_topics",
+      "title": "TOPIC MQTT (unipark/…)",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#FFFFFF",
+      "stroke": "#D9D4CA",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 30,
+      "y": 795,
+      "w": 600,
+      "h": 185
+    },
+    {
+      "type": "text",
+      "id": "t_topics",
+      "text": "**ESP32 DevKit → Broker → Core (publish):**\ngate/{entry|exit}/rfid · gate/{entry|exit}/barrier/status\ngate/{entry|exit}/vehicle-detected · gate/{entry|exit}/emergency-scan\n**Core → Broker → ESP32 DevKit (subscribe):**\ngate/{entry|exit}/barrier/command (mở/đóng barrier)\nparking/slots (retained – số chỗ trống cho LED)\ngate/walkin-detection (retained – bật/tắt từ web)\n**Khác:** alert/manual-override · messages/…",
+      "fontSize": 12,
+      "weight": 400,
+      "color": "#1F2937",
+      "align": "left",
+      "x": 48,
+      "y": 830,
+      "w": 570,
+      "h": 165
+    },
+    {
+      "type": "group",
+      "id": "g_lan",
+      "title": "⑨ BÃI XE – MẠNG LAN NỘI BỘ (WiFi 2.4 GHz \"PPH\" · 192.168.x.x / 172.20.10.x) – Backend trên cloud KHÔNG gọi thẳng được các IP này",
+      "titleSize": 13.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#F3EEE5",
+      "stroke": "#BBA27A",
+      "strokeWidth": 1.2,
+      "dash": false,
+      "radius": 12,
+      "x": 30,
+      "y": 1030,
+      "w": 2200,
+      "h": 445
+    },
+    {
+      "type": "node",
+      "id": "n_rfid_in",
+      "title": "RFID MFRC522 – cổng VÀO",
+      "subtitle": "SPI · SS GPIO5 · RST GPIO4",
+      "icons": [
+        {
+          "k": "custom:rfid",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 50,
+      "y": 1072,
+      "w": 250,
+      "h": 72
+    },
+    {
+      "type": "node",
+      "id": "n_rfid_out",
+      "title": "RFID MFRC522 – cổng RA",
+      "subtitle": "SPI · SS GPIO17 · RST GPIO16",
+      "icons": [
+        {
+          "k": "custom:rfid",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 50,
+      "y": 1158,
+      "w": 250,
+      "h": 72
+    },
+    {
+      "type": "node",
+      "id": "n_bar_in",
+      "title": "Barrier – cổng VÀO",
+      "subtitle": "Servo · PWM GPIO13\nđóng 180° / mở 90°",
+      "icons": [
+        {
+          "k": "custom:barrier",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 50,
+      "y": 1244,
+      "w": 250,
+      "h": 72
+    },
+    {
+      "type": "node",
+      "id": "n_bar_out",
+      "title": "Barrier – cổng RA",
+      "subtitle": "Servo · PWM GPIO14\nđóng 180° / mở 90°",
+      "icons": [
+        {
+          "k": "custom:barrier",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 50,
+      "y": 1330,
+      "w": 250,
+      "h": 72
+    },
+    {
+      "type": "node",
+      "id": "n_devkit",
+      "title": "ESP32 DevKit – bộ điều khiển cổng",
+      "subtitle": "firmware v4 · IP DHCP 192.168.x.x\nMQTT → unipark-plus.duckdns.org:1883\n(user/pass, client ID riêng)\nHTTP → unipark-plus.duckdns.org:3000\nGET /vehicle-checkin/gate-config\nGET /vehicle-checkin/slots",
+      "icons": [
+        {
+          "k": "brand:espressif"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 350,
+      "y": 1080,
+      "w": 300,
+      "h": 200
+    },
+    {
+      "type": "node",
+      "id": "n_sensor",
+      "title": "Cảm biến & hiển thị",
+      "subtitle": "HC-SR04 ×2 (TRIG27/ECHO34, TRIG26/ECHO35)\nTM1637 số chỗ trống (CLK32/DIO33)\nNút khẩn cấp GPIO12",
+      "icons": [
+        {
+          "k": "lucide:radar",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 10.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 350,
+      "y": 1320,
+      "w": 300,
+      "h": 100
+    },
+    {
+      "type": "node",
+      "id": "n_router",
+      "title": "Router / Hotspot WiFi",
+      "subtitle": "SSID \"PPH\" · 2.4 GHz\nDHCP cấp IP LAN\nNAT → Internet\n(4G / cáp quang)",
+      "icons": [
+        {
+          "k": "lucide:router",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "top",
+      "iconSize": 30,
+      "textAlign": "center",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 715,
+      "y": 1170,
+      "w": 200,
+      "h": 140
+    },
+    {
+      "type": "node",
+      "id": "n_cam_entry",
+      "title": "ESP32-CAM – cổng vào (biển số)",
+      "subtitle": "http://172.20.10.4/capture (cổng 80)\nENTRY_CAMERA_CAPTURE_URL\nchỉ có GET /capture → 1 ảnh JPEG",
+      "icons": [
+        {
+          "k": "lucide:cctv",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 960,
+      "y": 1075,
+      "w": 300,
+      "h": 115
+    },
+    {
+      "type": "node",
+      "id": "n_cam_face",
+      "title": "ESP32-CAM – khuôn mặt",
+      "subtitle": "http://192.168.x.x/capture (cổng 80)\nhttp://192.168.x.x:81/stream (MJPEG)\nkhách vãng lai: Core gọi /capture\n~0,7 s/lần để nhận diện",
+      "icons": [
+        {
+          "k": "lucide:scan-face",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 960,
+      "y": 1225,
+      "w": 300,
+      "h": 140
+    },
+    {
+      "type": "group",
+      "id": "g_laptop",
+      "title": "LAPTOP TẠI BÃI (Windows, cùng WiFi với camera)",
+      "titleSize": 12.5,
+      "titleWeight": 700,
+      "titleColor": "#2B2F36",
+      "titleAlign": "left",
+      "fill": "#FFFDF9",
+      "stroke": "#BBA27A",
+      "strokeWidth": 1.2,
+      "dash": true,
+      "radius": 12,
+      "x": 1390,
+      "y": 1068,
+      "w": 820,
+      "h": 390
+    },
+    {
+      "type": "node",
+      "id": "n_gw",
+      "title": "camera-gateway.js :8090 (bộ định tuyến)",
+      "subtitle": "Route theo đường dẫn:\n/cam/{ip}[:port]/{path}\n   → http://{ip}:{port}/{path} trong LAN\n   (chỉ IP LAN, chỉ cổng 80 / 81,\n    timeout 5 s, thêm CORS *)\nmọi đường dẫn khác\n   → AI service http://localhost:8000",
+      "icons": [
+        {
+          "k": "lucide:waypoints",
+          "c": "#7A5A2E"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1410,
+      "y": 1105,
+      "w": 340,
+      "h": 215
+    },
+    {
+      "type": "node",
+      "id": "n_agent",
+      "title": "ngrok agent",
+      "subtitle": "ngrok http 8090\n--url=<domain>.ngrok-free.dev",
+      "icons": [
+        {
+          "k": "lucide:cable",
+          "c": "#5E4C8C"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 11,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FBFAFD",
+      "stroke": "#6D5A9C",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1940,
+      "y": 1105,
+      "w": 250,
+      "h": 92
+    },
+    {
+      "type": "node",
+      "id": "n_ai",
+      "title": "AI Service – FastAPI",
+      "subtitle": "uvicorn :8000 (localhost)\nPOST /api/v1/plate/recognize\n   YOLOv8 + PaddleOCR (biển số)\nPOST /api/v1/face/analyze\nPOST /api/v1/face/verify\n   YuNet + ArcFace (khuôn mặt)",
+      "icons": [
+        {
+          "k": "brand:fastapi"
+        }
+      ],
+      "layout": "left",
+      "iconSize": 30,
+      "textAlign": "left",
+      "titleSize": 14,
+      "titleWeight": 700,
+      "subSize": 10.5,
+      "textColor": "#1F2937",
+      "subColor": "#3A3F47",
+      "fill": "#FFFDF9",
+      "stroke": "#8A6A3B",
+      "strokeWidth": 1.5,
+      "dash": false,
+      "radius": 8,
+      "shadow": true,
+      "x": 1940,
+      "y": 1240,
+      "w": 250,
+      "h": 200
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_lg0",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a0",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b0",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_lg1",
+      "color": "#3D6AA8",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a1",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b1",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_lg2",
+      "color": "#7155A6",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a2",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b2",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_lg3",
+      "color": "#3F7F4F",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a3",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b3",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_lg4",
+      "color": "#3E8A8A",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a4",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b4",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_lg5",
+      "color": "#A0526B",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a5",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b5",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_lg6",
+      "color": "#B0662E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a6",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b6",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_lg7",
+      "color": "#7A5A2E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a7",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b7",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_lg8",
+      "color": "#A8A29E",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": false,
+      "routing": "straight",
+      "label": "",
+      "labelPos": 0.5,
+      "from": {
+        "id": "lg_a8",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "lg_b8",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_dev_web",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_dev",
+        "side": "right",
+        "t": 0.2
+      },
+      "to": {
+        "id": "n_gh_web",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_dev_mob",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_dev",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_gh_mobile",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_dev_core",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_dev",
+        "side": "right",
+        "t": 0.8
+      },
+      "to": {
+        "id": "n_gh_core",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_core_gha",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "on push: deploy",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_gh_core",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_gha",
+        "side": "top",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_sec_gha",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_secrets",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_gha",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_web_vercel",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "auto build",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_gh_web",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_vercel",
+        "side": "left",
+        "t": 0.38
+      }
+    },
+    {
+      "id": "e_mob_eas",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "eas build",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_gh_mobile",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_eas",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_gha_deploy",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "SSH :22",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_gha",
+        "side": "right",
+        "t": 0.55
+      },
+      "to": {
+        "id": "n_deploysh",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_deploy_pm2",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "pm2 reload",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_deploysh",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_pm2",
+        "side": "top",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_pm2_core",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_pm2",
+        "side": "right",
+        "t": 0.45
+      },
+      "to": {
+        "id": "n_core",
+        "side": "left",
+        "t": 0.18
+      }
+    },
+    {
+      "id": "e_vercel_web",
+      "color": "#3D6AA8",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_vercel",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_web",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_eas_mobile",
+      "color": "#5B6576",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_eas",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_mobile",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_web_caddy",
+      "color": "#3D6AA8",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "HTTPS\n+ WSS",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_web",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_caddy",
+        "side": "right",
+        "t": 0.18
+      }
+    },
+    {
+      "id": "e_mob_caddy",
+      "color": "#3D6AA8",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "HTTPS :443 REST + WSS",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_mobile",
+        "side": "bottom",
+        "t": 0.4
+      },
+      "to": {
+        "id": "n_caddy",
+        "side": "top",
+        "t": 0.45
+      }
+    },
+    {
+      "id": "e_duck_ec2",
+      "color": "#3E8A8A",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_duck",
+        "side": "bottom",
+        "t": 0.22
+      },
+      "to": {
+        "id": "g_ec2",
+        "side": "top",
+        "t": 0.79
+      }
+    },
+    {
+      "id": "e_cron_duck",
+      "color": "#3E8A8A",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "cập nhật IP",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_cron",
+        "side": "top",
+        "t": 0.75
+      },
+      "to": {
+        "id": "n_duck",
+        "side": "bottom",
+        "t": 0.75
+      }
+    },
+    {
+      "id": "e_caddy_core",
+      "color": "#3D6AA8",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "reverse_proxy :3000",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_caddy",
+        "side": "bottom",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_core",
+        "side": "top",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_caddy_le",
+      "color": "#A0526B",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "ACME",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_caddy",
+        "side": "top",
+        "t": 0.9
+      },
+      "to": {
+        "id": "n_le",
+        "side": "bottom",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_bank_sepay",
+      "color": "#A0526B",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_bank",
+        "side": "left",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_sepay",
+        "side": "right",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_sepay_caddy",
+      "color": "#A0526B",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "POST webhook (HTTPS)",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_sepay",
+        "side": "left",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_caddy",
+        "side": "right",
+        "t": 0.85
+      }
+    },
+    {
+      "id": "e_core_pg",
+      "color": "#3F7F4F",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "TypeORM · SSL",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_core",
+        "side": "right",
+        "t": 0.12
+      },
+      "to": {
+        "id": "n_pg",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_core_mongo",
+      "color": "#3F7F4F",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "Mongoose",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_core",
+        "side": "right",
+        "t": 0.24
+      },
+      "to": {
+        "id": "n_mongo",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_core_redis",
+      "color": "#3F7F4F",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "ioredis · TLS",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_core",
+        "side": "right",
+        "t": 0.36
+      },
+      "to": {
+        "id": "n_redis",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_core_smtp",
+      "color": "#A0526B",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "SMTP :587",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_core",
+        "side": "right",
+        "t": 0.62
+      },
+      "to": {
+        "id": "n_smtp",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_core_fcm",
+      "color": "#A0526B",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "FCM API",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_core",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_fcm",
+        "side": "top",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_fcm_mobile",
+      "color": "#A0526B",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "push notification",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_fcm",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_mobile",
+        "side": "bottom",
+        "t": 0.8
+      }
+    },
+    {
+      "id": "e_core_ngrok",
+      "color": "#B0662E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "HTTPS: ảnh → AI, chụp camera",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_core",
+        "side": "right",
+        "t": 0.88
+      },
+      "to": {
+        "id": "n_ngrok",
+        "side": "left",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_core_mqtt",
+      "color": "#7155A6",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "lệnh",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_core",
+        "side": "left",
+        "t": 0.62
+      },
+      "to": {
+        "id": "n_mqtt",
+        "side": "right",
+        "t": 0.3
+      }
+    },
+    {
+      "id": "e_mqtt_core",
+      "color": "#7155A6",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "sự kiện",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_mqtt",
+        "side": "right",
+        "t": 0.75
+      },
+      "to": {
+        "id": "n_core",
+        "side": "left",
+        "t": 0.8
+      }
+    },
+    {
+      "id": "e_ngrok_agent",
+      "color": "#B0662E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "tunnel",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_ngrok",
+        "side": "bottom",
+        "t": 0.75
+      },
+      "to": {
+        "id": "n_agent",
+        "side": "top",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_agent_gw",
+      "color": "#B0662E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "localhost:8090",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_agent",
+        "side": "left",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_gw",
+        "side": "right",
+        "t": 0.25
+      }
+    },
+    {
+      "id": "e_gw_ai",
+      "color": "#B0662E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "path ≠ /cam/*",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_gw",
+        "side": "right",
+        "t": 0.8
+      },
+      "to": {
+        "id": "n_ai",
+        "side": "left",
+        "t": 0.45
+      }
+    },
+    {
+      "id": "e_gw_camin",
+      "color": "#B0662E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "/cam/172.20.10.4/capture",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_gw",
+        "side": "left",
+        "t": 0.2
+      },
+      "to": {
+        "id": "n_cam_entry",
+        "side": "right",
+        "t": 0.55
+      }
+    },
+    {
+      "id": "e_gw_camface",
+      "color": "#B0662E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "/cam/{ip}/capture\n/cam/{ip}:81/stream",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_gw",
+        "side": "left",
+        "t": 0.72
+      },
+      "to": {
+        "id": "n_cam_face",
+        "side": "right",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_dev_mqtt",
+      "color": "#7155A6",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "PUBLISH :1883\nrfid · status · vehicle-detected",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_devkit",
+        "side": "top",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_mqtt",
+        "side": "bottom",
+        "t": 0.25
+      }
+    },
+    {
+      "id": "e_mqtt_dev",
+      "color": "#7155A6",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "SUBSCRIBE\nbarrier/command · slots",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_mqtt",
+        "side": "bottom",
+        "t": 0.75
+      },
+      "to": {
+        "id": "n_devkit",
+        "side": "top",
+        "t": 0.8
+      }
+    },
+    {
+      "id": "e_dev_api",
+      "color": "#3D6AA8",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "HTTP :3000 (không TLS)\ngate-config · slots",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_devkit",
+        "side": "right",
+        "t": 0.1
+      },
+      "to": {
+        "id": "n_core",
+        "side": "bottom",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_rfidin_dev",
+      "color": "#7A5A2E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "UID",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_rfid_in",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_devkit",
+        "side": "left",
+        "t": 0.12
+      }
+    },
+    {
+      "id": "e_rfidout_dev",
+      "color": "#7A5A2E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "UID",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_rfid_out",
+        "side": "right",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_devkit",
+        "side": "left",
+        "t": 0.4
+      }
+    },
+    {
+      "id": "e_dev_barin",
+      "color": "#7A5A2E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "PWM",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_devkit",
+        "side": "left",
+        "t": 0.68
+      },
+      "to": {
+        "id": "n_bar_in",
+        "side": "right",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_dev_barout",
+      "color": "#7A5A2E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "PWM",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_devkit",
+        "side": "left",
+        "t": 0.92
+      },
+      "to": {
+        "id": "n_bar_out",
+        "side": "right",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "e_sensor_dev",
+      "color": "#7A5A2E",
+      "width": 1.6,
+      "dash": false,
+      "arrowStart": false,
+      "arrowEnd": true,
+      "routing": "smart",
+      "label": "khoảng cách · nút",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_sensor",
+        "side": "top",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_devkit",
+        "side": "bottom",
+        "t": 0.5
+      }
+    },
+    {
+      "id": "w_dev_router",
+      "color": "#A8A29E",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": false,
+      "routing": "smart",
+      "label": "WiFi",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_devkit",
+        "side": "right",
+        "t": 0.75
+      },
+      "to": {
+        "id": "n_router",
+        "side": "left",
+        "t": 0.3
+      }
+    },
+    {
+      "id": "w_camin_router",
+      "color": "#A8A29E",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": false,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_cam_entry",
+        "side": "left",
+        "t": 0.75
+      },
+      "to": {
+        "id": "n_router",
+        "side": "right",
+        "t": 0.25
+      }
+    },
+    {
+      "id": "w_camface_router",
+      "color": "#A8A29E",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": false,
+      "routing": "smart",
+      "label": "",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "n_cam_face",
+        "side": "left",
+        "t": 0.5
+      },
+      "to": {
+        "id": "n_router",
+        "side": "right",
+        "t": 0.75
+      }
+    },
+    {
+      "id": "w_laptop_router",
+      "color": "#A8A29E",
+      "width": 1.6,
+      "dash": true,
+      "arrowStart": false,
+      "arrowEnd": false,
+      "routing": "smart",
+      "label": "WiFi",
+      "labelPos": 0.5,
+      "radius": 6,
+      "from": {
+        "id": "g_laptop",
+        "side": "bottom",
+        "t": 0.1
+      },
+      "to": {
+        "id": "n_router",
+        "side": "bottom",
+        "t": 0.5
+      }
+    }
+  ]
+}
