@@ -4,6 +4,7 @@ import { Brackets, EntityManager, Repository } from 'typeorm';
 import { RfidCard } from '../../vehicle-checkin/data-access/rfid-card.entity';
 import { RfidCardHistory } from './rfid-card-history.entity';
 import { RfidCardAction } from '../util/admin.constants';
+import type { RfidListStatusFilter } from '../dto/admin-rfid.dto';
 
 @Injectable()
 export class AdminRfidRepository {
@@ -14,7 +15,7 @@ export class AdminRfidRepository {
   ) {}
 
   findPage(
-    filter: { q?: string; status?: 'active' | 'inactive' },
+    filter: { q?: string; status?: RfidListStatusFilter },
     page: number,
     limit: number,
   ): Promise<[RfidCard[], number]> {
@@ -32,10 +33,15 @@ export class AdminRfidRepository {
         ),
       );
     }
-    if (filter.status)
-      qb.andWhere('card.isActive = :active', {
-        active: filter.status === 'active',
-      });
+    if (filter.status === 'active') {
+      qb.andWhere('card.isActive = true AND card.lockedAt IS NULL');
+    } else if (filter.status === 'locked') {
+      qb.andWhere('card.isActive = true AND card.lockedAt IS NOT NULL');
+    } else if (filter.status === 'lost') {
+      qb.andWhere('card.isActive = false AND card.lostAt IS NOT NULL');
+    } else if (filter.status === 'inactive') {
+      qb.andWhere('card.isActive = false');
+    }
     return qb
       .orderBy('card.updatedAt', 'DESC')
       .skip((page - 1) * limit)

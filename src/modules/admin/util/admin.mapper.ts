@@ -10,6 +10,7 @@ import type {
 } from '../dto/admin-rfid.dto';
 import { RfidCard } from '../../vehicle-checkin/data-access/rfid-card.entity';
 import { RfidCardHistory } from '../data-access/rfid-card-history.entity';
+import { getRfidCardStatus } from '../../rfid-card/util/rfid-card-status.util';
 import type { AdminVehicleItemDto } from '../dto/admin-vehicles.dto';
 import { Vehicle } from '../../vehicle-checkin/data-access/vehicle.entity';
 import type { AdminPackageDto } from '../dto/admin-packages.dto';
@@ -58,6 +59,10 @@ export function toRfidCardItem(card: RfidCard): RfidCardItemDto {
   return {
     cardUid: card.cardUid,
     isActive: card.isActive,
+    status: getRfidCardStatus(card),
+    lockedAt: card.lockedAt,
+    lostAt: card.lostAt,
+    issuedAt: card.issuedAt,
     owner: card.user ? toRfidOwner(card.user) : null,
     createdAt: card.createdAt,
     updatedAt: card.updatedAt,
