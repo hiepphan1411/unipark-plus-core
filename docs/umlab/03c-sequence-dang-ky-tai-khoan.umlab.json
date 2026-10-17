@@ -1,0 +1,1456 @@
+{
+  "format": "umlab",
+  "schemaVersion": 1,
+  "kind": "diagram",
+  "exportedAt": "2026-10-17T00:00:00.000Z",
+  "diagram": {
+    "id": "dg_seq_dang-ky-tai-khoan",
+    "type": "sequence",
+    "name": "Sequence - UC04 Đăng ký tài khoản",
+    "canvas": {
+      "background": "#FFFFFF",
+      "grid": true,
+      "numbering": true
+    },
+    "views": [
+      {
+        "id": "v_yfl2v0bpt6",
+        "shape": "seq.fragment",
+        "modelId": null,
+        "x": 60.5,
+        "y": 468,
+        "w": 1006,
+        "h": 100,
+        "dividers": [],
+        "z": 0,
+        "parentId": null,
+        "props": {
+          "operator": "break",
+          "operands": [
+            {
+              "guard": "email đã thuộc tài khoản đã xác thực",
+              "y": 0
+            }
+          ],
+          "min": "",
+          "max": ""
+        },
+        "style": {}
+      },
+      {
+        "id": "v_k3681zw9qd",
+        "shape": "seq.fragment",
+        "modelId": null,
+        "x": 60.5,
+        "y": 940,
+        "w": 1006,
+        "h": 100,
+        "dividers": [],
+        "z": 1,
+        "parentId": null,
+        "props": {
+          "operator": "break",
+          "operands": [
+            {
+              "guard": "OTP sai hoặc hết hạn",
+              "y": 0
+            }
+          ],
+          "min": "",
+          "max": ""
+        },
+        "style": {}
+      },
+      {
+        "id": "v_nlbk9hqg3z",
+        "shape": "seq.fragment",
+        "modelId": null,
+        "x": 60.5,
+        "y": 1542,
+        "w": 1006,
+        "h": 100,
+        "dividers": [],
+        "z": 2,
+        "parentId": null,
+        "props": {
+          "operator": "break",
+          "operands": [
+            {
+              "guard": "vé đăng ký hết hạn",
+              "y": 0
+            }
+          ],
+          "min": "",
+          "max": ""
+        },
+        "style": {}
+      },
+      {
+        "id": "v_3wqajey3cz",
+        "shape": "seq.fragment",
+        "modelId": null,
+        "x": 56.5,
+        "y": 1950,
+        "w": 515,
+        "h": 82,
+        "dividers": [],
+        "z": 3,
+        "parentId": null,
+        "props": {
+          "operator": "opt",
+          "operands": [
+            {
+              "guard": "người dùng khai báo phương tiện",
+              "y": 0
+            }
+          ],
+          "min": "",
+          "max": ""
+        },
+        "style": {}
+      },
+      {
+        "id": "v_sf55zzdnkr",
+        "shape": "seq.fragment",
+        "modelId": null,
+        "x": 60.5,
+        "y": 284,
+        "w": 507,
+        "h": 64,
+        "dividers": [],
+        "z": 4,
+        "parentId": null,
+        "props": {
+          "operator": "break",
+          "operands": [
+            {
+              "guard": "dữ liệu không hợp lệ",
+              "y": 0
+            }
+          ],
+          "min": "",
+          "max": ""
+        },
+        "style": {}
+      },
+      {
+        "id": "v_zorzsumsrx",
+        "shape": "seq.fragment",
+        "modelId": null,
+        "x": 60.5,
+        "y": 1358,
+        "w": 507,
+        "h": 64,
+        "dividers": [],
+        "z": 5,
+        "parentId": null,
+        "props": {
+          "operator": "break",
+          "operands": [
+            {
+              "guard": "dưới 8 ký tự hoặc không khớp",
+              "y": 0
+            }
+          ],
+          "min": "",
+          "max": ""
+        },
+        "style": {}
+      },
+      {
+        "id": "v_qjrjpml2dm",
+        "shape": "seq.ref",
+        "modelId": null,
+        "x": 70.5,
+        "y": 1978,
+        "w": 487,
+        "h": 40,
+        "z": 6,
+        "parentId": null,
+        "props": {
+          "name": "Đăng ký / Chỉnh sửa phương tiện",
+          "refDiagramId": "",
+          "arguments": "",
+          "returnValue": ""
+        },
+        "style": {}
+      },
+      {
+        "id": "v_p4x1i5654x",
+        "shape": "seq.actor",
+        "modelId": "m_act_sinhvien",
+        "x": 40,
+        "y": 40,
+        "w": 161,
+        "h": 2356,
+        "z": 7,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_uz2mzitg36",
+        "shape": "seq.boundary",
+        "modelId": "m_y96ccvecja",
+        "x": 454,
+        "y": 40,
+        "w": 108,
+        "h": 2356,
+        "z": 8,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_gtkmuus4yp",
+        "shape": "seq.control",
+        "modelId": "m_gioq7doj2j",
+        "x": 953,
+        "y": 40,
+        "w": 108,
+        "h": 2356,
+        "z": 9,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_4ljsd0niia",
+        "shape": "seq.control",
+        "modelId": "m_h61qcs59lt",
+        "x": 1103,
+        "y": 40,
+        "w": 128,
+        "h": 2356,
+        "z": 10,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_sd152jb58u",
+        "shape": "seq.entity",
+        "modelId": "m_rmejq12y6l",
+        "x": 1287,
+        "y": 40,
+        "w": 80,
+        "h": 2356,
+        "z": 11,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_fe4a54my5p",
+        "shape": "seq.entity",
+        "modelId": "m_05ynksk9em",
+        "x": 1447,
+        "y": 40,
+        "w": 80,
+        "h": 2356,
+        "z": 12,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_r7isto2m9s",
+        "shape": "seq.entity",
+        "modelId": "m_hyzelddw9q",
+        "x": 1583,
+        "y": 1078,
+        "w": 128,
+        "h": 1318,
+        "z": 13,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_2i71beka1w",
+        "shape": "seq.entity",
+        "modelId": "m_do1pjfi6kw",
+        "x": 1756,
+        "y": 40,
+        "w": 102,
+        "h": 2356,
+        "z": 14,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_iomaiozht7",
+        "shape": "seq.entity",
+        "modelId": "m_a9x4oyh1f5",
+        "x": 1913,
+        "y": 40,
+        "w": 108,
+        "h": 2356,
+        "z": 15,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      },
+      {
+        "id": "v_r75zf6w68s",
+        "shape": "seq.lifeline",
+        "modelId": "m_6veqq8byyr",
+        "x": 2061,
+        "y": 40,
+        "w": 160,
+        "h": 2356,
+        "z": 16,
+        "parentId": null,
+        "props": {},
+        "style": {}
+      }
+    ],
+    "connectors": [
+      {
+        "id": "c_tmu97guman",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_p4x1i5654x",
+          "y": 140
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 140
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "chonTaoTaiKhoan()"
+        },
+        "style": {},
+        "z": 17
+      },
+      {
+        "id": "c_90wfgkwrdo",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 176
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 176
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiFormThongTin()"
+        },
+        "style": {},
+        "z": 18
+      },
+      {
+        "id": "c_qew25inimf",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_p4x1i5654x",
+          "y": 212
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 212
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "nhapThongTin(hoTen, email, gioiTinh, ngaySinh, sdt)"
+        },
+        "style": {},
+        "z": 19
+      },
+      {
+        "id": "c_en6z7s0w3d",
+        "kind": "seq.self",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 248
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 248
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "kiemTraDuLieu()"
+        },
+        "style": {},
+        "z": 20
+      },
+      {
+        "id": "c_ijq90neekt",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 334
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 334
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiLoi(truongSai)"
+        },
+        "style": {},
+        "z": 21
+      },
+      {
+        "id": "c_21ecnnespv",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 382
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 382
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "startRegistration(email, hoTen, gioiTinh, ngaySinh, sdt)"
+        },
+        "style": {},
+        "z": 22
+      },
+      {
+        "id": "c_qrhdv3qfh0",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 418
+        },
+        "target": {
+          "viewId": "v_sd152jb58u",
+          "y": 418
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "findByEmailInsensitive(email)"
+        },
+        "style": {},
+        "z": 23
+      },
+      {
+        "id": "c_4gsz5n1klz",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_sd152jb58u",
+          "y": 454
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 454
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "user"
+        },
+        "style": {},
+        "z": 24
+      },
+      {
+        "id": "c_feou3o2ltz",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 518
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 518
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "409 EMAIL_ALREADY_REGISTERED"
+        },
+        "style": {},
+        "z": 25
+      },
+      {
+        "id": "c_tybe3h5033",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 554
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 554
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiLoi(\"Email đã được đăng ký\")"
+        },
+        "style": {},
+        "z": 26
+      },
+      {
+        "id": "c_nzirvdpfha",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 602
+        },
+        "target": {
+          "viewId": "v_sd152jb58u",
+          "y": 602
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "save(hoSo, emailVerified = false)"
+        },
+        "style": {},
+        "z": 27
+      },
+      {
+        "id": "c_17nb29vkcx",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 638
+        },
+        "target": {
+          "viewId": "v_fe4a54my5p",
+          "y": 638
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "generate(userId, EMAIL_VERIFICATION)"
+        },
+        "style": {},
+        "z": 28
+      },
+      {
+        "id": "c_kpk6fqlidj",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_fe4a54my5p",
+          "y": 674
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 674
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "maOtp"
+        },
+        "style": {},
+        "z": 29
+      },
+      {
+        "id": "c_5sfgvdgcwc",
+        "kind": "seq.async",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 710
+        },
+        "target": {
+          "viewId": "v_r75zf6w68s",
+          "y": 710
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "sendEmailVerificationOtp(email, maOtp)"
+        },
+        "style": {},
+        "z": 30
+      },
+      {
+        "id": "c_c2yf90pqze",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 746
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 746
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "maskedEmail, expiresInMinutes"
+        },
+        "style": {},
+        "z": 31
+      },
+      {
+        "id": "c_ajukky02ry",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 782
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 782
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiManHinhOTP(maskedEmail)"
+        },
+        "style": {},
+        "z": 32
+      },
+      {
+        "id": "c_2n6qojg731",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_p4x1i5654x",
+          "y": 818
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 818
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "nhapOTP(maOtp)"
+        },
+        "style": {},
+        "z": 33
+      },
+      {
+        "id": "c_tovpc49uy7",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 854
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 854
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "verifyRegistrationOtp(email, otp)"
+        },
+        "style": {},
+        "z": 34
+      },
+      {
+        "id": "c_a0z13hroe4",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 890
+        },
+        "target": {
+          "viewId": "v_fe4a54my5p",
+          "y": 890
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "verify(userId, EMAIL_VERIFICATION, otp)"
+        },
+        "style": {},
+        "z": 35
+      },
+      {
+        "id": "c_2rw76v3auw",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_fe4a54my5p",
+          "y": 926
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 926
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "ketQua"
+        },
+        "style": {},
+        "z": 36
+      },
+      {
+        "id": "c_c1oljycz64",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 990
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 990
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "401 INVALID_OTP"
+        },
+        "style": {},
+        "z": 37
+      },
+      {
+        "id": "c_yj5krryaz3",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1026
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 1026
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiLoi(\"Mã OTP không đúng hoặc đã hết hạn\")"
+        },
+        "style": {},
+        "z": 38
+      },
+      {
+        "id": "c_204qeab3ao",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1074
+        },
+        "target": {
+          "viewId": "v_sd152jb58u",
+          "y": 1074
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "save(emailVerified = true)"
+        },
+        "style": {},
+        "z": 39
+      },
+      {
+        "id": "c_0y5meo4lu4",
+        "kind": "seq.create",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1110
+        },
+        "target": {
+          "viewId": "v_r7isto2m9s",
+          "y": 1110
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "createRegistrationToken(userId)"
+        },
+        "style": {},
+        "z": 40
+      },
+      {
+        "id": "c_0b6togz82t",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_r7isto2m9s",
+          "y": 1178
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1178
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "registrationToken"
+        },
+        "style": {},
+        "z": 41
+      },
+      {
+        "id": "c_a87zz2tlkt",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1214
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1214
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "registrationToken"
+        },
+        "style": {},
+        "z": 42
+      },
+      {
+        "id": "c_9u1qk1atxy",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1250
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 1250
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiManHinhDatMatKhau()"
+        },
+        "style": {},
+        "z": 43
+      },
+      {
+        "id": "c_1vdyzuvwsm",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_p4x1i5654x",
+          "y": 1286
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1286
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "nhapMatKhau(matKhau, xacNhan)"
+        },
+        "style": {},
+        "z": 44
+      },
+      {
+        "id": "c_1udpqm2vng",
+        "kind": "seq.self",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1322
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1322
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "kiemTraMatKhau()"
+        },
+        "style": {},
+        "z": 45
+      },
+      {
+        "id": "c_waqlb020x2",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1408
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 1408
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiLoi(\"Mật khẩu không hợp lệ\")"
+        },
+        "style": {},
+        "z": 46
+      },
+      {
+        "id": "c_4ysui9f148",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1456
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1456
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "completeRegistration(registrationToken, password, deviceFingerprint)"
+        },
+        "style": {},
+        "z": 47
+      },
+      {
+        "id": "c_21f4togb2y",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1492
+        },
+        "target": {
+          "viewId": "v_r7isto2m9s",
+          "y": 1492
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "getRegistrationToken(registrationToken)"
+        },
+        "style": {},
+        "z": 48
+      },
+      {
+        "id": "c_arf5psi2og",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_r7isto2m9s",
+          "y": 1528
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1528
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "userId"
+        },
+        "style": {},
+        "z": 49
+      },
+      {
+        "id": "c_smre40s3ik",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1592
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1592
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "401 REGISTRATION_SESSION_EXPIRED"
+        },
+        "style": {},
+        "z": 50
+      },
+      {
+        "id": "c_2fyalaeiwx",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1628
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 1628
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiLoi(\"Phiên đăng ký đã hết hạn\")"
+        },
+        "style": {},
+        "z": 51
+      },
+      {
+        "id": "c_f7ygw8ziql",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1676
+        },
+        "target": {
+          "viewId": "v_sd152jb58u",
+          "y": 1676
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "save(pwdHash = bcrypt(password))"
+        },
+        "style": {},
+        "z": 52
+      },
+      {
+        "id": "c_54zii6quwo",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1712
+        },
+        "target": {
+          "viewId": "v_2i71beka1w",
+          "y": 1712
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "create(userId, fingerprint, deviceName)"
+        },
+        "style": {},
+        "z": 53
+      },
+      {
+        "id": "c_mskf8r2sgh",
+        "kind": "seq.destroy",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1748
+        },
+        "target": {
+          "viewId": "v_r7isto2m9s",
+          "y": 1748
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "deleteRegistrationToken(registrationToken)"
+        },
+        "style": {},
+        "z": 54
+      },
+      {
+        "id": "c_8kjm880in6",
+        "kind": "seq.self",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1784
+        },
+        "target": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1784
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "issueTokenPair(user)"
+        },
+        "style": {},
+        "z": 55
+      },
+      {
+        "id": "c_4gdk9kaz38",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_gtkmuus4yp",
+          "y": 1842
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1842
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "SUCCESS, user, accessToken, refreshToken"
+        },
+        "style": {},
+        "z": 56
+      },
+      {
+        "id": "c_9wnxkg0l33",
+        "kind": "seq.self",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1878
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1878
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "applySession(session, kichHoat = false)"
+        },
+        "style": {},
+        "z": 57
+      },
+      {
+        "id": "c_ybvmduia7g",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 1936
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 1936
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiBuocKhaiBaoXe()"
+        },
+        "style": {},
+        "z": 58
+      },
+      {
+        "id": "c_3kn2hvsu7q",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 2066
+        },
+        "target": {
+          "viewId": "v_4ljsd0niia",
+          "y": 2066
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "listPackages()"
+        },
+        "style": {},
+        "z": 59
+      },
+      {
+        "id": "c_z5woshgn29",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_4ljsd0niia",
+          "y": 2102
+        },
+        "target": {
+          "viewId": "v_iomaiozht7",
+          "y": 2102
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "findActive()"
+        },
+        "style": {},
+        "z": 60
+      },
+      {
+        "id": "c_wwb6xojobt",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_iomaiozht7",
+          "y": 2138
+        },
+        "target": {
+          "viewId": "v_4ljsd0niia",
+          "y": 2138
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "danhSachGoi"
+        },
+        "style": {},
+        "z": 61
+      },
+      {
+        "id": "c_dgj8f0jp4y",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_4ljsd0niia",
+          "y": 2174
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 2174
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "danhSachGoi"
+        },
+        "style": {},
+        "z": 62
+      },
+      {
+        "id": "c_cnyuec3h7m",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 2210
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 2210
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "hienThiGoiDichVu(danhSachGoi)"
+        },
+        "style": {},
+        "z": 63
+      },
+      {
+        "id": "c_jpsonnm2jd",
+        "kind": "seq.sync",
+        "modelId": null,
+        "source": {
+          "viewId": "v_p4x1i5654x",
+          "y": 2246
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 2246
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "vaoUngDung()"
+        },
+        "style": {},
+        "z": 64
+      },
+      {
+        "id": "c_k6pdd6zesi",
+        "kind": "seq.self",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 2282
+        },
+        "target": {
+          "viewId": "v_uz2mzitg36",
+          "y": 2282
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "activateSession()"
+        },
+        "style": {},
+        "z": 65
+      },
+      {
+        "id": "c_2q9l5htvsi",
+        "kind": "seq.reply",
+        "modelId": null,
+        "source": {
+          "viewId": "v_uz2mzitg36",
+          "y": 2340
+        },
+        "target": {
+          "viewId": "v_p4x1i5654x",
+          "y": 2340
+        },
+        "routing": "straight",
+        "waypoints": [],
+        "labels": [],
+        "props": {
+          "name": "chuyenDenTrangChu()"
+        },
+        "style": {},
+        "z": 66
+      }
+    ],
+    "data": null
+  },
+  "model": [
+    {
+      "id": "m_act_sinhvien",
+      "kind": "uml.actor",
+      "name": "Sinh viên / Giảng viên",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Người gửi xe có tài khoản UniPark+ (app di động)."
+      }
+    },
+    {
+      "id": "m_y96ccvecja",
+      "kind": "uml.lifeline",
+      "name": "RegisterScreen",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": "boundary"
+      }
+    },
+    {
+      "id": "m_gioq7doj2j",
+      "kind": "uml.lifeline",
+      "name": "AuthController",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": "control"
+      }
+    },
+    {
+      "id": "m_h61qcs59lt",
+      "kind": "uml.lifeline",
+      "name": "PaymentController",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": "control"
+      }
+    },
+    {
+      "id": "m_rmejq12y6l",
+      "kind": "uml.lifeline",
+      "name": "User",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": "entity"
+      }
+    },
+    {
+      "id": "m_05ynksk9em",
+      "kind": "uml.lifeline",
+      "name": "OtpCode",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": "entity"
+      }
+    },
+    {
+      "id": "m_hyzelddw9q",
+      "kind": "uml.lifeline",
+      "name": "RegistrationToken",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": "entity"
+      }
+    },
+    {
+      "id": "m_do1pjfi6kw",
+      "kind": "uml.lifeline",
+      "name": "TrustedDevice",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": "entity"
+      }
+    },
+    {
+      "id": "m_a9x4oyh1f5",
+      "kind": "uml.lifeline",
+      "name": "ServicePackage",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": "entity"
+      }
+    },
+    {
+      "id": "m_6veqq8byyr",
+      "kind": "uml.lifeline",
+      "name": "Email Service (SMTP)",
+      "data": {
+        "baseClassifier": "",
+        "stereotype": ""
+      }
+    }
+  ]
+}
