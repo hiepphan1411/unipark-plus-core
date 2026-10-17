@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { Vehicle } from './vehicle.entity';
 import { ParkingSession } from './parking-session.entity';
 import { RfidCard } from './rfid-card.entity';
@@ -120,9 +120,10 @@ export class VehicleCheckinRepository {
     return this.parkingSessionRepository.save(session);
   }
 
+  // Thẻ chủ đã tự khoá trên app (locked_at) bị cổng coi như không hợp lệ, giống thẻ đã thu hồi
   findActiveCardByUid(cardUid: string): Promise<RfidCard | null> {
     return this.rfidCardRepository.findOne({
-      where: { cardUid, isActive: true },
+      where: { cardUid, isActive: true, lockedAt: IsNull() },
     });
   }
 

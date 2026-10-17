@@ -11,12 +11,25 @@ import {
 } from 'class-validator';
 import { AdminPageQueryDto } from './admin-common.dto';
 import { RfidCardAction } from '../util/admin.constants';
+import { RfidCardStatus } from '../../rfid-card/util/rfid-card.constants';
+
+export const RFID_LIST_STATUS_FILTERS = [
+  'active',
+  'locked',
+  'lost',
+  'inactive',
+] as const;
+export type RfidListStatusFilter = (typeof RFID_LIST_STATUS_FILTERS)[number];
 
 export class ListRfidCardsQueryDto extends AdminPageQueryDto {
-  @ApiPropertyOptional({ enum: ['active', 'inactive'] })
+  @ApiPropertyOptional({
+    enum: RFID_LIST_STATUS_FILTERS,
+    description:
+      'active = đang dùng, locked = chủ thẻ tự khoá, lost = đã báo mất, inactive = mọi thẻ đã vô hiệu (thu hồi + báo mất)',
+  })
   @IsOptional()
-  @IsIn(['active', 'inactive'])
-  status?: 'active' | 'inactive';
+  @IsIn(RFID_LIST_STATUS_FILTERS)
+  status?: RfidListStatusFilter;
 }
 
 export class AssignRfidCardDto {
@@ -43,6 +56,10 @@ export class RfidOwnerDto {
 export class RfidCardItemDto {
   @ApiProperty() cardUid!: string;
   @ApiProperty() isActive!: boolean;
+  @ApiProperty({ enum: RfidCardStatus }) status!: RfidCardStatus;
+  @ApiProperty({ type: Date, nullable: true }) lockedAt!: Date | null;
+  @ApiProperty({ type: Date, nullable: true }) lostAt!: Date | null;
+  @ApiProperty({ type: Date, nullable: true }) issuedAt!: Date | null;
   @ApiProperty({ type: RfidOwnerDto, nullable: true })
   owner!: RfidOwnerDto | null;
   @ApiProperty() createdAt!: Date;
