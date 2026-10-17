@@ -1,0 +1,386 @@
+{
+  "format": "umlab",
+  "schemaVersion": 1,
+  "kind": "diagram",
+  "exportedAt": "2026-10-17T00:00:00.000Z",
+  "diagram": {
+    "id": "dg_spec_dang-nhap",
+    "type": "usecase-spec",
+    "name": "Đặc tả UC01 Đăng nhập",
+    "canvas": {
+      "background": "#FFFFFF",
+      "grid": false
+    },
+    "views": [],
+    "connectors": [],
+    "data": {
+      "useCaseId": "m_uc_dangnhap",
+      "version": 1,
+      "primaryActors": [
+        "m_act_sinhvien"
+      ],
+      "secondaryActors": [],
+      "description": "Sinh viên / Giảng viên đăng nhập ứng dụng UniPark+ bằng email và mật khẩu. Thiết bị chưa có trong danh sách tin cậy phải xác thực thêm mã OTP gửi qua email. Bảo vệ và Quản trị viên đăng nhập Web quản trị bằng cùng API.",
+      "priority": "Cao",
+      "trigger": "Người dùng mở ứng dụng khi chưa có phiên đăng nhập, hoặc phiên cũ đã hết hạn / bị thu hồi.",
+      "preconditions": [
+        "Người dùng đã có tài khoản và đã xác thực email.",
+        "Thiết bị có kết nối Internet tới máy chủ UniPark+."
+      ],
+      "postconditions": {
+        "success": [
+          "Người dùng được cấp access token và refresh token, phiên lưu an toàn trên thiết bị (SecureStore).",
+          "Thiết bị được ghi nhận / cập nhật trong danh sách thiết bị tin cậy."
+        ],
+        "failure": [
+          "Không cấp token; người dùng ở lại màn hình đăng nhập với thông báo lỗi."
+        ]
+      },
+      "mainFlow": [
+        {
+          "id": "st_1",
+          "no": 1,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Mở ứng dụng UniPark+ và chọn Đăng nhập."
+        },
+        {
+          "id": "st_2",
+          "no": 2,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Hiển thị màn hình đăng nhập (email, mật khẩu)."
+        },
+        {
+          "id": "st_3",
+          "no": 3,
+          "performer": {
+            "kind": "actor",
+            "actorId": "m_act_sinhvien"
+          },
+          "text": "Nhập email, mật khẩu và nhấn \"Đăng nhập\"."
+        },
+        {
+          "id": "st_4",
+          "no": 4,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kiểm tra dữ liệu nhập: không để trống, email đúng định dạng."
+        },
+        {
+          "id": "st_5",
+          "no": 5,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Gửi yêu cầu đăng nhập kèm mã định danh thiết bị (deviceFingerprint) tới máy chủ."
+        },
+        {
+          "id": "st_6",
+          "no": 6,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Tìm tài khoản theo email và đối chiếu mật khẩu với mật khẩu đã băm (bcrypt)."
+        },
+        {
+          "id": "st_7",
+          "no": 7,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kiểm tra trạng thái tài khoản: không bị khoá / xoá và email đã xác thực."
+        },
+        {
+          "id": "st_8",
+          "no": 8,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Kiểm tra thiết bị có trong danh sách thiết bị tin cậy của tài khoản."
+        },
+        {
+          "id": "st_9",
+          "no": 9,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Cập nhật thời điểm dùng gần nhất của thiết bị, cấp access token và refresh token (JWT)."
+        },
+        {
+          "id": "st_10",
+          "no": 10,
+          "performer": {
+            "kind": "system"
+          },
+          "text": "Lưu phiên đăng nhập trên thiết bị và chuyển đến màn hình Trang chủ."
+        }
+      ],
+      "alternativeFlows": [
+        {
+          "id": "fl_A1_12",
+          "code": "A1",
+          "name": "Dữ liệu nhập không hợp lệ",
+          "branchAt": 4,
+          "condition": "Bỏ trống email / mật khẩu hoặc email sai định dạng",
+          "steps": [
+            {
+              "id": "st_11",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Hiển thị thông báo \"Vui lòng nhập email và mật khẩu\" hoặc \"Email không đúng định dạng\"."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 3
+          }
+        },
+        {
+          "id": "fl_A2_14",
+          "code": "A2",
+          "name": "Sai email hoặc mật khẩu",
+          "branchAt": 6,
+          "condition": "Không tìm thấy email hoặc mật khẩu không khớp",
+          "steps": [
+            {
+              "id": "st_13",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Thông báo \"Email hoặc mật khẩu không đúng\"."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 3
+          }
+        },
+        {
+          "id": "fl_A3_19",
+          "code": "A3",
+          "name": "Thiết bị mới",
+          "branchAt": 8,
+          "condition": "Thiết bị chưa có trong danh sách tin cậy",
+          "steps": [
+            {
+              "id": "st_15",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Sinh mã OTP 6 chữ số (hiệu lực 10 phút), gửi tới email và tạo phiên chờ xác thực (loginSessionId)."
+            },
+            {
+              "id": "st_16",
+              "no": 2,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Hiển thị màn hình nhập mã OTP."
+            },
+            {
+              "id": "st_17",
+              "no": 3,
+              "performer": {
+                "kind": "actor",
+                "actorId": "m_act_sinhvien"
+              },
+              "text": "Nhập mã OTP nhận được qua email."
+            },
+            {
+              "id": "st_18",
+              "no": 4,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Xác thực OTP, ghi nhận thiết bị tin cậy, cấp access / refresh token và gửi email cảnh báo đăng nhập từ thiết bị mới."
+            }
+          ],
+          "end": {
+            "kind": "returnTo",
+            "stepNo": 10
+          }
+        }
+      ],
+      "exceptionFlows": [
+        {
+          "id": "fl_E1_21",
+          "code": "E1",
+          "name": "Tài khoản bị khoá hoặc chưa xác thực email",
+          "branchAt": 7,
+          "condition": "Tài khoản bị khoá / xoá, hoặc email chưa xác thực",
+          "steps": [
+            {
+              "id": "st_20",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Thông báo \"Tài khoản đã bị khoá\" (ACCOUNT_LOCKED) hoặc đề nghị xác thực email (EMAIL_NOT_VERIFIED); không cấp token."
+            }
+          ],
+          "end": {
+            "kind": "endFailure"
+          }
+        },
+        {
+          "id": "fl_E2_23",
+          "code": "E2",
+          "name": "Mất kết nối máy chủ",
+          "branchAt": 5,
+          "condition": "Không gửi được yêu cầu (mất mạng, máy chủ không phản hồi)",
+          "steps": [
+            {
+              "id": "st_22",
+              "no": 1,
+              "performer": {
+                "kind": "system"
+              },
+              "text": "Thông báo \"Đăng nhập thất bại. Kiểm tra lại tài khoản hoặc địa chỉ máy chủ.\""
+            }
+          ],
+          "end": {
+            "kind": "endFailure"
+          }
+        }
+      ],
+      "businessRules": [
+        {
+          "code": "BR01",
+          "text": "Đăng nhập bằng email đã đăng ký và mật khẩu; mật khẩu chỉ lưu dạng băm bcrypt."
+        },
+        {
+          "code": "BR02",
+          "text": "Mã định danh thiết bị (deviceFingerprint) do ứng dụng sinh một lần và lưu lại; thiết bị chưa tin cậy phải xác thực OTP qua email."
+        },
+        {
+          "code": "BR03",
+          "text": "OTP gồm 6 chữ số, hiệu lực 10 phút; nhập sai 5 lần thì mã bị khoá, phải đăng nhập lại để nhận mã mới."
+        },
+        {
+          "code": "BR04",
+          "text": "Tài khoản bị khoá, bị xoá hoặc chưa xác thực email không được cấp token."
+        },
+        {
+          "code": "BR05",
+          "text": "Đổi mật khẩu, khoá tài khoản hoặc đổi vai trò làm mọi phiên cũ hết hiệu lực (tăng tokenVersion)."
+        },
+        {
+          "code": "BR06",
+          "text": "Tài khoản Quản trị viên và tài khoản khởi tạo không có hộp thư không yêu cầu OTP thiết bị."
+        }
+      ],
+      "nonFunctional": [
+        {
+          "code": "NFR01",
+          "text": "Xác thực OTP thiết bị mới giới hạn 5 lần / 15 phút / IP."
+        },
+        {
+          "code": "NFR02",
+          "text": "Mọi trao đổi qua HTTPS; token lưu trong SecureStore của thiết bị, không lưu mật khẩu."
+        },
+        {
+          "code": "NFR03",
+          "text": "Thời gian phản hồi đăng nhập dưới 2 giây trong điều kiện mạng bình thường."
+        }
+      ],
+      "includes": [],
+      "extends": [
+        "m_uc_quenmatkhau",
+        "m_uc_xacthucthietbi"
+      ],
+      "screens": [
+        {
+          "id": "sc_login",
+          "name": "Màn hình đăng nhập"
+        },
+        {
+          "id": "sc_login_otp",
+          "name": "Màn hình nhập OTP"
+        }
+      ],
+      "entities": [
+        {
+          "id": "en_user",
+          "name": "User"
+        },
+        {
+          "id": "en_trusted",
+          "name": "TrustedDevice"
+        },
+        {
+          "id": "en_otp",
+          "name": "OtpCode"
+        },
+        {
+          "id": "en_loginsession",
+          "name": "LoginSession"
+        }
+      ],
+      "frequency": "Mỗi lần mở ứng dụng khi chưa có phiên hợp lệ.",
+      "notes": "Quên mật khẩu và Xác thực thiết bị mới (OTP) là use case mở rộng của Đăng nhập."
+    }
+  },
+  "model": [
+    {
+      "id": "m_act_sinhvien",
+      "kind": "uml.actor",
+      "name": "Sinh viên / Giảng viên",
+      "data": {
+        "type": "user",
+        "isBusiness": false,
+        "description": "Người gửi xe có tài khoản UniPark+ (app di động)."
+      }
+    },
+    {
+      "id": "m_uc_dangnhap",
+      "kind": "uml.usecase",
+      "name": "Đăng nhập",
+      "data": {
+        "code": "UC01",
+        "description": "",
+        "rank": "high",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": "dg_spec_dang-nhap"
+      }
+    },
+    {
+      "id": "m_uc_quenmatkhau",
+      "kind": "uml.usecase",
+      "name": "Quên mật khẩu",
+      "data": {
+        "code": "UC02",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    },
+    {
+      "id": "m_uc_xacthucthietbi",
+      "kind": "uml.usecase",
+      "name": "Xác thực thiết bị mới (OTP)",
+      "data": {
+        "code": "UC03",
+        "description": "",
+        "rank": "medium",
+        "status": "approved",
+        "isBusiness": false,
+        "extensionPoints": [],
+        "specDiagramId": null
+      }
+    }
+  ]
+}
