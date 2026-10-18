@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import type { EntityManager } from 'typeorm';
 import {
   BadRequestException,
   ConflictException,
@@ -1669,6 +1670,22 @@ export class VehicleCheckinService {
   async listGates(): Promise<GateResponseDto[]> {
     const gates = await this.vehicleCheckinRepository.findAllGatesWithCameras();
     return gates.map(toGateResponseDto);
+  }
+
+  /** Gọi bởi PaymentService (qua forwardRef) khi xét điều kiện hoàn tiền gói - "gói đã được
+   * dùng để checkout miễn phí lần nào trong khoảng thời gian gói đó còn hiệu lực chưa". */
+  hasUsedActivePackageBetween(
+    userId: number,
+    start: Date,
+    end: Date,
+    manager?: EntityManager,
+  ): Promise<boolean> {
+    return this.vehicleCheckinRepository.existsActivePackageCheckoutBetween(
+      userId,
+      start,
+      end,
+      manager,
+    );
   }
 
   getGateConfig(): GateConfigResponseDto {

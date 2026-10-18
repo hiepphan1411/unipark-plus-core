@@ -17,21 +17,58 @@ export class UserPackageRepository {
     private readonly repository: Repository<UserPackage>,
   ) {}
 
-  /** Còn hiệu lực = có ít nhất 1 bản ghi mà expiresAt còn ở tương lai. */
+  /** Còn hiệu lực = có ít nhất 1 bản ghi mà expiresAt còn ở tương lai VÀ chưa bị hoàn tiền. */
   async existsActiveByUserId(userId: number): Promise<boolean> {
     const count = await this.repository.count({
-      where: { userId, expiresAt: MoreThan(new Date()) },
+      where: { userId, expiresAt: MoreThan(new Date()), refundedAt: IsNull() },
     });
     return count > 0;
   }
 
-  /** Các gói còn hạn, hạn xa nhất đứng đầu - kèm servicePackage để lấy tên gói. */
+  /** Các gói còn hạn (chưa hoàn tiền), hạn xa nhất đứng đầu - kèm servicePackage để lấy tên gói. */
   findActiveByUserId(userId: number): Promise<UserPackage[]> {
     return this.repository.find({
-      where: { userId, expiresAt: MoreThan(new Date()) },
+      where: { userId, expiresAt: MoreThan(new Date()), refundedAt: IsNull() },
       relations: { servicePackage: true },
       order: { expiresAt: 'DESC' },
     });
+  }
+
+  findById(id: number): Promise<UserPackage | null> {
+    return this.repository.findOne({
+      where: { id },
+      relations: { servicePackage: true },
+    });
+  }
+
+  /** Lần mua mới nhất, kể cả đã hoàn; dùng để xét điều kiện hoàn tiền. */
+  findLatestByUserId(
+    userId: number,
+    manager?: EntityManager,
+  ): Promise<UserPackage | null> {
+    return (manager?.getRepository(UserPackage) ?? this.repository).findOne({
+      where: { userId },
+      order: { purchasedAt: 'DESC' },
+    });
+  }
+
+  // Khóa riêng user_packages, tránh khóa phía nullable của JOIN với servicePackage.
+  lockById(
+    manager: EntityManager,
+    id: number,
+    userId: number,
+  ): Promise<UserPackage | null> {
+    return manager.findOne(UserPackage, {
+      where: { id, userId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  saveWithManager(
+    manager: EntityManager,
+    userPackage: UserPackage,
+  ): Promise<UserPackage> {
+    return manager.save(UserPackage, userPackage);
   }
 
   /** Lịch sử mua gói của 1 user, mới nhất trước - dùng cho trang test luồng của dev. */
@@ -45,7 +82,7 @@ export class UserPackageRepository {
   }
 
   /**
-   * Gói có hạn xa nhất của user (kể cả đã hết) - gọi trong transaction mua gói để tính mốc nối
+   * Gói chưa hoàn có hạn xa nhất (kể cả đã hết) - dùng để tính mốc nối
    * tiếp. Transaction đó đã khoá dòng ví của user nên 2 lần mua đồng thời không đọc trùng.
    */
   findLatestWithManager(
@@ -53,7 +90,7 @@ export class UserPackageRepository {
     userId: number,
   ): Promise<UserPackage | null> {
     return manager.findOne(UserPackage, {
-      where: { userId },
+      where: { userId, refundedAt: IsNull() },
       order: { expiresAt: 'DESC' },
     });
   }
@@ -72,7 +109,7 @@ export class UserPackageRepository {
     autoRenew: boolean,
   ): Promise<number> {
     const result = await this.repository.update(
-      { userId, expiresAt: MoreThan(new Date()) },
+      { userId, expiresAt: MoreThan(new Date()), refundedAt: IsNull() },
       { autoRenew },
     );
     return result.affected ?? 0;
@@ -87,6 +124,7 @@ export class UserPackageRepository {
       where: {
         autoRenew: true,
         autoRenewHandledAt: IsNull(),
+        refundedAt: IsNull(),
         expiresAt: Between(since, until),
       },
       order: { expiresAt: 'DESC' },

@@ -32,6 +32,11 @@ import {
   PaginatedTransactionsResponseDto,
   TransactionResponseDto,
 } from '../dto/transaction-response.dto';
+import {
+  PackageRefundEligibilityResponseDto,
+  PackageRefundRequestResponseDto,
+  RequestPackageRefundDto,
+} from '../dto/package-refund.dto';
 import { Public } from '../../../common/decorators/public.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
@@ -326,5 +331,96 @@ export class PaymentController {
       user.userId,
       dto.referenceCode,
     );
+  }
+
+  // ============================================================
+  // Hoàn tiền gói dịch vụ
+  // ============================================================
+
+  @ApiBearerAuth('access-token')
+  @Get('packages/:userPackageId/refund-eligibility')
+  @ApiOperation({
+    summary: 'Kiểm tra điều kiện hoàn tiền một gói đã mua',
+    description:
+      'Gói phải là gói MỚI NHẤT đã mua, chưa bị hoàn, còn trong khung ' +
+      'giờ cho phép (PACKAGE_REFUND_WINDOW_HOURS), và nếu đã dùng thì phải bật ' +
+      'PACKAGE_REFUND_ALLOW_IF_USED mới cho hoàn. Gọi trước khi hiện nút "Yêu cầu hoàn tiền".',
+  })
+  @ApiParam({
+    name: 'userPackageId',
+    example: 10,
+    description: 'ID bản ghi user_packages.',
+  })
+  @ApiOkResponse({
+    description: 'Kết quả kiểm tra điều kiện.',
+    type: PackageRefundEligibilityResponseDto,
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  @ApiNotFoundResponse({
+    description: 'Không tìm thấy gói này của user đang đăng nhập.',
+  })
+  checkPackageRefundEligibility(
+    @CurrentUser() user: RequestUser,
+    @Param('userPackageId', ParseIntPipe) userPackageId: number,
+  ) {
+    return this.paymentService.checkPackageRefundEligibility(
+      user.userId,
+      userPackageId,
+    );
+  }
+
+  @ApiBearerAuth('access-token')
+  @Post('packages/:userPackageId/refund-request')
+  @ApiOperation({
+    summary: 'Gửi yêu cầu hoàn tiền gói đã mua',
+    description:
+      'Chỉ hoàn vào ví UniPark+ của chính người mua, xử lý ngay trong một transaction: ' +
+      'cộng ví, ghi giao dịch REFUND và vô hiệu gói. Không tạo QR hoặc chuyển tiền ngân hàng.',
+  })
+  @ApiParam({
+    name: 'userPackageId',
+    example: 10,
+    description: 'ID bản ghi user_packages.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo/xử lý yêu cầu hoàn tiền thành công.',
+    type: PackageRefundRequestResponseDto,
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  @ApiNotFoundResponse({
+    description: 'Không tìm thấy gói của người dùng hoặc ví tương ứng.',
+  })
+  @ApiResponse({ status: 400, description: 'refundMethod phải là WALLET.' })
+  @ApiResponse({
+    status: 422,
+    description:
+      'Gói không đủ điều kiện hoàn tiền (hết hạn/đã dùng/không phải gói mới nhất...).',
+  })
+  requestPackageRefund(
+    @CurrentUser() user: RequestUser,
+    @Param('userPackageId', ParseIntPipe) userPackageId: number,
+    @Body() dto: RequestPackageRefundDto,
+  ) {
+    return this.paymentService.requestPackageRefund(
+      user.userId,
+      userPackageId,
+      dto,
+    );
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get('refund-requests/mine')
+  @ApiOperation({
+    summary: 'Lịch sử yêu cầu hoàn tiền gói của tôi',
+    description: 'Lịch sử các lần hoàn vào ví thành công (COMPLETED).',
+  })
+  @ApiOkResponse({
+    description: 'Danh sách yêu cầu hoàn tiền.',
+    type: [PackageRefundRequestResponseDto],
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  listMyRefundRequests(@CurrentUser() user: RequestUser) {
+    return this.paymentService.listMyRefundRequests(user.userId);
   }
 }

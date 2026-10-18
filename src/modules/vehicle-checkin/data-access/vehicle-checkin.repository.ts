@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { Between, EntityManager, In, Repository } from 'typeorm';
 import { Vehicle } from './vehicle.entity';
 import { ParkingSession } from './parking-session.entity';
 import { RfidCard } from './rfid-card.entity';
 import { CameraConfig } from './camera-config.entity';
 import { Gate } from './gate.entity';
-import { CheckinStatus, CameraType } from '../util/vehicle-checkin.constants';
+import {
+  CheckinStatus,
+  CameraType,
+  CheckoutPaymentMethod,
+} from '../util/vehicle-checkin.constants';
 
 @Injectable()
 export class VehicleCheckinRepository {
@@ -188,6 +192,27 @@ export class VehicleCheckinRepository {
 
   saveCameraConfig(camera: CameraConfig): Promise<CameraConfig> {
     return this.cameraConfigRepository.save(camera);
+  }
+
+  /** Có ÍT NHẤT 1 phiên của user đã checkout miễn phí nhờ gói tháng (ACTIVE_PACKAGE) với
+   * exitTime rơi trong khoảng [start, end] hay không - dùng cho PaymentService kiểm tra "gói đã
+   * được dùng chưa" khi xét điều kiện hoàn tiền (xem checkPackageRefundEligibility). */
+  async existsActivePackageCheckoutBetween(
+    userId: number,
+    start: Date,
+    end: Date,
+    manager?: EntityManager,
+  ): Promise<boolean> {
+    const repository =
+      manager?.getRepository(ParkingSession) ?? this.parkingSessionRepository;
+    const count = await repository.count({
+      where: {
+        userId,
+        checkoutPaymentMethod: CheckoutPaymentMethod.ACTIVE_PACKAGE,
+        exitTime: Between(start, end),
+      },
+    });
+    return count > 0;
   }
 
   /** Danh sách gate còn hoạt động kèm camera vào/ra - dùng cho màn hình gộp checkin/checkout. */

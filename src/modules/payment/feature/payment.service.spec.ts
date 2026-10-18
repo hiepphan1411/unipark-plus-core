@@ -1,4 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { PaymentService } from './payment.service';
@@ -6,7 +10,9 @@ import { WalletRepository } from '../data-access/wallet.repository';
 import { TransactionRepository } from '../data-access/transaction.repository';
 import { ServicePackageRepository } from '../data-access/service-package.repository';
 import { UserPackageRepository } from '../data-access/user-package.repository';
+import { PackageRefundRequestRepository } from '../data-access/package-refund-request.repository';
 import { UserPackage } from '../data-access/user-package.entity';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
 import { NotificationService } from '../../notification/feature/notification.service';
 import { NotificationType } from '../../notification/util/notification.constants';
 import { QrCodeService } from './qr-code.service';
@@ -15,7 +21,12 @@ import { VehicleCheckinService } from '../../vehicle-checkin/feature/vehicle-che
 import { Wallet } from '../data-access/wallet.entity';
 import { Transaction } from '../data-access/transaction.entity';
 import { ServicePackage } from '../data-access/service-package.entity';
-import { TransactionStatus, TransactionType } from '../util/payment.constants';
+import {
+  RefundMethod,
+  RefundRequestStatus,
+  TransactionStatus,
+  TransactionType,
+} from '../util/payment.constants';
 import { InsufficientBalanceException } from '../exceptions/insufficient-balance.exception';
 import { SepayWebhookPayloadDto } from '../dto/sepay-webhook-payload.dto';
 
@@ -97,13 +108,26 @@ describe('PaymentService', () => {
       | 'findActiveByUserId'
       | 'findLatestWithManager'
       | 'setAutoRenewForActive'
+      | 'findById'
+      | 'findLatestByUserId'
+      | 'lockById'
+      | 'saveWithManager'
     >
+  >;
+  let packageRefundRequestRepository: jest.Mocked<
+    Pick<PackageRefundRequestRepository, 'findByUserId' | 'saveWithManager'>
+  >;
+  let systemParametersService: jest.Mocked<
+    Pick<SystemParametersService, 'getNumber' | 'getBoolean'>
   >;
   let qrCodeService: jest.Mocked<Pick<QrCodeService, 'generateVietQr'>>;
   let walletGateway: jest.Mocked<Pick<WalletGateway, 'emitWalletUpdate'>>;
   let notificationService: jest.Mocked<Pick<NotificationService, 'send'>>;
   let vehicleCheckinService: jest.Mocked<
-    Pick<VehicleCheckinService, 'confirmSepayPayment'>
+    Pick<
+      VehicleCheckinService,
+      'confirmSepayPayment' | 'hasUsedActivePackageBetween'
+    >
   >;
   let configService: Pick<ConfigService, 'get' | 'getOrThrow'>;
 
@@ -113,7 +137,7 @@ describe('PaymentService', () => {
     commitTransaction: jest.fn().mockResolvedValue(undefined),
     rollbackTransaction: jest.fn().mockResolvedValue(undefined),
     release: jest.fn().mockResolvedValue(undefined),
-    manager: {},
+    manager: { findOneBy: jest.fn() },
   };
 
   beforeEach(() => {
@@ -142,10 +166,25 @@ describe('PaymentService', () => {
       findActiveByUserId: jest.fn(),
       findLatestWithManager: jest.fn(),
       setAutoRenewForActive: jest.fn(),
+      findById: jest.fn(),
+      findLatestByUserId: jest.fn(),
+      lockById: jest.fn(),
+      saveWithManager: jest.fn(),
+    };
+    packageRefundRequestRepository = {
+      findByUserId: jest.fn(),
+      saveWithManager: jest.fn((_manager, request) => Promise.resolve(request)),
+    };
+    systemParametersService = {
+      getNumber: jest.fn().mockResolvedValue(48),
+      getBoolean: jest.fn().mockResolvedValue(false),
     };
     qrCodeService = { generateVietQr: jest.fn() };
     walletGateway = { emitWalletUpdate: jest.fn() };
-    vehicleCheckinService = { confirmSepayPayment: jest.fn() };
+    vehicleCheckinService = {
+      confirmSepayPayment: jest.fn(),
+      hasUsedActivePackageBetween: jest.fn().mockResolvedValue(false),
+    };
     notificationService = { send: jest.fn().mockResolvedValue(undefined) };
     configService = {
       get: jest.fn(),
@@ -162,9 +201,11 @@ describe('PaymentService', () => {
       transactionRepository as unknown as TransactionRepository,
       servicePackageRepository as unknown as ServicePackageRepository,
       userPackageRepository as unknown as UserPackageRepository,
+      packageRefundRequestRepository as unknown as PackageRefundRequestRepository,
       qrCodeService as unknown as QrCodeService,
       walletGateway as unknown as WalletGateway,
       configService as ConfigService,
+      systemParametersService as unknown as SystemParametersService,
       vehicleCheckinService as unknown as VehicleCheckinService,
       notificationService as unknown as NotificationService,
     );
@@ -721,6 +762,265 @@ describe('PaymentService', () => {
 
       expect(wallet.balance).toBe('70000.00'); // không cộng thêm lần nữa
       expect(walletRepository.save).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('hoàn tiền gói vào ví', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const HOUR_MS = 60 * 60 * 1000;
+    const input = { refundMethod: RefundMethod.WALLET };
+
+    const buildUserPackage = (overrides: Partial<UserPackage> = {}) =>
+      Object.assign(new UserPackage(), {
+        id: 10,
+        userId: 42,
+        packageId: 1,
+        purchasedAt: new Date(Date.now() - HOUR_MS),
+        startsAt: new Date(Date.now() - HOUR_MS),
+        expiresAt: new Date(Date.now() + 30 * DAY_MS),
+        refundedAt: null,
+        autoRenew: true,
+        servicePackage: Object.assign(new ServicePackage(), {
+          id: 1,
+          name: 'Gói tháng',
+          price: '50000.00',
+        }),
+        ...overrides,
+      });
+
+    function arrange(userPackage = buildUserPackage()) {
+      const wallet = buildWallet({ balance: '10000.00' });
+      userPackageRepository.findById.mockResolvedValue(userPackage);
+      userPackageRepository.lockById.mockResolvedValue(userPackage);
+      userPackageRepository.findLatestByUserId.mockResolvedValue(userPackage);
+      userPackageRepository.saveWithManager.mockImplementation((_manager, p) =>
+        Promise.resolve(p),
+      );
+      walletRepository.lockByUserId.mockResolvedValue(wallet);
+      walletRepository.save.mockImplementation((_manager, w) =>
+        Promise.resolve(w),
+      );
+      transactionRepository.createWithManager.mockImplementation(
+        (_manager, data) => Promise.resolve(buildTransaction(data)),
+      );
+      fakeQueryRunner.manager.findOneBy.mockResolvedValue(
+        userPackage.servicePackage,
+      );
+      return { userPackage, wallet };
+    }
+
+    it('gói không tồn tại hoặc thuộc user khác -> 404', async () => {
+      userPackageRepository.findById.mockResolvedValue(null);
+      await expect(
+        service.checkPackageRefundEligibility(42, 10),
+      ).rejects.toThrow(NotFoundException);
+      userPackageRepository.findById.mockResolvedValue(
+        buildUserPackage({ userId: 99 }),
+      );
+      await expect(
+        service.checkPackageRefundEligibility(42, 10),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('quá 48 giờ -> không đủ điều kiện', async () => {
+      arrange(
+        buildUserPackage({ purchasedAt: new Date(Date.now() - 49 * HOUR_MS) }),
+      );
+      await expect(
+        service.checkPackageRefundEligibility(42, 10),
+      ).resolves.toMatchObject({
+        eligible: false,
+        reason: 'Đã quá thời hạn cho phép hoàn tiền gói này',
+      });
+    });
+
+    it('gói đã dùng bị chặn theo cấu hình', async () => {
+      arrange();
+      vehicleCheckinService.hasUsedActivePackageBetween.mockResolvedValue(true);
+      await expect(
+        service.checkPackageRefundEligibility(42, 10),
+      ).resolves.toMatchObject({
+        eligible: false,
+        reason: 'Gói này đã được sử dụng nên không thể hoàn tiền',
+      });
+    });
+
+    it('config cho phép gói đã dùng -> không cần kiểm tra checkout', async () => {
+      arrange();
+      systemParametersService.getBoolean.mockResolvedValue(true);
+      await expect(
+        service.checkPackageRefundEligibility(42, 10),
+      ).resolves.toMatchObject({ eligible: true });
+      expect(
+        vehicleCheckinService.hasUsedActivePackageBetween,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('chỉ lần mua mới nhất được hoàn', async () => {
+      arrange();
+      userPackageRepository.findLatestByUserId.mockResolvedValue(
+        buildUserPackage({ id: 11 }),
+      );
+      await expect(
+        service.checkPackageRefundEligibility(42, 10),
+      ).resolves.toMatchObject({
+        eligible: false,
+        reason:
+          'Chỉ gói mới nhất bạn đã mua mới được hoàn tiền (đã có gói khác mua sau gói này)',
+      });
+    });
+
+    it('trả số tiền và hạn cho gói hợp lệ', async () => {
+      const { userPackage } = arrange();
+      await expect(
+        service.checkPackageRefundEligibility(42, 10),
+      ).resolves.toEqual({
+        eligible: true,
+        reason: undefined,
+        amount: 50000,
+        deadline: new Date(userPackage.purchasedAt.getTime() + 48 * HOUR_MS),
+      });
+    });
+
+    it('cộng đúng ví, ghi REFUND, tắt gia hạn và vô hiệu gói trong cùng transaction', async () => {
+      const { userPackage, wallet } = arrange();
+      const result = await service.requestPackageRefund(42, 10, input);
+      expect(wallet.balance).toBe('60000.00');
+      expect(result).toMatchObject({
+        userId: 42,
+        userPackageId: 10,
+        amount: 50000,
+        refundMethod: RefundMethod.WALLET,
+        status: RefundRequestStatus.COMPLETED,
+      });
+      expect(userPackage.refundedAt).toBeInstanceOf(Date);
+      expect(userPackage.autoRenew).toBe(false);
+      expect(walletRepository.lockByUserId).toHaveBeenCalledWith(
+        fakeQueryRunner.manager,
+        42,
+      );
+      expect(userPackageRepository.lockById).toHaveBeenCalledWith(
+        fakeQueryRunner.manager,
+        10,
+        42,
+      );
+      expect(
+        walletRepository.lockByUserId.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        userPackageRepository.lockById.mock.invocationCallOrder[0],
+      );
+      expect(userPackageRepository.findLatestByUserId).toHaveBeenCalledWith(
+        42,
+        fakeQueryRunner.manager,
+      );
+      expect(
+        vehicleCheckinService.hasUsedActivePackageBetween,
+      ).toHaveBeenCalledWith(
+        42,
+        userPackage.startsAt,
+        userPackage.expiresAt,
+        fakeQueryRunner.manager,
+      );
+      expect(transactionRepository.createWithManager).toHaveBeenCalledWith(
+        fakeQueryRunner.manager,
+        expect.objectContaining({
+          userId: 42,
+          walletId: wallet.id,
+          type: TransactionType.REFUND,
+          status: TransactionStatus.SUCCESS,
+          method: 'wallet',
+          amount: '50000.00',
+          referenceCode: null,
+        }),
+      );
+      expect(userPackageRepository.saveWithManager).toHaveBeenCalledWith(
+        fakeQueryRunner.manager,
+        userPackage,
+      );
+      expect(
+        packageRefundRequestRepository.saveWithManager,
+      ).toHaveBeenCalledWith(
+        fakeQueryRunner.manager,
+        expect.objectContaining({ transactionId: expect.any(Number) }),
+      );
+      expect(
+        fakeQueryRunner.commitTransaction.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        walletGateway.emitWalletUpdate.mock.invocationCallOrder[0],
+      );
+      expect(qrCodeService.generateVietQr).not.toHaveBeenCalled();
+    });
+
+    it.each(['SEPAY_BANK_TRANSFER', 'LINKED_BANK_ACCOUNT'])(
+      'từ chối phương thức %s',
+      async (method) => {
+        await expect(
+          service.requestPackageRefund(42, 10, {
+            refundMethod: method as RefundMethod,
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(walletRepository.lockByUserId).not.toHaveBeenCalled();
+        expect(
+          packageRefundRequestRepository.saveWithManager,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('không nhận gói của người khác sau khi khóa', async () => {
+      arrange();
+      userPackageRepository.lockById.mockResolvedValue(null);
+      await expect(service.requestPackageRefund(42, 10, input)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(walletRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('request lặp không cộng tiền lần hai', async () => {
+      const { wallet } = arrange();
+      await service.requestPackageRefund(42, 10, input);
+      await expect(service.requestPackageRefund(42, 10, input)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+      expect(wallet.balance).toBe('60000.00');
+      expect(transactionRepository.createWithManager).toHaveBeenCalledTimes(1);
+    });
+
+    it('kiểm tra lại hạn trong transaction, không ghi tiền nếu hết hạn', async () => {
+      arrange(
+        buildUserPackage({ purchasedAt: new Date(Date.now() - 49 * HOUR_MS) }),
+      );
+      await expect(service.requestPackageRefund(42, 10, input)).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+      expect(walletRepository.save).not.toHaveBeenCalled();
+      expect(fakeQueryRunner.rollbackTransaction).toHaveBeenCalled();
+    });
+
+    it('lưu lịch sử lỗi -> rollback, không commit hoặc phát socket', async () => {
+      arrange();
+      packageRefundRequestRepository.saveWithManager.mockRejectedValueOnce(
+        new Error('save failed'),
+      );
+      await expect(service.requestPackageRefund(42, 10, input)).rejects.toThrow(
+        'save failed',
+      );
+      expect(fakeQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(fakeQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(walletGateway.emitWalletUpdate).not.toHaveBeenCalled();
+    });
+
+    it('socket lỗi sau commit không làm request hoàn tiền thất bại', async () => {
+      arrange();
+      walletGateway.emitWalletUpdate.mockImplementationOnce(() => {
+        throw new Error('socket failed');
+      });
+      await expect(
+        service.requestPackageRefund(42, 10, input),
+      ).resolves.toMatchObject({
+        status: RefundRequestStatus.COMPLETED,
+      });
+      expect(fakeQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+      expect(fakeQueryRunner.rollbackTransaction).not.toHaveBeenCalled();
     });
   });
 });

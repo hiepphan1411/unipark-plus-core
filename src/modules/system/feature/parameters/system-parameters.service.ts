@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
+import { EntityManager, QueryFailedError } from 'typeorm';
 import { SystemParameterEntity } from '../../data-access/system-parameter.entity';
 import {
   SystemParameterFilter,
@@ -23,6 +23,7 @@ const AUDIT_CONTEXT = 'SystemParameters';
 const PARAMETER_NOT_FOUND = 'System parameter not found';
 const PARAMETER_TAG_TAKEN = 'System parameter tag already exists';
 const PARAMETER_TAG_INVALID = 'System parameter tag is invalid';
+const VALUE_CACHE_TTL_MS = 30_000;
 
 function cleanNullable(value: string | undefined): string | null | undefined {
   if (value === undefined) return undefined;
@@ -48,18 +49,71 @@ function isSecret(dataType: string): boolean {
 
 function isUniqueViolation(error: unknown): boolean {
   if (!(error instanceof QueryFailedError)) return false;
-  const driverError = (error as QueryFailedError & {
-    driverError?: { code?: string };
-  }).driverError;
+  const driverError = (
+    error as QueryFailedError & {
+      driverError?: { code?: string };
+    }
+  ).driverError;
   return driverError?.code === '23505';
 }
 
 @Injectable()
 export class SystemParametersService {
+  private valueCache: { values: Map<string, string>; at: number } | null = null;
+
   constructor(
     private readonly repository: SystemParameterRepository,
     private readonly systemService: SystemService,
   ) {}
+
+  /**
+   * Đọc giá trị thô (tag -> value) cho nghiệp vụ dùng lúc runtime (vd PaymentService đọc khung
+   * giờ hoàn tiền) - cache ngắn vì các tag này hiếm khi đổi, mô phỏng đúng cách
+   * SystemSettingsService.getNumber() đang làm cho bảng system_settings (khác bảng, cùng ý
+   * tưởng). Chỉ đọc parameter CHƯA xoá mềm, giống `findAll`/`findByTag`.
+   */
+  private async loadValues(
+    manager?: EntityManager,
+  ): Promise<Map<string, string>> {
+    if (
+      this.valueCache &&
+      Date.now() - this.valueCache.at < VALUE_CACHE_TTL_MS
+    ) {
+      return this.valueCache.values;
+    }
+    // Refund đang giữ khóa ví: dùng cùng connection để không chờ thêm connection từ pool.
+    const rows = manager
+      ? await manager.find(SystemParameterEntity, {
+          where: { isDeleted: false },
+        })
+      : await this.repository.findAll({});
+    const values = new Map(rows.map((row) => [row.tag, row.value]));
+    this.valueCache = { values, at: Date.now() };
+    return values;
+  }
+
+  /** Đọc 1 tham số dạng số - trả `fallback` nếu tag chưa seed/chưa tồn tại thay vì NaN. */
+  async getNumber(
+    tag: string,
+    fallback = 0,
+    manager?: EntityManager,
+  ): Promise<number> {
+    const values = await this.loadValues(manager);
+    const raw = values.get(normalizeTag(tag));
+    const parsed = raw != null ? Number(raw) : NaN;
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
+  /** Đọc 1 tham số dạng boolean - chuỗi `'true'` (không phân biệt hoa thường) mới tính là true. */
+  async getBoolean(
+    tag: string,
+    fallback = false,
+    manager?: EntityManager,
+  ): Promise<boolean> {
+    const values = await this.loadValues(manager);
+    const raw = values.get(normalizeTag(tag));
+    return raw != null ? raw.trim().toLowerCase() === 'true' : fallback;
+  }
 
   async list(filter: SystemParameterFilter): Promise<SystemParameterDto[]> {
     const rows = await this.repository.findAll(filter);
@@ -104,6 +158,7 @@ export class SystemParametersService {
 
     try {
       const saved = await this.repository.save(parameter);
+      this.valueCache = null;
       await this.record(actorId, `created parameter ${saved.tag}`);
       return this.toDto(saved);
     } catch (error) {
@@ -139,10 +194,7 @@ export class SystemParametersService {
     }
 
     const nextIsSecret = isSecret(parameter.dataType);
-    if (
-      dto.value !== undefined &&
-      !(nextIsSecret && dto.value.trim() === '')
-    ) {
+    if (dto.value !== undefined && !(nextIsSecret && dto.value.trim() === '')) {
       parameter.value = dto.value;
     }
     if (
@@ -166,6 +218,7 @@ export class SystemParametersService {
 
     try {
       const saved = await this.repository.save(parameter);
+      this.valueCache = null;
       await this.record(actorId, `updated parameter ${saved.tag}`);
       return this.toDto(saved);
     } catch (error) {

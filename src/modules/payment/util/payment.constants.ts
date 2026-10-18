@@ -38,6 +38,20 @@ export enum PaymentMethod {
   BANK_TRANSFER = 'bank_transfer',
 }
 
+// Hoàn tiền gói chỉ được ghi có vào ví UniPark+ của chính người mua.
+export enum RefundMethod {
+  WALLET = 'WALLET',
+}
+
+export enum RefundRequestStatus {
+  COMPLETED = 'COMPLETED',
+}
+
+// Tag trong bảng system_parameters điều khiển tính năng hoàn tiền gói (xem migration
+// SeedPackageRefundParameters).
+export const PACKAGE_REFUND_WINDOW_HOURS_TAG = 'PACKAGE_REFUND_WINDOW_HOURS';
+export const PACKAGE_REFUND_ALLOW_IF_USED_TAG = 'PACKAGE_REFUND_ALLOW_IF_USED';
+
 export enum PaymentErrorMessage {
   INSUFFICIENT_BALANCE = 'Số dư ví không đủ để thực hiện giao dịch',
   INVALID_TOPUP_AMOUNT = 'Số tiền nạp phải lớn hơn 0',
@@ -47,6 +61,11 @@ export enum PaymentErrorMessage {
   WALLET_NOT_FOUND = 'Không tìm thấy ví',
   TRANSACTION_NOT_FOUND = 'Không tìm thấy giao dịch nạp tiền tương ứng',
   SIMULATION_NOT_ALLOWED = 'Luồng giả lập webhook chỉ khả dụng ngoài môi trường production',
+  USER_PACKAGE_NOT_FOUND = 'Không tìm thấy gói đã mua tương ứng',
+  PACKAGE_ALREADY_REFUNDED = 'Gói này đã được hoàn tiền trước đó',
+  PACKAGE_REFUND_NOT_LATEST = 'Chỉ gói mới nhất bạn đã mua mới được hoàn tiền (đã có gói khác mua sau gói này)',
+  PACKAGE_REFUND_WINDOW_EXPIRED = 'Đã quá thời hạn cho phép hoàn tiền gói này',
+  PACKAGE_REFUND_ALREADY_USED = 'Gói này đã được sử dụng nên không thể hoàn tiền',
 }
 
 export const MIN_TOPUP_AMOUNT = 10_000;

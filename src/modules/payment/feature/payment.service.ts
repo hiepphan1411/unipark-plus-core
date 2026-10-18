@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   forwardRef,
   Inject,
@@ -16,10 +17,12 @@ import { WalletRepository } from '../data-access/wallet.repository';
 import { TransactionRepository } from '../data-access/transaction.repository';
 import { ServicePackageRepository } from '../data-access/service-package.repository';
 import { UserPackageRepository } from '../data-access/user-package.repository';
+import { PackageRefundRequestRepository } from '../data-access/package-refund-request.repository';
 import { Wallet } from '../data-access/wallet.entity';
 import { Transaction } from '../data-access/transaction.entity';
 import { ServicePackage } from '../data-access/service-package.entity';
 import { UserPackage } from '../data-access/user-package.entity';
+import { PackageRefundRequest } from '../data-access/package-refund-request.entity';
 import {
   isPackageForRole,
   PAYMENT_MODULE_NAME,
@@ -27,6 +30,10 @@ import {
   PaymentErrorMessage,
   TransactionStatus,
   TransactionType,
+  RefundMethod,
+  RefundRequestStatus,
+  PACKAGE_REFUND_WINDOW_HOURS_TAG,
+  PACKAGE_REFUND_ALLOW_IF_USED_TAG,
 } from '../util/payment.constants';
 import {
   extractReferenceCode,
@@ -37,8 +44,15 @@ import {
   toServicePackageResponseDto,
   toTransactionResponseDto,
   toWalletResponseDto,
+  toPackageRefundRequestResponseDto,
 } from '../util/payment.mapper';
 import { TopupDto, TopupResponseDto } from '../dto/topup.dto';
+import {
+  PackageRefundEligibilityResponseDto,
+  PackageRefundRequestResponseDto,
+  RequestPackageRefundDto,
+} from '../dto/package-refund.dto';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
 import { SepayWebhookPayloadDto } from '../dto/sepay-webhook-payload.dto';
 import { WalletResponseDto } from '../dto/wallet-response.dto';
 import { ServicePackageResponseDto } from '../dto/service-package-response.dto';
@@ -76,9 +90,11 @@ export class PaymentService {
     private readonly transactionRepository: TransactionRepository,
     private readonly servicePackageRepository: ServicePackageRepository,
     private readonly userPackageRepository: UserPackageRepository,
+    private readonly packageRefundRequestRepository: PackageRefundRequestRepository,
     private readonly qrCodeService: QrCodeService,
     private readonly walletGateway: WalletGateway,
     private readonly configService: ConfigService,
+    private readonly systemParametersService: SystemParametersService,
     // VehicleCheckinModule đã import PaymentModule (cần PaymentService để trừ ví/kiểm tra
     // gói) - chiều ngược lại này (PaymentService cần gọi confirmSepayPayment khi webhook khớp
     // mã của 1 phiên gửi xe) tạo circular dependency thật sự, phải dùng forwardRef.
@@ -466,6 +482,191 @@ export class PaymentService {
       throw new NotFoundException(PaymentErrorMessage.NO_ACTIVE_PACKAGE);
     }
     return active;
+  }
+
+  // ============================================================
+  // Hoàn tiền gói vào ví. Chính sách đọc từ system_parameters (cache 30s).
+  // ============================================================
+
+  async checkPackageRefundEligibility(
+    userId: number,
+    userPackageId: number,
+  ): Promise<PackageRefundEligibilityResponseDto> {
+    const userPackage =
+      await this.userPackageRepository.findById(userPackageId);
+    if (!userPackage || userPackage.userId !== userId) {
+      throw new NotFoundException(PaymentErrorMessage.USER_PACKAGE_NOT_FOUND);
+    }
+
+    const deadline = await this.resolveRefundDeadline(userPackage);
+    const amount = Number(userPackage.servicePackage?.price ?? 0);
+    const reason = await this.resolveRefundIneligibilityReason(
+      userId,
+      userPackage,
+      deadline,
+    );
+    return { eligible: !reason, reason, amount, deadline };
+  }
+
+  async requestPackageRefund(
+    userId: number,
+    userPackageId: number,
+    dto: RequestPackageRefundDto,
+  ): Promise<PackageRefundRequestResponseDto> {
+    if (dto.refundMethod !== RefundMethod.WALLET) {
+      throw new BadRequestException('Chỉ hỗ trợ hoàn tiền vào ví UniPark+');
+    }
+
+    const { wallet, transaction, refund } = await this.withTransaction(
+      async (manager) => {
+        // Cùng thứ tự khóa với mua gói: ví trước, gói sau.
+        const wallet = await this.walletRepository.lockByUserId(
+          manager,
+          userId,
+        );
+        if (!wallet) {
+          throw new NotFoundException(PaymentErrorMessage.WALLET_NOT_FOUND);
+        }
+        const userPackage = await this.userPackageRepository.lockById(
+          manager,
+          userPackageId,
+          userId,
+        );
+        if (!userPackage) {
+          throw new NotFoundException(
+            PaymentErrorMessage.USER_PACKAGE_NOT_FOUND,
+          );
+        }
+        const servicePackage = await manager.findOneBy(ServicePackage, {
+          id: userPackage.packageId,
+        });
+        if (!servicePackage) {
+          throw new NotFoundException(PaymentErrorMessage.PACKAGE_NOT_FOUND);
+        }
+        userPackage.servicePackage = servicePackage;
+
+        const deadline = await this.resolveRefundDeadline(userPackage, manager);
+        const reason = await this.resolveRefundIneligibilityReason(
+          userId,
+          userPackage,
+          deadline,
+          manager,
+        );
+        if (reason) {
+          throw new UnprocessableEntityException(reason);
+        }
+
+        const amount = new Decimal(servicePackage.price);
+        wallet.balance = new Decimal(wallet.balance).plus(amount).toFixed(2);
+        const savedWallet = await this.walletRepository.save(manager, wallet);
+        const transaction = await this.transactionRepository.createWithManager(
+          manager,
+          {
+            walletId: wallet.id,
+            userId,
+            amount: amount.toFixed(2),
+            type: TransactionType.REFUND,
+            status: TransactionStatus.SUCCESS,
+            referenceCode: null,
+            method: PaymentMethod.WALLET,
+          },
+        );
+
+        const processedAt = new Date();
+        userPackage.refundedAt = processedAt;
+        userPackage.autoRenew = false;
+        await this.userPackageRepository.saveWithManager(manager, userPackage);
+        const request = Object.assign(new PackageRefundRequest(), {
+          userPackageId: userPackage.id,
+          userId,
+          amount: amount.toFixed(2),
+          refundMethod: RefundMethod.WALLET,
+          status: RefundRequestStatus.COMPLETED,
+          transactionId: transaction.id,
+          processedAt,
+        });
+        const refund =
+          await this.packageRefundRequestRepository.saveWithManager(
+            manager,
+            request,
+          );
+        refund.userPackage = userPackage;
+        return { wallet: savedWallet, transaction, refund };
+      },
+    );
+
+    // Tiền đã commit: sự cố socket không được biến lần hoàn thành công thành lỗi để client thử lại.
+    try {
+      this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
+    } catch (error) {
+      this.logger.warn('Không phát được cập nhật ví sau khi hoàn tiền', error);
+    }
+    return toPackageRefundRequestResponseDto(refund);
+  }
+
+  listMyRefundRequests(
+    userId: number,
+  ): Promise<PackageRefundRequestResponseDto[]> {
+    return this.packageRefundRequestRepository
+      .findByUserId(userId)
+      .then((rows) => rows.map(toPackageRefundRequestResponseDto));
+  }
+
+  private async resolveRefundDeadline(
+    userPackage: UserPackage,
+    manager?: EntityManager,
+  ): Promise<Date> {
+    const windowHours = await this.systemParametersService.getNumber(
+      PACKAGE_REFUND_WINDOW_HOURS_TAG,
+      48,
+      manager,
+    );
+    return new Date(
+      userPackage.purchasedAt.getTime() + windowHours * 60 * 60 * 1000,
+    );
+  }
+
+  /** undefined = đủ điều kiện hoàn tiền; ngược lại trả đúng lý do không đủ điều kiện. */
+  private async resolveRefundIneligibilityReason(
+    userId: number,
+    userPackage: UserPackage,
+    deadline: Date,
+    manager?: EntityManager,
+  ): Promise<string | undefined> {
+    if (userPackage.refundedAt) {
+      return PaymentErrorMessage.PACKAGE_ALREADY_REFUNDED;
+    }
+    const latest = await this.userPackageRepository.findLatestByUserId(
+      userId,
+      manager,
+    );
+    if (latest && latest.id !== userPackage.id) {
+      return PaymentErrorMessage.PACKAGE_REFUND_NOT_LATEST;
+    }
+
+    if (new Date() > deadline) {
+      return PaymentErrorMessage.PACKAGE_REFUND_WINDOW_EXPIRED;
+    }
+
+    const allowIfUsed = await this.systemParametersService.getBoolean(
+      PACKAGE_REFUND_ALLOW_IF_USED_TAG,
+      false,
+      manager,
+    );
+    if (!allowIfUsed) {
+      const windowStart = userPackage.startsAt ?? userPackage.purchasedAt;
+      const used = await this.vehicleCheckinService.hasUsedActivePackageBetween(
+        userId,
+        windowStart,
+        userPackage.expiresAt,
+        manager,
+      );
+      if (used) {
+        return PaymentErrorMessage.PACKAGE_REFUND_ALREADY_USED;
+      }
+    }
+
+    return undefined;
   }
 
   /**

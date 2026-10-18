@@ -2,6 +2,14 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class ActivePackageResponseDto {
   @ApiProperty({
+    example: 10,
+    description:
+      'ID bản ghi user_packages (gói ĐÃ MUA) - dùng cho các endpoint hoàn tiền ' +
+      '(/payment/packages/:userPackageId/refund-*), KHÔNG phải packageId bên dưới.',
+  })
+  userPackageId!: number;
+
+  @ApiProperty({
     example: 1,
     description: 'ID gói dịch vụ (service_packages).',
   })

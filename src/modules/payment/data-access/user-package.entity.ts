@@ -46,6 +46,10 @@ export class UserPackage {
   })
   autoRenewHandledAt!: Date | null;
 
+  /** Gói hết hiệu lực khi hoàn vào ví thành công, được ghi cùng transaction với tiền hoàn. */
+  @Column({ name: 'refunded_at', type: 'timestamptz', nullable: true })
+  refundedAt!: Date | null;
+
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user?: User;

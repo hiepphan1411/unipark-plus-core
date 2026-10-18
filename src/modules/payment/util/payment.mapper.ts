@@ -7,6 +7,8 @@ import { Wallet } from '../data-access/wallet.entity';
 import { ServicePackageResponseDto } from '../dto/service-package-response.dto';
 import { TransactionResponseDto } from '../dto/transaction-response.dto';
 import { WalletResponseDto } from '../dto/wallet-response.dto';
+import { PackageRefundRequest } from '../data-access/package-refund-request.entity';
+import { PackageRefundRequestResponseDto } from '../dto/package-refund.dto';
 
 export function toTransactionResponseDto(
   transaction: Transaction,
@@ -64,6 +66,7 @@ export function toActivePackageResponseDto(
     Math.ceil((latest.expiresAt.getTime() - now.getTime()) / MS_PER_DAY),
   );
   return {
+    userPackageId: latest.id,
     packageId: latest.packageId,
     name: latest.servicePackage?.name ?? '',
     purchasedAt: latest.purchasedAt,
@@ -72,5 +75,21 @@ export function toActivePackageResponseDto(
     activeCount,
     autoRenew: latest.autoRenew,
     renewable: daysLeft <= RENEW_WINDOW_DAYS,
+  };
+}
+
+export function toPackageRefundRequestResponseDto(
+  request: PackageRefundRequest,
+): PackageRefundRequestResponseDto {
+  return {
+    id: request.id,
+    userPackageId: request.userPackageId,
+    userId: request.userId,
+    packageName: request.userPackage?.servicePackage?.name ?? '',
+    amount: Number(request.amount),
+    refundMethod: request.refundMethod,
+    status: request.status,
+    requestedAt: request.requestedAt,
+    processedAt: request.processedAt,
   };
 }
