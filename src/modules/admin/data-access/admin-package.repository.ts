@@ -32,7 +32,7 @@ export class AdminPackageRepository {
       { packageId: number; count: number }[]
     >(
       `SELECT package_id AS "packageId", COUNT(*)::int AS "count"
-         FROM checkin_sessions WHERE package_id IS NOT NULL GROUP BY package_id`,
+         FROM parking_sessions WHERE package_id IS NOT NULL GROUP BY package_id`,
     );
     return new Map(rows.map((row) => [row.packageId, row.count]));
   }

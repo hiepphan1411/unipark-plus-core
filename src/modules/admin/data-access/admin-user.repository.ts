@@ -102,8 +102,8 @@ export class AdminUserRepository {
     >(
       `SELECT
          (SELECT balance::text FROM wallets WHERE user_id = $1) AS "walletBalance",
-         (SELECT COUNT(*)::int FROM checkin_sessions WHERE user_id = $1) AS "totalSessions",
-         EXISTS (SELECT 1 FROM checkin_sessions WHERE user_id = $1 AND status = 'checked_in') AS "inLot",
+         (SELECT COUNT(*)::int FROM parking_sessions WHERE user_id = $1) AS "totalSessions",
+         EXISTS (SELECT 1 FROM parking_sessions WHERE user_id = $1 AND status = 'checked_in') AS "inLot",
          (SELECT COUNT(*)::int FROM reputation_events WHERE user_id = $1
             AND event_type::text LIKE 'VIOLATION_%' AND occurred_at >= now() - interval '30 days') AS "violations30d",
          (SELECT COUNT(*)::int FROM transactions t JOIN wallets w ON w.id = t.wallet_id WHERE w.user_id = $1) AS "transactions"`,

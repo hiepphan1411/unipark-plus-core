@@ -65,9 +65,9 @@ export class DashboardRepository {
            FROM transactions WHERE status = 'SUCCESS' AND type IN ${REVENUE_TYPES}) AS "revenueToday",
         (SELECT COALESCE(SUM(ABS(amount)) FILTER (WHERE date_trunc('month', ${localTs('created_at')}) = date_trunc('month', b.today::timestamp)), 0)::float
            FROM transactions WHERE status = 'SUCCESS' AND type IN ${REVENUE_TYPES}) AS "revenueMonth",
-        (SELECT COUNT(*) FILTER (WHERE ${localTs('entry_time')}::date BETWEEN b.cur_from AND b.cur_to)::int FROM checkin_sessions) AS "entries",
-        (SELECT COUNT(*) FILTER (WHERE ${localTs('entry_time')}::date BETWEEN b.prev_from AND b.cur_from - 1)::int FROM checkin_sessions) AS "entriesPrev",
-        (SELECT COUNT(*)::int FROM checkin_sessions WHERE status = 'checked_in') AS "vehiclesParked",
+        (SELECT COUNT(*) FILTER (WHERE ${localTs('entry_time')}::date BETWEEN b.cur_from AND b.cur_to)::int FROM parking_sessions) AS "entries",
+        (SELECT COUNT(*) FILTER (WHERE ${localTs('entry_time')}::date BETWEEN b.prev_from AND b.cur_from - 1)::int FROM parking_sessions) AS "entriesPrev",
+        (SELECT COUNT(*)::int FROM parking_sessions WHERE status = 'checked_in') AS "vehiclesParked",
         (SELECT COUNT(*) FILTER (WHERE (occurred_at AT TIME ZONE $1)::date BETWEEN b.cur_from AND b.cur_to)::int
            FROM reputation_events WHERE event_type::text LIKE 'VIOLATION_%') AS "violations",
         (SELECT COUNT(*) FILTER (WHERE (occurred_at AT TIME ZONE $1)::date BETWEEN b.prev_from AND b.cur_from - 1)::int
@@ -109,8 +109,8 @@ export class DashboardRepository {
       `
       WITH d AS (${DAY_SERIES})
       SELECT to_char(d.day, 'YYYY-MM-DD') AS "date",
-        (SELECT COUNT(*)::int FROM checkin_sessions s WHERE ${localTs('s.entry_time')}::date = d.day) AS "entries",
-        (SELECT COUNT(*)::int FROM checkin_sessions s WHERE s.exit_time IS NOT NULL AND ${localTs('s.exit_time')}::date = d.day) AS "exits"
+        (SELECT COUNT(*)::int FROM parking_sessions s WHERE ${localTs('s.entry_time')}::date = d.day) AS "entries",
+        (SELECT COUNT(*)::int FROM parking_sessions s WHERE s.exit_time IS NOT NULL AND ${localTs('s.exit_time')}::date = d.day) AS "exits"
       FROM d ORDER BY d.day
       `,
       [tz, range.from, range.to],
@@ -171,10 +171,10 @@ export class DashboardRepository {
     const [row] = await this.dataSource.query<GuardKpiRow[]>(
       `
       SELECT
-        (SELECT COUNT(*)::int FROM checkin_sessions WHERE status = 'checked_in') AS "vehiclesParked",
-        (SELECT COUNT(*)::int FROM checkin_sessions
+        (SELECT COUNT(*)::int FROM parking_sessions WHERE status = 'checked_in') AS "vehiclesParked",
+        (SELECT COUNT(*)::int FROM parking_sessions
           WHERE ${localTs('entry_time')}::date = (now() AT TIME ZONE $1)::date) AS "entriesToday",
-        (SELECT COUNT(*)::int FROM checkin_sessions
+        (SELECT COUNT(*)::int FROM parking_sessions
           WHERE exit_time IS NOT NULL AND ${localTs('exit_time')}::date = (now() AT TIME ZONE $1)::date) AS "exitsToday",
         (SELECT COUNT(*)::int FROM reputation_complaints WHERE status = 'PENDING') AS "pendingReviews",
         (SELECT COUNT(*)::int FROM guest_visits WHERE status = 'pending') AS "guestsWaiting"
@@ -192,10 +192,10 @@ export class DashboardRepository {
       WITH h AS (SELECT generate_series(0, 23) AS hour),
       today AS (SELECT (now() AT TIME ZONE $1)::date AS day)
       SELECT h.hour AS "hour",
-        (SELECT COUNT(*)::int FROM checkin_sessions s, today
+        (SELECT COUNT(*)::int FROM parking_sessions s, today
           WHERE ${localTs('s.entry_time')}::date = today.day
             AND EXTRACT(HOUR FROM ${localTs('s.entry_time')}) = h.hour) AS "entries",
-        (SELECT COUNT(*)::int FROM checkin_sessions s, today
+        (SELECT COUNT(*)::int FROM parking_sessions s, today
           WHERE s.exit_time IS NOT NULL
             AND ${localTs('s.exit_time')}::date = today.day
             AND EXTRACT(HOUR FROM ${localTs('s.exit_time')}) = h.hour) AS "exits"
@@ -220,7 +220,7 @@ export class DashboardRepository {
               entry_time AT TIME ZONE 'UTC' AS "entryTime",
               exit_time AT TIME ZONE 'UTC' AS "exitTime",
               status
-         FROM checkin_sessions ORDER BY entry_time DESC LIMIT $1`,
+         FROM parking_sessions ORDER BY entry_time DESC LIMIT $1`,
       [limit],
     );
   }
