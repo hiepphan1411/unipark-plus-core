@@ -63,7 +63,7 @@ export class AdminVehicleRepository {
   async idsInLot(vehicleIds: number[]): Promise<Set<number>> {
     if (vehicleIds.length === 0) return new Set();
     const rows = await this.dataSource.query<{ vehicleId: number }[]>(
-      `SELECT DISTINCT vehicle_id AS "vehicleId" FROM checkin_sessions
+      `SELECT DISTINCT vehicle_id AS "vehicleId" FROM parking_sessions
         WHERE status = 'checked_in' AND vehicle_id = ANY($1::int[])`,
       [vehicleIds],
     );

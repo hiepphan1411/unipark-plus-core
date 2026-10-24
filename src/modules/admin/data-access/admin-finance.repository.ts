@@ -51,7 +51,7 @@ const SESSION_SELECT = `
   s.status, s.fee_charged::text AS "feeCharged", s.card_uid AS "cardUid",
   (s.entry_image IS NOT NULL OR s.exit_image IS NOT NULL) AS "hasImages",
   u.id AS "userId", u.full_name AS "userFullName", u.email AS "userEmail"`;
-const SESSION_FROM = `FROM checkin_sessions s LEFT JOIN users u ON u.id = s.user_id`;
+const SESSION_FROM = `FROM parking_sessions s LEFT JOIN users u ON u.id = s.user_id`;
 
 export interface TxRow {
   id: number;

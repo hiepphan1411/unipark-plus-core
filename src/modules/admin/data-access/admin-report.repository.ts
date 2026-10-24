@@ -66,10 +66,10 @@ export class AdminReportRepository {
     >(
       `WITH h AS (SELECT generate_series(0, 23) AS hour)
        SELECT h.hour,
-         (SELECT COUNT(*)::int FROM checkin_sessions s
+         (SELECT COUNT(*)::int FROM parking_sessions s
            WHERE ${local('s.entry_time')}::date BETWEEN $1::date AND $2::date
              AND EXTRACT(HOUR FROM ${local('s.entry_time')}) = h.hour) AS entries,
-         (SELECT COUNT(*)::int FROM checkin_sessions s
+         (SELECT COUNT(*)::int FROM parking_sessions s
            WHERE s.exit_time IS NOT NULL AND ${local('s.exit_time')}::date BETWEEN $1::date AND $2::date
              AND EXTRACT(HOUR FROM ${local('s.exit_time')}) = h.hour) AS exits
        FROM h ORDER BY h.hour`,
@@ -91,7 +91,7 @@ export class AdminReportRepository {
               COUNT(DISTINCT regexp_replace(upper(entry_plate), '[^A-Z0-9]', '', 'g'))::int AS "uniqueVehicles",
               COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (exit_time - entry_time)) / 60)
                 FILTER (WHERE exit_time IS NOT NULL)), 0)::int AS "avgDurationMinutes"
-         FROM checkin_sessions
+         FROM parking_sessions
         WHERE ${local('entry_time')}::date BETWEEN $1::date AND $2::date`,
       [from, to],
     );
