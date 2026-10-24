@@ -8,6 +8,7 @@ import {
   MoreThan,
   Repository,
 } from 'typeorm';
+import { ParkingSession } from '../../vehicle-checkin/data-access/parking-session.entity';
 import { UserPackage } from './user-package.entity';
 
 @Injectable()
@@ -17,18 +18,28 @@ export class UserPackageRepository {
     private readonly repository: Repository<UserPackage>,
   ) {}
 
-  /** Còn hiệu lực = có ít nhất 1 bản ghi mà expiresAt còn ở tương lai VÀ chưa bị hoàn tiền. */
+  /** Còn hiệu lực = có ít nhất 1 bản ghi chưa hoàn, chưa hủy mà expiresAt còn ở tương lai. */
   async existsActiveByUserId(userId: number): Promise<boolean> {
     const count = await this.repository.count({
-      where: { userId, expiresAt: MoreThan(new Date()), refundedAt: IsNull() },
+      where: {
+        userId,
+        expiresAt: MoreThan(new Date()),
+        refundedAt: IsNull(),
+        cancelledAt: IsNull(),
+      },
     });
     return count > 0;
   }
 
-  /** Các gói còn hạn (chưa hoàn tiền), hạn xa nhất đứng đầu - kèm servicePackage để lấy tên gói. */
+  /** Các gói còn hạn, chưa hoàn và chưa hủy, hạn xa nhất đứng đầu - kèm servicePackage để lấy tên gói. */
   findActiveByUserId(userId: number): Promise<UserPackage[]> {
     return this.repository.find({
-      where: { userId, expiresAt: MoreThan(new Date()), refundedAt: IsNull() },
+      where: {
+        userId,
+        expiresAt: MoreThan(new Date()),
+        refundedAt: IsNull(),
+        cancelledAt: IsNull(),
+      },
       relations: { servicePackage: true },
       order: { expiresAt: 'DESC' },
     });
@@ -82,17 +93,77 @@ export class UserPackageRepository {
   }
 
   /**
-   * Gói chưa hoàn có hạn xa nhất (kể cả đã hết) - dùng để tính mốc nối
-   * tiếp. Transaction đó đã khoá dòng ví của user nên 2 lần mua đồng thời không đọc trùng.
+   * Gói chưa hoàn, chưa hủy có hạn xa nhất của user (kể cả đã hết) - gọi trong transaction mua
+   * gói để tính mốc nối tiếp. Gói đã hoàn/hủy bị bỏ qua: mua lại sau đó thì bắt đầu ngay, không
+   * nối sau hạn cũ đã hoàn tiền. Transaction đó đã khoá dòng ví của user nên 2 lần mua đồng thời
+   * không đọc trùng.
    */
   findLatestWithManager(
     manager: EntityManager,
     userId: number,
   ): Promise<UserPackage | null> {
     return manager.findOne(UserPackage, {
-      where: { userId, refundedAt: IsNull() },
+      where: { userId, refundedAt: IsNull(), cancelledAt: IsNull() },
       order: { expiresAt: 'DESC' },
     });
+  }
+
+  /**
+   * Các gói đang hiệu lực hoặc đã mua nối tiếp (chưa tới ngày bắt đầu) và chưa hủy - đúng tập
+   * sẽ bị hủy khi người dùng hủy gói. Gọi trong transaction đã khoá dòng ví nên không chạy song
+   * song với mua gói/tự gia hạn của cùng user. Sắp theo ngày bắt đầu để hiện đúng thứ tự.
+   */
+  findCancellableWithManager(
+    manager: EntityManager,
+    userId: number,
+    now: Date,
+  ): Promise<UserPackage[]> {
+    return manager.find(UserPackage, {
+      where: {
+        userId,
+        expiresAt: MoreThan(now),
+        refundedAt: IsNull(),
+        cancelledAt: IsNull(),
+      },
+      relations: { servicePackage: true },
+      order: { expiresAt: 'ASC' },
+    });
+  }
+
+  saveAllWithManager(
+    manager: EntityManager,
+    records: UserPackage[],
+  ): Promise<UserPackage[]> {
+    return manager.save(UserPackage, records);
+  }
+
+  /**
+   * Số lượt gửi xe của user vào bãi trong [since, until] - để biết gói đã được dùng hay chưa
+   * khi tính hoàn tiền (điều kiện hoàn 100% là chưa có lượt nào).
+   */
+  countSessionsBetween(
+    manager: EntityManager,
+    userId: number,
+    since: Date,
+    until: Date,
+  ): Promise<number> {
+    return manager.count(ParkingSession, {
+      where: {
+        userId,
+        entryTime: Between(since, until),
+      },
+    });
+  }
+
+  /** User đang có xe trong bãi (đã vào, chưa ra) - hủy gói xong lượt này sẽ bị tính phí. */
+  async hasVehicleInLot(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<boolean> {
+    const count = await manager.count(ParkingSession, {
+      where: { userId, exitTime: IsNull() },
+    });
+    return count > 0;
   }
 
   createWithManager(
@@ -109,7 +180,12 @@ export class UserPackageRepository {
     autoRenew: boolean,
   ): Promise<number> {
     const result = await this.repository.update(
-      { userId, expiresAt: MoreThan(new Date()), refundedAt: IsNull() },
+      {
+        userId,
+        expiresAt: MoreThan(new Date()),
+        refundedAt: IsNull(),
+        cancelledAt: IsNull(),
+      },
       { autoRenew },
     );
     return result.affected ?? 0;
@@ -125,6 +201,7 @@ export class UserPackageRepository {
         autoRenew: true,
         autoRenewHandledAt: IsNull(),
         refundedAt: IsNull(),
+        cancelledAt: IsNull(),
         expiresAt: Between(since, until),
       },
       order: { expiresAt: 'DESC' },

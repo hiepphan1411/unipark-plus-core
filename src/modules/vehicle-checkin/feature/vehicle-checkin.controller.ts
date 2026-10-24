@@ -3,16 +3,19 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Patch,
   Post,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
   NotFoundException,
   Query,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -53,6 +56,11 @@ import { PlateRecognitionResponseDto } from '../dto/plate-recognition.dto';
 import { GateConfigResponseDto } from '../dto/gate-config-response.dto';
 import { ParkingSlotStatusDto } from '../dto/parking-slot.dto';
 import { ParkingSlotService } from './parking-slot.service';
+import { PhoneTapService } from './phone-tap.service';
+import {
+  PhoneTapArmResponseDto,
+  PhoneTapStatusDto,
+} from '../dto/phone-tap.dto';
 import { VehicleOwnerLookupResponseDto } from '../dto/vehicle-owner-lookup.dto';
 import { Public } from '../../../common/decorators/public.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -66,6 +74,7 @@ export class VehicleCheckinController {
   constructor(
     private readonly vehicleCheckinService: VehicleCheckinService,
     private readonly parkingSlotService: ParkingSlotService,
+    private readonly phoneTapService: PhoneTapService,
   ) {}
 
   @Public()
@@ -436,6 +445,69 @@ export class VehicleCheckinController {
   })
   listGates() {
     return this.vehicleCheckinService.listGates();
+  }
+
+  @ApiBearerAuth('access-token')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('phone-tap/arm')
+  @ApiOperation({
+    summary: 'Bắt đầu chạm điện thoại vào đầu đọc RFID (Android)',
+    description:
+      'Gọi khi khách bấm "Bắt đầu chạm". Sinh một mã lượt chạm ngẫu nhiên gắn với tài khoản, ' +
+      'dùng một lần, hết hạn sau ttlSeconds giây; mã cũ đang chờ của tài khoản bị huỷ. App đưa ' +
+      'mã cho thẻ giả lập (HCE, AID trong response); đầu đọc RFID của làn nhận mã và gửi lên ' +
+      'cùng topic MQTT của thẻ, Backend chạy đúng luồng quẹt thẻ (camera, AI, mở barrier).',
+  })
+  @ApiResponse({ status: 201, type: PhoneTapArmResponseDto })
+  @ApiResponse({ status: 429, description: 'Bấm quá nhiều lần trong 1 phút.' })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  armPhoneTap(@CurrentUser() user: RequestUser) {
+    return this.phoneTapService.arm(user.userId);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get('phone-tap/:token')
+  @ApiOperation({
+    summary: 'Trạng thái và kết quả của một lượt chạm điện thoại',
+    description:
+      'App hỏi định kỳ sau khi bật quét: WAITING (chưa chạm, notice GATE_BUSY nếu vừa chạm lúc ' +
+      'làn bận), PROCESSING (đầu đọc đã nhận, đang chụp camera + AI), DONE (kèm kết quả). Chỉ ' +
+      'chủ mã xem được.',
+  })
+  @ApiParam({ name: 'token', example: '3f9a1c07b2d4e8169a0b7c55d1e2f034' })
+  @ApiOkResponse({ type: PhoneTapStatusDto })
+  @ApiNotFoundResponse({
+    description: 'Mã không tồn tại, đã hết hạn hoặc không thuộc tài khoản này.',
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  getPhoneTapStatus(
+    @CurrentUser() user: RequestUser,
+    @Param('token') token: string,
+  ) {
+    return this.phoneTapService.getStatus(user.userId, token);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Delete('phone-tap/:token')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Huỷ lượt chạm đang chờ',
+    description:
+      'Gọi khi khách rời màn chạm hoặc bấm Huỷ: mã còn đang chờ bị xoá nên không dùng được ' +
+      'nữa. Mã đầu đọc đã nhận thì giữ nguyên để app vẫn xem được kết quả.',
+  })
+  @ApiParam({ name: 'token', example: '3f9a1c07b2d4e8169a0b7c55d1e2f034' })
+  @ApiResponse({
+    status: 204,
+    description: 'Đã huỷ (hoặc không còn gì để huỷ).',
+  })
+  @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
+  async cancelPhoneTap(
+    @CurrentUser() user: RequestUser,
+    @Param('token') token: string,
+  ): Promise<void> {
+    await this.phoneTapService.cancel(user.userId, token);
   }
 
   @Roles(UserRole.SECURITY, UserRole.ADMIN)

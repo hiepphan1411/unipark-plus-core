@@ -17,6 +17,9 @@ import { SystemModule } from '../system/system.module';
 import { AiRecognitionService } from './feature/ai-recognition.service';
 import { CameraCaptureService } from './feature/camera-capture.service';
 import { GateEventListenerService } from './feature/gate-event-listener.service';
+import { PhoneTapService } from './feature/phone-tap.service';
+import { GateLaneLockRepository } from './data-access/gate-lane-lock.repository';
+import { PhoneTapRepository } from './data-access/phone-tap.repository';
 import { GateMonitorGateway } from './feature/gate-monitor.gateway';
 import { DevParkingFlowController } from './feature/dev-parking-flow.controller';
 import { DevParkingFlowService } from './feature/dev-parking-flow.service';
@@ -73,6 +76,9 @@ import { User } from '../auth/data-access/user.entity';
     WalkInFlowService,
     VehicleCheckinRepository,
     RfidRecognitionAttemptRepository,
+    GateLaneLockRepository,
+    PhoneTapRepository,
+    PhoneTapService,
     AiRecognitionService,
     CameraCaptureService,
     GateEventListenerService,

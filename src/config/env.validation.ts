@@ -63,6 +63,9 @@ export const envValidationSchema = Joi.object({
   WALKIN_FACE_INTERVAL_MS: Joi.number().min(0).default(700),
   // Lượt ra: số khung hình khớp liên tiếp bắt buộc trước khi cho qua (chống người lạ "trúng" 1 khung)
   WALKIN_FACE_MATCH_CONSECUTIVE: Joi.number().integer().min(1).max(10).default(2),
+  // Backend chạy trên cloud: URL camera gateway trên laptop cùng mạng camera
+  // (scripts/camera-gateway.js). Có giá trị thì URL camera IP LAN được gọi vòng qua gateway.
+  CAMERA_PROXY_URL: Joi.string().uri().allow('').optional(),
 
   TYPEORM_SYNC: Joi.boolean().truthy('true').falsy('false').default(false),
 

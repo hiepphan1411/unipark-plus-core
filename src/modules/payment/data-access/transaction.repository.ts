@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { Between, EntityManager, Repository } from 'typeorm';
 import { Transaction } from './transaction.entity';
 import { TransactionStatus, TransactionType } from '../util/payment.constants';
 
@@ -13,6 +13,37 @@ export class TransactionRepository {
 
   findById(id: number): Promise<Transaction | null> {
     return this.repository.findOne({ where: { id } });
+  }
+
+  findByIdWithManager(
+    manager: EntityManager,
+    id: number,
+  ): Promise<Transaction | null> {
+    return manager.findOne(Transaction, { where: { id } });
+  }
+
+  /**
+   * Giao dịch mua gói của user tạo trong ±windowMs quanh `at` - dò số tiền thực trả cho bản ghi
+   * gói cũ chưa lưu price_paid (mua gói và trừ ví nằm trong cùng một DB transaction).
+   */
+  findPackagePurchaseNear(
+    manager: EntityManager,
+    userId: number,
+    at: Date,
+    windowMs: number,
+  ): Promise<Transaction | null> {
+    return manager.findOne(Transaction, {
+      where: {
+        userId,
+        type: TransactionType.PACKAGE_PURCHASE,
+        status: TransactionStatus.SUCCESS,
+        createdAt: Between(
+          new Date(at.getTime() - windowMs),
+          new Date(at.getTime() + windowMs),
+        ),
+      },
+      order: { createdAt: 'ASC' },
+    });
   }
 
   findByWalletId(walletId: number): Promise<Transaction[]> {

@@ -46,6 +46,11 @@ export enum VehicleCheckinErrorMessage {
   CARD_ALREADY_PARKED = 'Thẻ RFID này đang gắn với 1 xe chưa ra khỏi bãi - mỗi thẻ chỉ có 1 phiên gửi xe tại 1 thời điểm',
   ACCOUNT_ALREADY_PARKED = 'Tài khoản đang có xe gửi trong bãi - phải check-out xe đó trước khi vào lượt mới',
   PLATE_RECOGNITION_FAILED = 'Không nhận diện được biển số đủ tin cậy sau nhiều lần thử, vui lòng chụp lại ảnh rõ nét hơn',
+  PHONE_ACCOUNT_INVALID = 'Tài khoản không còn hoạt động nên không dùng được điện thoại ở cổng',
+  PHONE_TAP_NOT_FOUND = 'Lượt chạm không tồn tại hoặc đã hết hạn - bấm Bắt đầu chạm lại',
+  PHONE_TAP_TOKEN_INVALID = 'Mã lượt chạm không hợp lệ, đã dùng hoặc đã hết hạn',
+  LOT_FULL = 'Bãi đã hết chỗ',
+  PHONE_TAP_FAILED = 'Lỗi hệ thống khi xử lý lượt chạm điện thoại',
 }
 
 // Cách xử lý phí khi checkout - trả về cho client biết đã miễn phí, đã trừ ví, đã ghi nợ hay
@@ -79,3 +84,61 @@ export const VEHICLE_CHECKIN_MQTT_TOPICS = {
   // Retained - số chỗ trống chuẩn của BE cho LED 4 số / LED ô đỗ trên ESP32
   PARKING_SLOTS: 'unipark/parking/slots',
 } as const;
+
+// ============================================================
+// Điện thoại Android làm thẻ ở đầu đọc RFID (xem feature/phone-tap.service.ts)
+//
+// Điện thoại phát UID ngẫu nhiên mỗi lần chạm nên KHÔNG nhận diện người bằng UID. App giả lập
+// một thẻ ISO 14443-4 (HCE) có ứng dụng riêng PHONE_HCE_AID: khách bấm "Bắt đầu chạm" thì app
+// xin một MÃ LƯỢT CHẠM dùng một lần, đầu đọc MFRC522 hỏi ứng dụng đó và nhận lại mã, rồi gửi lên
+// cùng topic RFID. BE đổi mã ra tài khoản; ứng dụng của tài khoản được đại diện bằng "thẻ ảo"
+// PHONE-<userId> để đi đúng luồng camera + AI + đối chiếu biển số của thẻ RFID.
+// ============================================================
+
+/**
+ * Mã ứng dụng UniPark+ trên điện thoại (ISO 7816 AID): F0 (dải mã riêng) + "UNIPARK".
+ * Phải khớp firmware (HCE_SELECT_UNIPARK) và aid-filter của app (modules/unipark-hce).
+ */
+export const PHONE_HCE_AID = 'F0554E495041524B';
+
+/** Thời gian mã lượt chạm còn hiệu lực kể từ lúc khách bấm "Bắt đầu chạm". */
+export const PHONE_TAP_TOKEN_TTL_SECONDS = 60;
+
+/** Giữ kết quả lượt chạm để app hỏi lại sau khi xử lý xong (và khi mạng chập chờn). */
+export const PHONE_TAP_RESULT_TTL_SECONDS = 600;
+
+/** Tiền tố thẻ ảo của ứng dụng. Firmware chỉ gửi UID dạng hex nên không bao giờ trùng. */
+export const PHONE_CREDENTIAL_PREFIX = 'PHONE-';
+
+export function toPhoneCredential(userId: number): string {
+  return `${PHONE_CREDENTIAL_PREFIX}${userId}`;
+}
+
+/** userId của thẻ ảo PHONE-<userId>; null nếu là UID thẻ thật. */
+export function parsePhoneCredential(
+  cardUid: string | null | undefined,
+): number | null {
+  const match = /^PHONE-(\d+)$/.exec(cardUid ?? '');
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * Khoá làn tự hết hạn sau ngần này - phòng tiến trình chết giữa luồng mà không nhả khoá.
+ * Dài hơn thời gian một lượt camera + AI chậm nhất, ngắn hơn thời gian khách chịu đứng chờ.
+ */
+export const GATE_LANE_LOCK_TTL_MS = 60_000;
+
+/** Kết quả một lượt chạm điện thoại - app đổi mã này thành câu hướng dẫn. */
+export enum PhoneTapOutcome {
+  MATCHED = 'MATCHED',
+  GATE_BUSY = 'GATE_BUSY',
+  LOT_FULL = 'LOT_FULL',
+  ACCOUNT_INVALID = 'ACCOUNT_INVALID',
+  ALREADY_PARKED = 'ALREADY_PARKED',
+  NO_REGISTERED_VEHICLE = 'NO_REGISTERED_VEHICLE',
+  SESSION_NOT_FOUND = 'SESSION_NOT_FOUND',
+  CAMERA_ERROR = 'CAMERA_ERROR',
+  AI_LOW_CONFIDENCE = 'AI_LOW_CONFIDENCE',
+  PLATE_MISMATCH = 'PLATE_MISMATCH',
+  SYSTEM_ERROR = 'SYSTEM_ERROR',
+}

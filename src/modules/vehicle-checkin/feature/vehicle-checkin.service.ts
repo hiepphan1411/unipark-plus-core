@@ -35,6 +35,7 @@ import { Vehicle } from '../data-access/vehicle.entity';
 import { ParkingSession } from '../data-access/parking-session.entity';
 import { RfidCard } from '../data-access/rfid-card.entity';
 import { UserRepository } from '../../auth/data-access/user.repository';
+import { UserStatus } from '../../auth/util/auth.constants';
 import { PaymentService } from '../../payment/feature/payment.service';
 import { generateReferenceCode } from '../../payment/util/reference-code.util';
 import { InsufficientBalanceException } from '../../payment/exceptions/insufficient-balance.exception';
@@ -81,6 +82,9 @@ import {
   CameraType,
   CheckinStatus,
   CheckoutPaymentMethod,
+  parsePhoneCredential,
+  PhoneTapOutcome,
+  toPhoneCredential,
   VEHICLE_CHECKIN_MODULE_NAME,
   VEHICLE_CHECKIN_MQTT_TOPICS,
   VehicleCheckinErrorMessage,
@@ -96,9 +100,37 @@ interface BlockingSession {
 }
 
 type MatchOutcome =
-  | { outcome: 'AI_LOW_CONFIDENCE' }
-  | { outcome: 'PLATE_MISMATCH' }
+  | { outcome: 'AI_LOW_CONFIDENCE'; attemptCount: number }
+  | { outcome: 'PLATE_MISMATCH'; attemptCount: number; detectedPlate: string }
   | { outcome: 'MATCHED'; session: ParkingSession; registeredPlate: string };
+
+type CheckoutMatchOutcome =
+  | { outcome: 'AI_LOW_CONFIDENCE'; attemptCount: number }
+  | { outcome: 'PLATE_MISMATCH'; attemptCount: number; detectedPlate: string }
+  | { outcome: 'MATCHED'; checkout: CheckoutOutcome };
+
+/**
+ * Kết quả một lượt ở làn sau khi đã biết thẻ. outcome là mã gửi kèm DENY cho firmware
+ * ('MATCHED', 'ALREADY_PARKED', 'CAMERA_ERROR'...). session: phiên vừa mở (vào), phiên vừa
+ * đóng (ra) hoặc phiên đang chặn (ALREADY_PARKED).
+ */
+interface GateRunResult {
+  outcome: string;
+  attemptCount?: number;
+  detectedPlate?: string | null;
+  session?: ParkingSession;
+  checkout?: CheckoutOutcome;
+}
+
+/** Kết quả lượt chạm điện thoại trả về cho PhoneTapService. */
+export interface PhoneGateResult {
+  outcome: PhoneTapOutcome;
+  /** Số lần nhận diện thất bại liên tiếp của lượt này (0 khi không phải lỗi AI/biển số). */
+  attemptCount: number;
+  detectedPlate: string | null;
+  session: ParkingSession | null;
+  checkout: CheckoutOutcome | null;
+}
 
 @Injectable()
 export class VehicleCheckinService {
@@ -373,9 +405,9 @@ export class VehicleCheckinService {
     );
 
     run.step('CARD', 'running', 'Xác thực thẻ RFID');
-    const card = await this.vehicleCheckinRepository.findActiveCardByUid(
-      dto.cardUid,
-    );
+    // resolveCard: lượt chạm điện thoại hiện trên màn giám sát với cardUid PHONE-<userId>,
+    // bảo vệ xác nhận tay cho lượt đó giống hệt một thẻ thật
+    const card = await this.resolveCard(dto.cardUid);
     if (!card) {
       run.fail('CARD', VehicleCheckinErrorMessage.CARD_NOT_FOUND);
       throw new NotFoundException(VehicleCheckinErrorMessage.CARD_NOT_FOUND);
@@ -582,9 +614,7 @@ export class VehicleCheckinService {
     }
 
     if (dto.cardUid) {
-      const card = await this.vehicleCheckinRepository.findActiveCardByUid(
-        dto.cardUid,
-      );
+      const card = await this.resolveCard(dto.cardUid);
       const cardOwner = card ? await this.getCardOwnerInfo(card.userId) : null;
       this.gateMonitorGateway.broadcastExitAttempt({
         cardUid: dto.cardUid,
@@ -1092,8 +1122,7 @@ export class VehicleCheckinService {
   private async runEntryFlow(run: FlowRun, cardUid: string): Promise<string> {
     run.log('info', `Quẹt thẻ ${cardUid} ở cổng vào`);
     run.step('CARD', 'running', 'Xác thực thẻ RFID');
-    const card =
-      await this.vehicleCheckinRepository.findActiveCardByUid(cardUid);
+    const card = await this.findPhysicalCard(cardUid);
     if (!card) {
       run.fail('CARD', VehicleCheckinErrorMessage.CARD_NOT_FOUND);
       return 'CARD_NOT_FOUND';
@@ -1101,6 +1130,17 @@ export class VehicleCheckinService {
     const cardOwner = await this.getCardOwnerInfo(card.userId);
     run.trace('CARD', describeCardOwner(card, cardOwner), 'success');
 
+    const result = await this.runEntryForCard(run, card, cardOwner);
+    return result.outcome;
+  }
+
+  /** Phần chung của lượt VÀO sau khi đã biết thẻ - thẻ RFID thật hoặc thẻ ảo của điện thoại. */
+  private async runEntryForCard(
+    run: FlowRun,
+    card: RfidCard,
+    cardOwner: GateMonitorCardOwner | null,
+  ): Promise<GateRunResult> {
+    const { cardUid } = card;
     run.step(
       'SESSION',
       'running',
@@ -1125,7 +1165,7 @@ export class VehicleCheckinService {
         },
         blockedBy,
       });
-      return 'ALREADY_PARKED';
+      return { outcome: 'ALREADY_PARKED', session: activeSession };
     }
     run.trace(
       'SESSION',
@@ -1141,12 +1181,12 @@ export class VehicleCheckinService {
     );
     if (vehicles.length === 0) {
       run.fail('MATCH', VehicleCheckinErrorMessage.NO_REGISTERED_VEHICLE);
-      return 'NO_REGISTERED_VEHICLE';
+      return { outcome: 'NO_REGISTERED_VEHICLE' };
     }
 
     const buffer = await this.captureGatePhoto(run, CameraType.ENTRY_GATE);
     if (!buffer) {
-      return 'CAMERA_ERROR';
+      return { outcome: 'CAMERA_ERROR' };
     }
     this.logger.log(
       `[ENTRY RFID] Da chup anh cong vao, bytes=${buffer.length}`,
@@ -1161,7 +1201,18 @@ export class VehicleCheckinService {
     this.logger.log(
       `[ENTRY RFID] Ket qua AI/checkin cardUid=${cardUid}: ${result.outcome}`,
     );
-    return result.outcome;
+    switch (result.outcome) {
+      case 'MATCHED':
+        return {
+          outcome: 'MATCHED',
+          session: result.session,
+          detectedPlate: result.session.entryPlate,
+        };
+      case 'PLATE_MISMATCH':
+        return result;
+      case 'AI_LOW_CONFIDENCE':
+        return { ...result, detectedPlate: null };
+    }
   }
 
   /**
@@ -1189,8 +1240,7 @@ export class VehicleCheckinService {
   private async runExitFlow(run: FlowRun, cardUid: string): Promise<string> {
     run.log('info', `Quẹt thẻ ${cardUid} ở cổng ra`);
     run.step('CARD', 'running', 'Xác thực thẻ RFID');
-    const card =
-      await this.vehicleCheckinRepository.findActiveCardByUid(cardUid);
+    const card = await this.findPhysicalCard(cardUid);
     if (!card) {
       run.fail('CARD', VehicleCheckinErrorMessage.CARD_NOT_FOUND);
       return 'CARD_NOT_FOUND';
@@ -1198,12 +1248,26 @@ export class VehicleCheckinService {
     const cardOwner = await this.getCardOwnerInfo(card.userId);
     run.trace('CARD', describeCardOwner(card, cardOwner), 'success');
 
+    const result = await this.runExitForCard(run, card, cardOwner);
+    return result.outcome;
+  }
+
+  /** Phần chung của lượt RA sau khi đã biết thẻ - thẻ RFID thật hoặc thẻ ảo của điện thoại. */
+  private async runExitForCard(
+    run: FlowRun,
+    card: RfidCard,
+    cardOwner: GateMonitorCardOwner | null,
+  ): Promise<GateRunResult> {
     run.step('SESSION', 'running', 'Tìm phiên đang gửi của thẻ');
-    const session =
-      await this.vehicleCheckinRepository.findActiveSessionByCardUid(cardUid);
+    const session = await this.findExitSession(card);
     if (!session) {
-      run.fail('SESSION', 'Thẻ này không có xe nào đang gửi trong bãi');
-      return 'SESSION_NOT_FOUND';
+      run.fail(
+        'SESSION',
+        parsePhoneCredential(card.cardUid) !== null
+          ? 'Tài khoản này không có xe nào đang gửi trong bãi'
+          : 'Thẻ này không có xe nào đang gửi trong bãi',
+      );
+      return { outcome: 'SESSION_NOT_FOUND' };
     }
     run.trace(
       'SESSION',
@@ -1213,16 +1277,58 @@ export class VehicleCheckinService {
 
     const buffer = await this.captureGatePhoto(run, CameraType.EXIT_GATE);
     if (!buffer) {
-      return 'CAMERA_ERROR';
+      return { outcome: 'CAMERA_ERROR' };
     }
 
-    return this.matchPlateAndCheckout(
+    const result = await this.matchPlateAndCheckout(
       card,
       cardOwner,
       session,
       { buffer, originalname: 'exit-capture.jpg' },
       run,
     );
+    switch (result.outcome) {
+      case 'MATCHED':
+        return {
+          outcome: 'MATCHED',
+          session: result.checkout.saved,
+          checkout: result.checkout,
+          detectedPlate: result.checkout.saved.exitPlate ?? null,
+        };
+      case 'PLATE_MISMATCH':
+        return result;
+      case 'AI_LOW_CONFIDENCE':
+        return { ...result, detectedPlate: null };
+    }
+  }
+
+  /**
+   * Phiên cho lượt RA: theo THẺ trước (như cũ). Vào bằng cách này, ra bằng cách kia (vào quẹt
+   * thẻ, ra chạm điện thoại hoặc ngược lại) thì card_uid của phiên không khớp - khi đó lấy phiên
+   * đang gửi của chính tài khoản. Thẻ thật chỉ được nhận thêm phiên mà chính chủ thẻ đã vào bằng
+   * điện thoại: thẻ vừa đổi chủ không được ra hộ xe vào bằng thẻ khác.
+   */
+  private async findExitSession(
+    card: RfidCard,
+  ): Promise<ParkingSession | null> {
+    const byCard =
+      await this.vehicleCheckinRepository.findActiveSessionByCardUid(
+        card.cardUid,
+      );
+    if (byCard) {
+      return byCard;
+    }
+    const byAccount =
+      await this.vehicleCheckinRepository.findCurrentSessionByUserId(
+        card.userId,
+      );
+    if (!byAccount) {
+      return null;
+    }
+    const isPhone = parsePhoneCredential(card.cardUid) !== null;
+    const enteredByOwnPhone =
+      parsePhoneCredential(byAccount.cardUid) === card.userId;
+    return isPhone || enteredByOwnPhone ? byAccount : null;
   }
 
   /** Chụp ảnh từ camera của cổng - lỗi thì tô đỏ bước AI (chưa có ảnh thì AI không chạy được). */
@@ -1500,7 +1606,7 @@ export class VehicleCheckinService {
     session: ParkingSession,
     image: RecognizableImage,
     run: FlowRun,
-  ): Promise<'MATCHED' | 'AI_LOW_CONFIDENCE' | 'PLATE_MISMATCH'> {
+  ): Promise<CheckoutMatchOutcome> {
     run.step('AI', 'running', 'Gửi ảnh sang AI nhận diện biển số');
     const result = await this.aiRecognitionService.recognizePlate(image);
     const minConfidence = this.getMinPlateConfidence();
@@ -1532,7 +1638,7 @@ export class VehicleCheckinService {
         requiresEmergency: attemptCount >= 3,
         cardOwner,
       });
-      return 'AI_LOW_CONFIDENCE';
+      return { outcome: 'AI_LOW_CONFIDENCE', attemptCount };
     }
     run.trace(
       'AI',
@@ -1564,7 +1670,11 @@ export class VehicleCheckinService {
         requiresEmergency: attemptCount >= 3,
         cardOwner,
       });
-      return 'PLATE_MISMATCH';
+      return {
+        outcome: 'PLATE_MISMATCH',
+        attemptCount,
+        detectedPlate: result.plate_text,
+      };
     }
     run.trace('MATCH', 'Biển số khớp lúc vào', 'success');
 
@@ -1606,7 +1716,7 @@ export class VehicleCheckinService {
     this.logger.warn(
       `[EXIT RFID] Checkout xe ${result.plate_text} (session ${saved.id}), phi=${fee}, paymentMethod=${paymentMethod}`,
     );
-    return 'MATCHED';
+    return { outcome: 'MATCHED', checkout: outcome };
   }
 
   /** Mỗi lượt ở cổng = 1 run mới; web thấy runId đổi thì reset timeline của cột tương ứng. */
@@ -1636,6 +1746,123 @@ export class VehicleCheckinService {
         : VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
       { action: 'DENY', cardUid, reason },
     );
+  }
+
+  /**
+   * Làn đang xử lý lượt khác (khoá làn ở GateEventListenerService): trả lượt quẹt thẻ/chạm điện
+   * thoại này về cho firmware để cổng không đứng chờ - khách chạm lại sau khi xe trước qua.
+   */
+  rejectBusyGate(direction: GateDirection, cardUid: string): void {
+    this.publishGateDeny(direction, cardUid, PhoneTapOutcome.GATE_BUSY);
+  }
+
+  /**
+   * Điện thoại chạm đầu đọc nhưng mã lượt chạm không đổi ra được tài khoản (giả, đã dùng, hết
+   * hạn): báo lên màn giám sát và trả cổng về rảnh.
+   */
+  rejectPhoneAtGate(
+    direction: GateDirection,
+    gateUid: string,
+    reason: string,
+    denyReason = 'PHONE_TOKEN_INVALID',
+  ): void {
+    const run = this.startGateRun(direction, gateUid);
+    run.log(
+      'info',
+      `Điện thoại chạm đầu đọc cổng ${direction === 'entry' ? 'vào' : 'ra'}`,
+    );
+    run.step('CARD', 'running', 'Xác thực mã lượt chạm của điện thoại');
+    run.fail('CARD', reason);
+    this.publishGateDeny(direction, gateUid, denyReason);
+  }
+
+  /**
+   * Lượt điện thoại chạm đầu đọc RFID (PhoneTapService đã đổi mã lượt chạm ra tài khoản, khoá
+   * làn đang được giữ). Người được xác định bằng tài khoản chứ không bằng UID (điện thoại phát
+   * UID ngẫu nhiên), sau đó đi đúng luồng của thẻ RFID qua thẻ ảo PHONE-<userId>: chụp camera,
+   * AI, đối chiếu biển số, mở/đóng phiên, lệnh barrier, màn giám sát, sai 3 lần thì bảo vệ xác
+   * nhận tay. gateUid: UID firmware đang chờ (HCE-...) - DENY phải mang đúng UID này.
+   */
+  async handlePhoneAtGate(
+    direction: GateDirection,
+    userId: number,
+    gateUid: string,
+  ): Promise<PhoneGateResult> {
+    const credential = toPhoneCredential(userId);
+    const run = this.startGateRun(direction, credential);
+    run.log(
+      'info',
+      `Điện thoại chạm đầu đọc cổng ${direction === 'entry' ? 'vào' : 'ra'} (tài khoản #${userId})`,
+    );
+    run.step('CARD', 'running', 'Xác thực tài khoản của điện thoại');
+
+    try {
+      const card = await this.resolveCard(credential);
+      if (!card) {
+        run.fail('CARD', VehicleCheckinErrorMessage.PHONE_ACCOUNT_INVALID);
+        this.publishGateDeny(
+          direction,
+          gateUid,
+          PhoneTapOutcome.ACCOUNT_INVALID,
+        );
+        return toPhoneGateResult({
+          outcome: PhoneTapOutcome.ACCOUNT_INVALID,
+        });
+      }
+      const cardOwner = await this.getCardOwnerInfo(userId);
+      run.trace('CARD', describeCardOwner(card, cardOwner), 'success');
+
+      const result =
+        direction === 'entry'
+          ? await this.runEntryForCard(run, card, cardOwner)
+          : await this.runExitForCard(run, card, cardOwner);
+      if (result.outcome !== 'MATCHED') {
+        this.logger.warn(
+          `Tu choi luot dien thoai ${credential} o cong ${direction}: ${result.outcome}`,
+        );
+        this.publishGateDeny(direction, gateUid, result.outcome);
+      }
+      return toPhoneGateResult(result);
+    } catch (error) {
+      run.fail(run.currentStep, `Lỗi hệ thống: ${(error as Error).message}`);
+      this.publishGateDeny(direction, gateUid, 'SYSTEM_ERROR');
+      this.logger.error(
+        `Loi xu ly luot dien thoai ${credential} o cong ${direction}: ${(error as Error).message}`,
+      );
+      return toPhoneGateResult({ outcome: PhoneTapOutcome.SYSTEM_ERROR });
+    }
+  }
+
+  /**
+   * Thẻ RFID đang hoạt động, hoặc thẻ ảo PHONE-<userId> của ứng dụng - thẻ ảo không có bản ghi
+   * rfid_cards nên dựng tạm từ tài khoản (còn hoạt động, chưa xoá).
+   */
+  private async resolveCard(cardUid: string): Promise<RfidCard | null> {
+    const phoneUserId = parsePhoneCredential(cardUid);
+    if (phoneUserId === null) {
+      return this.vehicleCheckinRepository.findActiveCardByUid(cardUid);
+    }
+    const user = await this.userRepository.findById(phoneUserId);
+    if (!user || user.isDelete || user.status !== UserStatus.ACTIVE) {
+      return null;
+    }
+    return Object.assign(new RfidCard(), {
+      id: cardUid,
+      cardUid,
+      userId: user.id,
+      isActive: true,
+    });
+  }
+
+  /**
+   * Lượt quẹt từ đầu đọc (MQTT) luôn là thẻ thật - chuỗi PHONE-... gửi qua MQTT là giả mạo
+   * (thẻ ảo chỉ sinh ra sau khi đã xác thực tài khoản bằng token ở API chạm điện thoại).
+   */
+  private findPhysicalCard(cardUid: string): Promise<RfidCard | null> {
+    if (parsePhoneCredential(cardUid) !== null) {
+      return Promise.resolve(null);
+    }
+    return this.vehicleCheckinRepository.findActiveCardByUid(cardUid);
   }
 
   /**
@@ -1840,7 +2067,7 @@ export class VehicleCheckinService {
         requiresEmergency: attemptCount >= 3,
         cardOwner,
       });
-      return { outcome: 'AI_LOW_CONFIDENCE' };
+      return { outcome: 'AI_LOW_CONFIDENCE', attemptCount };
     }
 
     run?.trace(
@@ -1878,7 +2105,11 @@ export class VehicleCheckinService {
         requiresEmergency: attemptCount >= 3,
         cardOwner,
       });
-      return { outcome: 'PLATE_MISMATCH' };
+      return {
+        outcome: 'PLATE_MISMATCH',
+        attemptCount,
+        detectedPlate: result.plate_text,
+      };
     }
     run?.trace('MATCH', `Khớp xe ${matchedVehicle.plate}`, 'success');
 
@@ -2121,9 +2352,26 @@ function describeCardOwner(
   card: RfidCard,
   owner: GateMonitorCardOwner | null,
 ): string {
+  const kind =
+    parsePhoneCredential(card.cardUid) !== null ? 'Điện thoại' : 'Thẻ';
   return owner
-    ? `Thẻ của ${owner.fullName ?? owner.email}`
-    : `Thẻ của tài khoản #${card.userId}`;
+    ? `${kind} của ${owner.fullName ?? owner.email}`
+    : `${kind} của tài khoản #${card.userId}`;
+}
+
+const PHONE_TAP_OUTCOMES = new Set<string>(Object.values(PhoneTapOutcome));
+
+function toPhoneGateResult(result: GateRunResult): PhoneGateResult {
+  return {
+    // Mã lạ (không thuộc luồng điện thoại) coi như lỗi hệ thống thay vì để lọt ra app
+    outcome: PHONE_TAP_OUTCOMES.has(result.outcome)
+      ? (result.outcome as PhoneTapOutcome)
+      : PhoneTapOutcome.SYSTEM_ERROR,
+    attemptCount: result.attemptCount ?? 0,
+    detectedPlate: result.detectedPlate ?? null,
+    session: result.session ?? null,
+    checkout: result.checkout ?? null,
+  };
 }
 
 function formatDateTime(date: Date): string {

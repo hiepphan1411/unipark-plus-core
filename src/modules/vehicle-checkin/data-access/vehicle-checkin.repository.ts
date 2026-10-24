@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, EntityManager, In, Repository } from 'typeorm';
+import { Between, EntityManager, In, IsNull, Repository } from 'typeorm';
 import { Vehicle } from './vehicle.entity';
 import { ParkingSession } from './parking-session.entity';
 import { RfidCard } from './rfid-card.entity';

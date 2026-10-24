@@ -1,0 +1,12 @@
+unipark-plus.duckdns.org {
+	encode gzip
+	# Caddy tự xin/gia hạn chứng chỉ Let's Encrypt, cần mở cổng 80 + 443
+	reverse_proxy localhost:3000
+
+	log {
+		output file /var/log/caddy/unipark-access.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}

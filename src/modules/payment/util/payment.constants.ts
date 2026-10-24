@@ -66,6 +66,10 @@ export enum PaymentErrorMessage {
   PACKAGE_REFUND_NOT_LATEST = 'Chỉ gói mới nhất bạn đã mua mới được hoàn tiền (đã có gói khác mua sau gói này)',
   PACKAGE_REFUND_WINDOW_EXPIRED = 'Đã quá thời hạn cho phép hoàn tiền gói này',
   PACKAGE_REFUND_ALREADY_USED = 'Gói này đã được sử dụng nên không thể hoàn tiền',
+  PACKAGE_ALREADY_CANCELLED = 'Gói này đã được hủy và hoàn tiền trước đó',
+  NO_CANCELLABLE_PACKAGE = 'Bạn không có gói tháng nào đang hiệu lực để hủy',
+  REFUND_AMOUNT_CHANGED = 'Số tiền hoàn đã thay đổi so với lúc bạn xem, vui lòng kiểm tra lại trước khi hủy',
+  NOTHING_TO_REFUND = 'Gói còn dưới 1 ngày nên không được hoàn tiền. Hãy tắt tự gia hạn nếu không muốn gia hạn tiếp',
 }
 
 export const MIN_TOPUP_AMOUNT = 10_000;
@@ -79,6 +83,14 @@ export const RENEW_WINDOW_DAYS = 2;
 
 /** Cron chỉ tự gia hạn gói hết hạn trong khoảng này - gói bỏ lâu rồi thì thôi. */
 export const AUTO_RENEW_GRACE_HOURS = 24;
+
+// --- Chính sách hủy gói (xem util/package-refund.util.ts) ---
+/** Hủy trong ngần này giờ kể từ lúc mua và chưa gửi xe lượt nào thì hoàn 100%. */
+export const FULL_REFUND_WINDOW_HOURS = 24;
+/** Phí hủy (%) khấu trừ trên phần ngày chưa dùng khi không thuộc diện hoàn 100%. */
+export const CANCELLATION_FEE_PERCENT = 20;
+/** Gói còn ít hơn ngần này ngày tròn thì không hoàn tiền (và không cho hủy nếu cả lần hủy = 0đ). */
+export const MIN_REFUNDABLE_REMAINING_DAYS = 1;
 export const MAX_TRANSACTIONS_LIMIT = 100;
 
 export const WALLET_MONEY_COLUMN_PRECISION = 15;
