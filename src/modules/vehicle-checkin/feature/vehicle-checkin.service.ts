@@ -664,6 +664,25 @@ export class VehicleCheckinService {
     );
   }
 
+  /** Màn TFT cổng ra hiện QR chuyển khoản cho khách vãng lai (Super Mini, xem iot-firmware). */
+  private publishExitPaymentDisplay(
+    saved: ParkingSession,
+    result: CheckoutFeeResult,
+  ): void {
+    if (!result.qrPayload) {
+      return;
+    }
+    this.mqttService.publish(VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_PAYMENT_DISPLAY, {
+      action: 'SHOW',
+      sessionId: saved.id,
+      plate: saved.exitPlate ?? saved.entryPlate,
+      amount: result.fee,
+      durationMinutes: saved.durationMinutes ?? 0,
+      referenceCode: result.referenceCode,
+      qr: result.qrPayload,
+    });
+  }
+
   private async resolveCheckoutFee(
     session: ParkingSession,
     exitTime: Date,
@@ -686,10 +705,8 @@ export class VehicleCheckinService {
       // Khach vang lai: khong co vi - sinh QR SePay cho toan bo phi, giu xe lai cho thanh toan.
       const fee = charge.total;
       const referenceCode = generateReferenceCode();
-      const { qrDataUrl } = await this.paymentService.generateParkingFeeQr(
-        fee,
-        referenceCode,
-      );
+      const { qrDataUrl, emvPayload } =
+        await this.paymentService.generateParkingFeeQr(fee, referenceCode);
       trace?.('PAYMENT', `Khách vãng lai - sinh QR SePay ${formatVnd(fee)}`);
       return {
         fee,
@@ -698,6 +715,7 @@ export class VehicleCheckinService {
         paymentMethod: CheckoutPaymentMethod.SEPAY_PENDING,
         referenceCode,
         qrCode: qrDataUrl,
+        qrPayload: emvPayload,
         closeNow: false,
       };
     }
@@ -876,6 +894,9 @@ export class VehicleCheckinService {
         : `Phiên #${saved.id} chờ thanh toán SePay`,
       saved.status === CheckinStatus.CHECKED_OUT ? 'success' : 'warn',
     );
+    if (result.paymentMethod === CheckoutPaymentMethod.SEPAY_PENDING) {
+      this.publishExitPaymentDisplay(saved, result);
+    }
 
     const reputationPenalty = await this.penalizeOvernight(
       saved,
@@ -2300,6 +2321,8 @@ interface CheckoutFeeResult {
   paymentMethod: CheckoutPaymentMethod;
   referenceCode?: string;
   qrCode?: string;
+  /** Chuỗi VietQR (EMV) gốc của qrCode - màn TFT ở cổng ra tự vẽ mã từ chuỗi này. */
+  qrPayload?: string;
   transactionId?: number;
   closeNow: boolean;
 }

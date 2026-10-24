@@ -83,7 +83,25 @@ export const VEHICLE_CHECKIN_MQTT_TOPICS = {
   WALKIN_DETECTION_CONFIG: 'unipark/gate/walkin-detection',
   // Retained - số chỗ trống chuẩn của BE cho LED 4 số / LED ô đỗ trên ESP32
   PARKING_SLOTS: 'unipark/parking/slots',
+  // Khách vãng lai chờ chuyển khoản ở cổng ra: màn TFT của Super Mini vẽ mã VietQR từ chuỗi EMV.
+  // Thanh toán xong không có tin riêng - lệnh OPEN source SEPAY_CONFIRMED là tín hiệu tắt QR.
+  EXIT_PAYMENT_DISPLAY: 'unipark/gate/exit/payment',
 } as const;
+
+/**
+ * Mã lý do kèm DENY của luồng khách vãng lai (field "code") - loa/màn của Super Mini đổi mã này
+ * thành câu thông báo. "reason" vẫn là câu mô tả đầy đủ cho log.
+ */
+export enum WalkInDenyCode {
+  FACE_TIMEOUT = 'FACE_TIMEOUT',
+  FACE_MISMATCH = 'FACE_MISMATCH',
+  PLATE_UNREADABLE = 'PLATE_UNREADABLE',
+  WALKIN_SESSION_NOT_FOUND = 'WALKIN_SESSION_NOT_FOUND',
+  PLATE_ALREADY_PARKED = 'PLATE_ALREADY_PARKED',
+  CAMERA_NOT_CONFIGURED = 'CAMERA_NOT_CONFIGURED',
+  CANCELLED = 'CANCELLED',
+  SYSTEM_ERROR = 'SYSTEM_ERROR',
+}
 
 // ============================================================
 // Điện thoại Android làm thẻ ở đầu đọc RFID (xem feature/phone-tap.service.ts)

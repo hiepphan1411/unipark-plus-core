@@ -26,6 +26,7 @@ import {
   CheckinStatus,
   VEHICLE_CHECKIN_MQTT_TOPICS,
   VehicleCheckinErrorMessage,
+  WalkInDenyCode,
 } from '../util/vehicle-checkin.constants';
 import { AiRecognitionService } from './ai-recognition.service';
 import { CameraCaptureService } from './camera-capture.service';
@@ -65,6 +66,7 @@ interface CapturedPlate {
 class WalkInStopped extends Error {
   constructor(
     message: string,
+    readonly code: WalkInDenyCode,
     readonly outcome: 'FAILED' | 'CANCELLED' = 'FAILED',
     readonly extra: Partial<WalkInResultPayload> = {},
   ) {
@@ -261,7 +263,11 @@ export class WalkInFlowService implements OnApplicationBootstrap {
         );
       }
       run.flow.fail(run.flow.currentStep, message);
-      this.denyGate(run.direction, message);
+      this.denyGate(
+        run.direction,
+        message,
+        stopped?.code ?? WalkInDenyCode.SYSTEM_ERROR,
+      );
       this.emitResult(run, {
         outcome: stopped?.outcome ?? 'FAILED',
         message,
@@ -299,6 +305,7 @@ export class WalkInFlowService implements OnApplicationBootstrap {
     if (open) {
       throw new WalkInStopped(
         `Biển ${plate.plate} đang có phiên #${open.id} trong bãi - phải check-out xe đó trước`,
+        WalkInDenyCode.PLATE_ALREADY_PARKED,
         'FAILED',
         extra,
       );
@@ -362,6 +369,7 @@ export class WalkInFlowService implements OnApplicationBootstrap {
     if (!session?.faceEmbedding) {
       throw new WalkInStopped(
         `Không có phiên khách vãng lai nào đang gửi với biển ${plate.plate} - xe có thẻ thì quẹt thẻ ở cổng ra`,
+        WalkInDenyCode.WALKIN_SESSION_NOT_FOUND,
         'FAILED',
         { plate: plate.plate, plateImage: plate.image },
       );
@@ -383,7 +391,7 @@ export class WalkInFlowService implements OnApplicationBootstrap {
       face = await this.captureFace(run, faceCamera, session.faceEmbedding);
     } catch (error) {
       if (error instanceof WalkInStopped) {
-        throw new WalkInStopped(error.message, error.outcome, {
+        throw new WalkInStopped(error.message, error.code, error.outcome, {
           ...extra,
           ...error.extra,
         });
@@ -568,6 +576,7 @@ export class WalkInFlowService implements OnApplicationBootstrap {
       if (mismatches >= FACE_MAX_MISMATCHES) {
         throw new WalkInStopped(
           `${lastReason} sau ${mismatches} lần - không phải người đã gửi xe, cần bảo vệ kiểm tra`,
+          WalkInDenyCode.FACE_MISMATCH,
           'FAILED',
           {
             faceImage: evidenceImage,
@@ -586,6 +595,7 @@ export class WalkInFlowService implements OnApplicationBootstrap {
 
     throw new WalkInStopped(
       `Hết ${Math.round(timeoutMs / 1000)}s mà chưa ${expectedEmbedding ? 'xác minh' : 'chụp'} được khuôn mặt: ${lastReason}`,
+      WalkInDenyCode.FACE_TIMEOUT,
     );
   }
 
@@ -641,6 +651,7 @@ export class WalkInFlowService implements OnApplicationBootstrap {
     }
     throw new WalkInStopped(
       `${lastReason} sau ${PLATE_MAX_ATTEMPTS} lần - cần bảo vệ xử lý`,
+      WalkInDenyCode.PLATE_UNREADABLE,
     );
   }
 
@@ -654,6 +665,7 @@ export class WalkInFlowService implements OnApplicationBootstrap {
       run.flow.step(step, 'running', `Tìm camera loại ${type}`);
       throw new WalkInStopped(
         `${VehicleCheckinErrorMessage.CAMERA_NOT_CONFIGURED} - loại ${type}`,
+        WalkInDenyCode.CAMERA_NOT_CONFIGURED,
       );
     }
     return camera;
@@ -677,17 +689,25 @@ export class WalkInFlowService implements OnApplicationBootstrap {
 
   private throwIfCancelled(run: WalkInRun): void {
     if (run.cancelled) {
-      throw new WalkInStopped('Bảo vệ đã huỷ lượt này', 'CANCELLED');
+      throw new WalkInStopped(
+        'Bảo vệ đã huỷ lượt này',
+        WalkInDenyCode.CANCELLED,
+        'CANCELLED',
+      );
     }
   }
 
   /** Lượt dừng thì báo firmware về rảnh ngay (không phải chờ hết timeout). */
-  private denyGate(direction: WalkInDirection, reason: string): void {
+  private denyGate(
+    direction: WalkInDirection,
+    reason: string,
+    code: WalkInDenyCode,
+  ): void {
     this.mqttService.publish(
       direction === 'entry'
         ? VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND
         : VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
-      { action: 'DENY', cardUid: '', reason },
+      { action: 'DENY', cardUid: '', reason, code },
     );
   }
 
