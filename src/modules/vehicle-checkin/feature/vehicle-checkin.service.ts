@@ -93,6 +93,8 @@ import {
 const MIN_PLATE_CONFIDENCE = 0;
 // Mã lỗi Postgres khi vi phạm unique index
 const UNIQUE_VIOLATION = '23505';
+/** Lượt nhập tay chỉ chờ camera chừng này rồi đi tiếp không ảnh (xem captureGateImage). */
+const MANUAL_CAPTURE_TIMEOUT_MS = 2500;
 
 interface BlockingSession {
   session: ParkingSession;
@@ -394,20 +396,28 @@ export class VehicleCheckinService {
    * chụp được (cache trong Redis bởi matchPlateAndCheckin) dù AI không đọc ra biển số từ đó.
    * LUÔN publish MQTT mở barrier: khác với nút vật lý tại cổng (mạch đã tự mở barrier độc lập
    * với endpoint này), nút trên web không có mạch vật lý nào mở hộ - bắt buộc phải tự publish.
+   * Không có thẻ thì đi nhánh chỉ biển số (manualCheckinByPlate).
    */
   async manualCheckinOverride(
     dto: ManualCheckinOverrideDto,
   ): Promise<CardCheckinResponseDto> {
-    const run = this.startGateRun('entry', dto.cardUid);
-    run.log(
-      'info',
-      `Bảo vệ xác nhận tay thẻ ${dto.cardUid}, biển số ${dto.plate}`,
-    );
+    const cardUid = dto.cardUid?.trim();
+    return cardUid
+      ? this.manualCheckinWithCard(cardUid, dto.plate)
+      : this.manualCheckinByPlate(dto.plate);
+  }
+
+  private async manualCheckinWithCard(
+    cardUid: string,
+    plate: string,
+  ): Promise<CardCheckinResponseDto> {
+    const run = this.startGateRun('entry', cardUid);
+    run.log('info', `Bảo vệ xác nhận tay thẻ ${cardUid}, biển số ${plate}`);
 
     run.step('CARD', 'running', 'Xác thực thẻ RFID');
     // resolveCard: lượt chạm điện thoại hiện trên màn giám sát với cardUid PHONE-<userId>,
     // bảo vệ xác nhận tay cho lượt đó giống hệt một thẻ thật
-    const card = await this.resolveCard(dto.cardUid);
+    const card = await this.resolveCard(cardUid);
     if (!card) {
       run.fail('CARD', VehicleCheckinErrorMessage.CARD_NOT_FOUND);
       throw new NotFoundException(VehicleCheckinErrorMessage.CARD_NOT_FOUND);
@@ -444,14 +454,14 @@ export class VehicleCheckinService {
 
     run.step('AI', 'skipped', 'Bảo vệ nhập tay biển số - bỏ qua AI');
     run.step('MATCH', 'running', 'Đối chiếu với xe đã đăng ký');
-    const normalizedTyped = normalizePlate(dto.plate);
+    const normalizedTyped = normalizePlate(plate);
     const matchedVehicle = vehicles.find(
       (vehicle) => normalizePlate(vehicle.plate) === normalizedTyped,
     );
     if (!matchedVehicle) {
       run.fail(
         'MATCH',
-        `Biển ${dto.plate} không thuộc chủ thẻ (xe đã đăng ký: ${vehicles.map((v) => v.plate).join(', ')})`,
+        `Biển ${plate} không thuộc chủ thẻ (xe đã đăng ký: ${vehicles.map((v) => v.plate).join(', ')})`,
       );
       throw new ForbiddenException(VehicleCheckinErrorMessage.PLATE_MISMATCH);
     }
@@ -463,7 +473,7 @@ export class VehicleCheckinService {
     const saved = await this.openSession({
       vehicleId: matchedVehicle.id,
       userId: card.userId,
-      plate: dto.plate,
+      plate,
       entryImage: cachedImage,
       cardUid: card.cardUid,
       trace: run.trace,
@@ -476,7 +486,7 @@ export class VehicleCheckinService {
         action: 'OPEN',
         sessionId: saved.id,
         cardUid: card.cardUid,
-        plate: dto.plate,
+        plate,
       },
     );
     run.step('BARRIER', 'running', 'Đã gửi lệnh mở barrier - chờ xe qua hết');
@@ -485,7 +495,7 @@ export class VehicleCheckinService {
       cardUid: card.cardUid,
       outcome: 'MATCHED',
       attemptCount: 0,
-      detectedPlate: dto.plate,
+      detectedPlate: plate,
       entryImage: cachedImage,
       requiresEmergency: false,
       cardOwner,
@@ -497,12 +507,139 @@ export class VehicleCheckinService {
     });
 
     this.logger.warn(
-      `[MANUAL OVERRIDE] Check-in thu cong the ${card.cardUid}, bien so nhan vien nhap: ${dto.plate}`,
+      `[MANUAL OVERRIDE] Check-in thu cong the ${card.cardUid}, bien so nhan vien nhap: ${plate}`,
     );
     return {
       ...toParkingSessionResponseDto(saved),
       registeredPlate: matchedVehicle.plate,
     };
+  }
+
+  /**
+   * Check-in thủ công không có thẻ: bảo vệ chỉ nhập biển số. Xe đã đăng ký thì gắn phiên cho chủ
+   * xe (vẫn giữ luật 1 tài khoản 1 xe trong bãi), chưa đăng ký thì ghi nhận là khách vãng lai -
+   * cùng cách xử lý với handleEntryEmergencyScan, chỉ khác biển số do người nhập thay vì AI đọc.
+   */
+  private async manualCheckinByPlate(
+    rawPlate: string,
+  ): Promise<CardCheckinResponseDto> {
+    const plate = normalizePlate(rawPlate);
+    const run = this.startGateRun('entry', null);
+    run.log('info', `Bảo vệ nhập tay biển số ${plate}, không quẹt thẻ`);
+    run.step('CARD', 'skipped', 'Không quẹt thẻ - bảo vệ nhập tay biển số');
+
+    run.step('SESSION', 'running', 'Kiểm tra xe đã có phiên đang mở chưa');
+    const parked =
+      await this.vehicleCheckinRepository.findActiveSessionByNormalizedPlate(
+        plate,
+      );
+    if (parked) {
+      run.fail('SESSION', VehicleCheckinErrorMessage.PLATE_ALREADY_IN_LOT);
+      throw new ConflictException(
+        VehicleCheckinErrorMessage.PLATE_ALREADY_IN_LOT,
+      );
+    }
+
+    let vehicle =
+      await this.vehicleCheckinRepository.findVehicleByNormalizedPlateWithOwner(
+        plate,
+      );
+    const ownerUserId =
+      vehicle?.user && !vehicle.user.isDelete ? (vehicle.userId ?? null) : null;
+    if (ownerUserId) {
+      const byAccount =
+        await this.vehicleCheckinRepository.findCurrentSessionByUserId(
+          ownerUserId,
+        );
+      if (byAccount) {
+        const blocking = { session: byAccount, blockedBy: 'ACCOUNT' as const };
+        run.fail('SESSION', describeBlockingSession(blocking));
+        throw new ConflictException(describeBlockingSession(blocking));
+      }
+    }
+    run.trace('SESSION', 'Xe chưa có phiên đang mở', 'success');
+    run.step('AI', 'skipped', 'Bảo vệ nhập tay biển số - bỏ qua AI');
+
+    if (!vehicle) {
+      vehicle = new Vehicle();
+      vehicle.plate = plate;
+      vehicle.userId = null;
+      vehicle.isDefault = false;
+      vehicle.isDelete = false;
+      vehicle = await this.vehicleCheckinRepository.saveVehicle(vehicle);
+    }
+    const cardOwner = ownerUserId
+      ? await this.getCardOwnerInfo(ownerUserId)
+      : null;
+    run.trace(
+      'MATCH',
+      cardOwner
+        ? `Xe đã đăng ký của ${cardOwner.fullName ?? cardOwner.email}`
+        : 'Xe chưa đăng ký - ghi nhận khách vãng lai',
+      'success',
+    );
+
+    const entryImage = await this.captureGateImage(CameraType.ENTRY_GATE);
+    const saved = await this.openSession({
+      vehicleId: vehicle.id,
+      userId: cardOwner ? ownerUserId : null,
+      plate: vehicle.plate,
+      entryImage,
+      cardUid: null,
+      trace: run.trace,
+    });
+
+    this.mqttService.publish(
+      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND,
+      {
+        action: 'OPEN',
+        sessionId: saved.id,
+        plate: saved.entryPlate,
+        source: 'WEB_MANUAL_CHECKIN',
+      },
+    );
+    run.step('BARRIER', 'running', 'Đã gửi lệnh mở barrier - chờ xe qua hết');
+
+    this.gateMonitorGateway.broadcastEntryAttempt({
+      cardUid: null,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate: saved.entryPlate,
+      entryImage: saved.entryImage ?? null,
+      requiresEmergency: false,
+      cardOwner,
+      session: {
+        id: saved.id,
+        entryPlate: saved.entryPlate,
+        entryTime: saved.entryTime.toISOString(),
+      },
+    });
+
+    this.logger.warn(
+      `[MANUAL OVERRIDE] Check-in thu cong khong the, bien so nhan vien nhap: ${plate}`,
+    );
+    return {
+      ...toParkingSessionResponseDto(saved),
+      registeredPlate: vehicle.plate,
+    };
+  }
+
+  /**
+   * Ảnh minh chứng cho lượt nhập tay: chụp không được cũng không chặn lượt, và chờ ngắn hơn
+   * timeout của camera vì nhập tay thường là lúc camera đang lỗi - bảo vệ không thể đứng chờ.
+   */
+  private async captureGateImage(type: CameraType): Promise<string | null> {
+    const camera = await this.vehicleCheckinRepository.findCameraByType(type);
+    if (!camera?.ipCamera) {
+      return null;
+    }
+    const buffer = await Promise.race([
+      this.cameraCaptureService.capturePhoto(camera.ipCamera),
+      new Promise<null>((resolve) =>
+        setTimeout(() => resolve(null), MANUAL_CAPTURE_TIMEOUT_MS),
+      ),
+    ]);
+    return buffer ? this.bufferToDataUri(buffer) : null;
   }
 
   /**
@@ -578,6 +715,8 @@ export class VehicleCheckinService {
           'exit',
         )) ?? undefined;
     }
+    exitImage ??=
+      (await this.captureGateImage(CameraType.EXIT_GATE)) ?? undefined;
 
     const outcome = await this.closeSession(session, {
       exitTime: new Date(),
@@ -613,20 +752,20 @@ export class VehicleCheckinService {
       );
     }
 
-    if (dto.cardUid) {
-      const card = await this.resolveCard(dto.cardUid);
-      const cardOwner = card ? await this.getCardOwnerInfo(card.userId) : null;
-      this.gateMonitorGateway.broadcastExitAttempt({
-        cardUid: dto.cardUid,
-        outcome: 'MATCHED',
-        attemptCount: 0,
-        detectedPlate: dto.plate,
-        exitImage: saved.exitImage ?? null,
-        requiresEmergency: false,
-        cardOwner,
-        session: toExitSessionInfo(outcome),
-      });
-    }
+    // Luôn báo màn giám sát (cả khi không có thẻ) để cột ra hiện đúng ảnh và kết quả lượt này
+    const ownerUserId = dto.cardUid
+      ? (await this.resolveCard(dto.cardUid))?.userId
+      : session.userId;
+    this.gateMonitorGateway.broadcastExitAttempt({
+      cardUid: dto.cardUid ?? null,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate: dto.plate,
+      exitImage: saved.exitImage ?? null,
+      requiresEmergency: false,
+      cardOwner: ownerUserId ? await this.getCardOwnerInfo(ownerUserId) : null,
+      session: toExitSessionInfo(outcome),
+    });
 
     this.logger.warn(
       `[MANUAL OVERRIDE] Check-out thu cong xe ${vehicle.plate} (session ${session.id}), phi=${fee}, paymentMethod=${paymentMethod}`,
@@ -1327,7 +1466,8 @@ export class VehicleCheckinService {
    * Phiên cho lượt RA: theo THẺ trước (như cũ). Vào bằng cách này, ra bằng cách kia (vào quẹt
    * thẻ, ra chạm điện thoại hoặc ngược lại) thì card_uid của phiên không khớp - khi đó lấy phiên
    * đang gửi của chính tài khoản. Thẻ thật chỉ được nhận thêm phiên mà chính chủ thẻ đã vào bằng
-   * điện thoại: thẻ vừa đổi chủ không được ra hộ xe vào bằng thẻ khác.
+   * điện thoại hoặc vào không thẻ (bảo vệ nhập biển số): thẻ vừa đổi chủ không được ra hộ xe vào
+   * bằng thẻ khác.
    */
   private async findExitSession(
     card: RfidCard,
@@ -1349,7 +1489,9 @@ export class VehicleCheckinService {
     const isPhone = parsePhoneCredential(card.cardUid) !== null;
     const enteredByOwnPhone =
       parsePhoneCredential(byAccount.cardUid) === card.userId;
-    return isPhone || enteredByOwnPhone ? byAccount : null;
+    return isPhone || enteredByOwnPhone || !byAccount.cardUid
+      ? byAccount
+      : null;
   }
 
   /** Chụp ảnh từ camera của cổng - lỗi thì tô đỏ bước AI (chưa có ảnh thì AI không chạy được). */
@@ -1658,6 +1800,7 @@ export class VehicleCheckinService {
         exitImage: capturedImage,
         requiresEmergency: attemptCount >= 3,
         cardOwner,
+        candidatePlates: [session.entryPlate],
       });
       return { outcome: 'AI_LOW_CONFIDENCE', attemptCount };
     }
@@ -1690,6 +1833,7 @@ export class VehicleCheckinService {
         exitImage: capturedImage,
         requiresEmergency: attemptCount >= 3,
         cardOwner,
+        candidatePlates: [session.entryPlate],
       });
       return {
         outcome: 'PLATE_MISMATCH',
@@ -2087,6 +2231,7 @@ export class VehicleCheckinService {
         entryImage: capturedImage,
         requiresEmergency: attemptCount >= 3,
         cardOwner,
+        candidatePlates: vehicles.map((vehicle) => vehicle.plate),
       });
       return { outcome: 'AI_LOW_CONFIDENCE', attemptCount };
     }
@@ -2125,6 +2270,7 @@ export class VehicleCheckinService {
         entryImage: capturedImage,
         requiresEmergency: attemptCount >= 3,
         cardOwner,
+        candidatePlates: vehicles.map((vehicle) => vehicle.plate),
       });
       return {
         outcome: 'PLATE_MISMATCH',

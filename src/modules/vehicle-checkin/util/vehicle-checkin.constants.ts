@@ -45,6 +45,7 @@ export enum VehicleCheckinErrorMessage {
   CAMERA_NOT_CONFIGURED = 'Chưa cấu hình camera (camera_configs.ip_camera)',
   CARD_ALREADY_PARKED = 'Thẻ RFID này đang gắn với 1 xe chưa ra khỏi bãi - mỗi thẻ chỉ có 1 phiên gửi xe tại 1 thời điểm',
   ACCOUNT_ALREADY_PARKED = 'Tài khoản đang có xe gửi trong bãi - phải check-out xe đó trước khi vào lượt mới',
+  PLATE_ALREADY_IN_LOT = 'Biển số này đang có phiên gửi xe trong bãi - phải check-out trước khi vào lượt mới',
   PLATE_RECOGNITION_FAILED = 'Không nhận diện được biển số đủ tin cậy sau nhiều lần thử, vui lòng chụp lại ảnh rõ nét hơn',
   PHONE_ACCOUNT_INVALID = 'Tài khoản không còn hoạt động nên không dùng được điện thoại ở cổng',
   PHONE_TAP_NOT_FOUND = 'Lượt chạm không tồn tại hoặc đã hết hạn - bấm Bắt đầu chạm lại',
