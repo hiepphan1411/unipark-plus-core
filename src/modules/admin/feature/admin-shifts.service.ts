@@ -6,9 +6,11 @@ import {
 } from '@nestjs/common';
 import { GuardShiftRepository } from '../data-access/guard-shift.repository';
 import { GuardShift } from '../data-access/guard-shift.entity';
+import { GuardLeaveRepository } from '../data-access/guard-leave.repository';
 import { AdminUserRepository } from '../data-access/admin-user.repository';
 import {
   CreateShiftDto,
+  GuardShiftStatusDto,
   ListShiftsQueryDto,
   ShiftDto,
   UpdateShiftDto,
@@ -16,41 +18,22 @@ import {
 import {
   AdminErrorMessage,
   MAX_SHIFT_REPEAT_WEEKS,
+  NEXT_SHIFT_LOOKAHEAD_DAYS,
+  ON_DUTY_LEAD_MINUTES,
 } from '../util/admin.constants';
+import {
+  addDays,
+  dayNumber,
+  formatShiftDate,
+  interval,
+  minutes,
+  overlaps,
+  vietnamNow,
+} from '../util/shift-time.util';
 import { AdminAuditService } from './admin-audit.service';
+import { GuardShiftNotifier } from './guard-shift-notifier.service';
 import { UserRole } from '../../auth/util/auth.constants';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
-
-const DAY_MS = 86_400_000;
-const MINUTES_PER_DAY = 1440;
-
-function dayNumber(date: string): number {
-  return Date.parse(`${date}T00:00:00Z`) / DAY_MS;
-}
-
-function addDays(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS)
-    .toISOString()
-    .slice(0, 10);
-}
-
-function minutes(time: string): number {
-  const [h, m] = time.split(':').map(Number);
-  return h * 60 + m;
-}
-
-// Khoảng phút tuyệt đối của ca - ca qua đêm kéo sang ngày sau nên so trùng được với ca hôm sau
-function interval(shift: {
-  shiftDate: string;
-  startTime: string;
-  endTime: string;
-}): [number, number] {
-  const base = dayNumber(shift.shiftDate) * MINUTES_PER_DAY;
-  const start = minutes(shift.startTime);
-  let end = minutes(shift.endTime);
-  if (end <= start) end += MINUTES_PER_DAY;
-  return [base + start, base + end];
-}
 
 function toShiftDto(shift: GuardShift): ShiftDto {
   return {
@@ -76,6 +59,8 @@ export class AdminShiftsService {
     private readonly repository: GuardShiftRepository,
     private readonly userRepository: AdminUserRepository,
     private readonly audit: AdminAuditService,
+    private readonly leaveRepository: GuardLeaveRepository,
+    private readonly notifier: GuardShiftNotifier,
   ) {}
 
   async list(query: ListShiftsQueryDto): Promise<ShiftDto[]> {
@@ -91,6 +76,32 @@ export class AdminShiftsService {
       query.guardId,
     );
     return shifts.map(toShiftDto);
+  }
+
+  // Lấy từ hôm qua vì ca đêm hôm qua có thể chưa kết thúc. Đến sớm trước giờ vào ca vẫn tính là
+  // đang trực, nếu không bảo vệ đăng nhập chuẩn bị nhận ca sẽ bị báo nhầm là không có ca
+  async statusOf(guardId: number): Promise<GuardShiftStatusDto> {
+    const now = vietnamNow();
+    const shifts = await this.repository.findInRange(
+      addDays(now.date, -1),
+      addDays(now.date, NEXT_SHIFT_LOOKAHEAD_DAYS),
+      guardId,
+    );
+    const current = shifts.find((shift) => {
+      const [start, end] = interval(shift);
+      return (
+        now.absoluteMinutes >= start - ON_DUTY_LEAD_MINUTES &&
+        now.absoluteMinutes < end
+      );
+    });
+    const next = shifts.find(
+      (shift) => shift !== current && interval(shift)[0] > now.absoluteMinutes,
+    );
+    return {
+      onDuty: current !== undefined,
+      current: current ? toShiftDto(current) : null,
+      next: next ? toShiftDto(next) : null,
+    };
   }
 
   async create(dto: CreateShiftDto, actor: RequestUser): Promise<ShiftDto[]> {
@@ -121,11 +132,16 @@ export class AdminShiftsService {
         createdBy: actor.userId,
       }),
     );
+    await this.assertNotOnLeave(dto.guardId, shifts);
     await this.assertNoOverlap(dto.guardId, shifts);
     const saved = await this.repository.saveMany(shifts);
     void this.audit.log(
       actor,
       `xếp ${saved.length} ca trực cho bảo vệ #${dto.guardId} từ ${dto.date}`,
+    );
+    this.notifier.shiftsChanged(
+      dto.guardId,
+      `Bạn được xếp ${saved.length} ca trực từ ${formatShiftDate(dto.date)}.`,
     );
     const withGuard = await this.repository.findInRange(
       dates[0],
@@ -142,6 +158,8 @@ export class AdminShiftsService {
     actor: RequestUser,
   ): Promise<ShiftDto> {
     const shift = await this.requireShift(id);
+    const previousGuardId = shift.guardId;
+    const previousDate = shift.shiftDate;
     if (dto.guardId !== undefined && dto.guardId !== shift.guardId) {
       await this.requireGuard(dto.guardId);
       shift.guardId = dto.guardId;
@@ -155,12 +173,22 @@ export class AdminShiftsService {
     if (dto.note !== undefined) shift.note = dto.note.trim() || null;
     if (shift.startTime === shift.endTime)
       throw new BadRequestException(AdminErrorMessage.SHIFT_TIME_INVALID);
+    await this.assertNotOnLeave(shift.guardId, [shift]);
     await this.assertNoOverlap(shift.guardId, [shift], shift.id);
     await this.repository.saveMany([shift]);
     void this.audit.log(
       actor,
       `sửa ca trực ${id} (bảo vệ #${shift.guardId}, ${shift.shiftDate})`,
     );
+    this.notifier.shiftsChanged(
+      shift.guardId,
+      `Ca trực ngày ${formatShiftDate(shift.shiftDate)} đã được cập nhật: ${shift.startTime}-${shift.endTime}.`,
+    );
+    if (previousGuardId !== shift.guardId)
+      this.notifier.shiftsChanged(
+        previousGuardId,
+        `Bạn không còn ca trực ngày ${formatShiftDate(previousDate)}.`,
+      );
     return toShiftDto((await this.repository.findById(id))!);
   }
 
@@ -171,7 +199,30 @@ export class AdminShiftsService {
       actor,
       `xóa ca trực ${shift.shiftDate} ${shift.startTime}-${shift.endTime} của bảo vệ #${shift.guardId}`,
     );
+    this.notifier.shiftsChanged(
+      shift.guardId,
+      `Ca trực ${shift.startTime}-${shift.endTime} ngày ${formatShiftDate(shift.shiftDate)} đã bị gỡ.`,
+    );
     return { status: 'deleted' };
+  }
+
+  private async assertNotOnLeave(
+    guardId: number,
+    candidates: GuardShift[],
+  ): Promise<void> {
+    const dates = candidates.map((c) => c.shiftDate).sort();
+    const leaves = await this.leaveRepository.findApprovedInRange(
+      dates[0],
+      dates[dates.length - 1],
+      guardId,
+    );
+    const onLeave = dates.find((date) =>
+      leaves.some((l) => date >= l.fromDate && date <= l.toDate),
+    );
+    if (onLeave)
+      throw new ConflictException(
+        `${AdminErrorMessage.SHIFT_ON_LEAVE} (${onLeave})`,
+      );
   }
 
   // So với mọi ca của cùng bảo vệ trong khoảng ±1 ngày (ca qua đêm lấn sang ngày kế)
@@ -190,12 +241,9 @@ export class AdminShiftsService {
     ).filter((s) => s.id !== excludeId);
     const all = [...existing, ...candidates];
     for (const candidate of candidates) {
-      const [start, end] = interval(candidate);
-      const clash = all.some((other) => {
-        if (other === candidate) return false;
-        const [oStart, oEnd] = interval(other);
-        return start < oEnd && oStart < end;
-      });
+      const clash = all.some(
+        (other) => other !== candidate && overlaps(candidate, other),
+      );
       if (clash)
         throw new ConflictException(
           `${AdminErrorMessage.SHIFT_OVERLAP} (${candidate.shiftDate})`,

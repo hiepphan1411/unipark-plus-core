@@ -99,3 +99,20 @@ export class ShiftDto {
   @ApiProperty({ enum: ShiftKind }) kind!: ShiftKind;
   @ApiProperty({ type: String, nullable: true }) note!: string | null;
 }
+
+export class GuardShiftStatusDto {
+  @ApiProperty({
+    description: 'Đang trong ca, tính cả 30 phút trước giờ vào ca',
+  })
+  onDuty!: boolean;
+
+  @ApiProperty({ type: ShiftDto, nullable: true })
+  current!: ShiftDto | null;
+
+  @ApiProperty({
+    type: ShiftDto,
+    nullable: true,
+    description: 'Ca kế tiếp trong 30 ngày tới',
+  })
+  next!: ShiftDto | null;
+}

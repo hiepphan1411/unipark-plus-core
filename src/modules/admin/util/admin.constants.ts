@@ -20,6 +20,13 @@ export enum ShiftKind {
   EXTRA = 'EXTRA',
 }
 
+export enum GuardLeaveStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  CANCELLED = 'CANCELLED',
+}
+
 export enum ReportGranularity {
   DAY = 'day',
   WEEK = 'week',
@@ -28,6 +35,27 @@ export enum ReportGranularity {
 
 /** Số ca tối đa sinh ra từ 1 lần lặp lại hằng tuần - chặn tạo nhầm hàng nghìn dòng */
 export const MAX_SHIFT_REPEAT_WEEKS = 26;
+
+/** Bảo vệ thường đăng nhập trước giờ vào ca để nhận bàn giao */
+export const ON_DUTY_LEAD_MINUTES = 30;
+export const NEXT_SHIFT_LOOKAHEAD_DAYS = 30;
+
+export const MAX_LEAVE_DAYS = 14;
+export const LEAVE_LIST_LIMIT = 200;
+
+export const MAX_AUTO_SCHEDULE_DAYS = 62;
+export const MAX_AUTO_SCHEDULE_TEMPLATES = 8;
+export const MAX_GUARDS_PER_TEMPLATE = 10;
+/** Phương án gửi lại khi áp dụng phải lọt giới hạn 100KB của body JSON */
+export const MAX_AUTO_SCHEDULE_SLOTS = 800;
+/** Ca xếp tự động ghi chú để admin phân biệt với ca tự xếp tay */
+export const AUTO_SHIFT_NOTE = 'Xếp tự động';
+
+// Mặc định theo Bộ luật Lao động 2019: Điều 110 nghỉ 12 giờ trước khi chuyển ca, Điều 105 tối đa
+// 48 giờ mỗi tuần, Điều 111 nghỉ ít nhất 1 ngày mỗi tuần nên không làm quá 6 ngày liên tiếp
+export const DEFAULT_MIN_REST_HOURS = 12;
+export const DEFAULT_MAX_HOURS_PER_WEEK = 48;
+export const DEFAULT_MAX_CONSECUTIVE_DAYS = 6;
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,5 +82,16 @@ export enum AdminErrorMessage {
   SHIFT_NOT_GUARD = 'Chỉ xếp ca cho tài khoản Bảo vệ',
   SHIFT_TIME_INVALID = 'Giờ kết thúc phải khác giờ bắt đầu',
   SHIFT_OVERLAP = 'Ca trực bị trùng giờ với ca khác của cùng bảo vệ',
+  SHIFT_ON_LEAVE = 'Bảo vệ có đơn nghỉ đã duyệt trong ngày này',
+  LEAVE_NOT_FOUND = 'Không tìm thấy đơn xin nghỉ',
+  LEAVE_RANGE_INVALID = 'Ngày nghỉ phải từ hôm nay trở đi và dài tối đa 14 ngày',
+  LEAVE_OVERLAP = 'Đã có đơn xin nghỉ trùng khoảng thời gian này',
+  LEAVE_NOT_PENDING = 'Chỉ hủy được đơn đang chờ duyệt',
+  LEAVE_ALREADY_REVIEWED = 'Đơn đã được xử lý trước đó - hãy tải lại danh sách',
   RANGE_INVALID = 'Khoảng thời gian không hợp lệ (tối đa 366 ngày)',
+  AUTO_RANGE_INVALID = 'Kỳ xếp lịch phải bắt đầu từ hôm nay và dài tối đa 62 ngày',
+  AUTO_TOO_MANY_SLOTS = 'Kỳ xếp quá lớn (tối đa 800 lượt ca) - hãy rút ngắn kỳ hoặc giảm số người mỗi ca',
+  AUTO_NO_GUARD = 'Chưa chọn bảo vệ nào đang hoạt động để xếp ca',
+  AUTO_GUARD_INVALID = 'Có ca được xếp cho tài khoản không phải bảo vệ đang hoạt động',
+  AUTO_SHIFT_INVALID = 'Có ca nằm ngoài kỳ xếp hoặc đã qua giờ bắt đầu - hãy chạy lại',
 }

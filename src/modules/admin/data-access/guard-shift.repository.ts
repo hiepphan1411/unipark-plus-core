@@ -36,4 +36,15 @@ export class GuardShiftRepository {
   async remove(shift: GuardShift): Promise<void> {
     await this.repository.remove(shift);
   }
+
+  // Xóa ca cũ và thêm ca mới cùng một giao dịch: lỗi giữa chừng không được để kỳ đó mất lịch
+  async replaceShifts(
+    removed: GuardShift[],
+    added: GuardShift[],
+  ): Promise<void> {
+    await this.repository.manager.transaction(async (manager) => {
+      if (removed.length > 0) await manager.remove(GuardShift, removed);
+      await manager.save(GuardShift, added);
+    });
+  }
 }
