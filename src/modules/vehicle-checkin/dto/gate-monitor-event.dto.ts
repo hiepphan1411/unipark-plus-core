@@ -41,6 +41,8 @@ export interface GateEntryAttemptPayload {
   // CARD = chính thẻ này còn phiên chưa đóng (kể cả phiên của chủ thẻ trước);
   // ACCOUNT = tài khoản chủ thẻ đang có xe khác trong bãi.
   blockedBy?: 'CARD' | 'ACCOUNT';
+  // Khi AI thất bại: các biển đã đăng ký của chủ thẻ để bảo vệ chọn nhanh thay vì gõ lại.
+  candidatePlates?: string[];
   // Chưa dùng ở frontend v1 (chỉ có đúng 1 gate thật) - để sẵn cho lúc cần room WebSocket theo
   // từng gate khi có gate thứ 2.
   gateId?: string;
@@ -89,6 +91,8 @@ export interface GateExitAttemptPayload {
   requiresEmergency: boolean;
   cardOwner: GateMonitorCardOwner | null;
   session?: GateExitAttemptSessionInfo;
+  // Khi AI thất bại: biển lúc vào của phiên đang mở để bảo vệ chọn nhanh thay vì gõ lại.
+  candidatePlates?: string[];
   gateId?: string;
 }
 

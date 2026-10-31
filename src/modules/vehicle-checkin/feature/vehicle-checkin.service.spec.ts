@@ -73,6 +73,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       | 'saveSession'
       | 'findSessionByPaymentReferenceCode'
       | 'findActiveCardByUid'
+      | 'findCameraByType'
     >
   >;
   let paymentService: jest.Mocked<
@@ -111,6 +112,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       saveSession: jest.fn(),
       findSessionByPaymentReferenceCode: jest.fn(),
       findActiveCardByUid: jest.fn(),
+      findCameraByType: jest.fn().mockResolvedValue(null),
     };
     paymentService = {
       hasActivePackage: jest.fn(),
@@ -389,7 +391,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     expect(result.paymentMethod).toBe(CheckoutPaymentMethod.WALLET_DEDUCTED);
   });
 
-  it('KHÔNG có cardUid (bảo vệ gõ biển tay): vẫn mở barrier khi đóng phiên, nhưng không ảnh, không broadcast gate:exit-attempt', async () => {
+  it('KHÔNG có cardUid (bảo vệ gõ biển tay): vẫn mở barrier khi đóng phiên và báo gate:exit-attempt để màn giám sát hiện kết quả', async () => {
     const vehicle = Object.assign(new Vehicle(), {
       id: 1,
       plate: '51H-123.45',
@@ -417,7 +419,9 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
         source: 'WEB_MANUAL_CHECKOUT',
       }),
     );
-    expect(gateMonitorGateway.broadcastExitAttempt).not.toHaveBeenCalled();
+    expect(gateMonitorGateway.broadcastExitAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ cardUid: null, outcome: 'MATCHED' }),
+    );
     expect(rfidRecognitionAttemptRepository.clear).not.toHaveBeenCalled();
   });
 
@@ -1017,6 +1021,27 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     expect(cameraCaptureService.capturePhoto).toHaveBeenCalled();
   });
 
+  it('bảo vệ nhập biển số lúc vào (không thẻ), ra bằng thẻ của chính chủ: lấy phiên của tài khoản', async () => {
+    repo.findActiveCardByUid.mockResolvedValue(card);
+    repo.findActiveSessionByCardUid.mockResolvedValue(null);
+    repo.findCurrentSessionByUserId.mockResolvedValue(
+      buildSession({ userId: 42, cardUid: null }),
+    );
+    aiRecognitionService.recognizePlate.mockResolvedValue({
+      success: true,
+      plate_text: '29A-999.99',
+      confidence: 0.95,
+      detection: null,
+      processing_time_ms: 100,
+      message: null,
+      annotated_image: 'data:image/jpeg;base64,fake',
+    });
+
+    await service.handleExitRfidScanned('RFID_STD_102');
+
+    expect(cameraCaptureService.capturePhoto).toHaveBeenCalled();
+  });
+
   it('thẻ thật không ra hộ phiên vào bằng thẻ khác của tài khoản', async () => {
     repo.findActiveCardByUid.mockResolvedValue(card);
     repo.findActiveSessionByCardUid.mockResolvedValue(null);
@@ -1359,6 +1384,146 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
       'unipark/gate/entry/barrier/command',
       expect.objectContaining({ action: 'DENY' }),
     );
+  });
+});
+
+describe('VehicleCheckinService.manualCheckinOverride - chỉ nhập biển số', () => {
+  let service: VehicleCheckinService;
+  let repo: jest.Mocked<
+    Pick<
+      VehicleCheckinRepository,
+      | 'findActiveSessionByNormalizedPlate'
+      | 'findVehicleByNormalizedPlateWithOwner'
+      | 'findCurrentSessionByUserId'
+      | 'findCameraByType'
+      | 'saveVehicle'
+      | 'saveSession'
+    >
+  >;
+  let gateMonitorGateway: jest.Mocked<
+    Pick<GateMonitorGateway, 'broadcastEntryAttempt' | 'broadcastFlowEvent'>
+  >;
+  let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
+
+  const owned = Object.assign(new Vehicle(), {
+    id: 7,
+    plate: '51H-123.45',
+    userId: 42,
+    user: { id: 42, isDelete: false },
+  });
+
+  beforeEach(() => {
+    repo = {
+      findActiveSessionByNormalizedPlate: jest.fn().mockResolvedValue(null),
+      findVehicleByNormalizedPlateWithOwner: jest.fn().mockResolvedValue(null),
+      findCurrentSessionByUserId: jest.fn().mockResolvedValue(null),
+      findCameraByType: jest.fn().mockResolvedValue(null),
+      saveVehicle: jest.fn((vehicle: Vehicle) =>
+        Promise.resolve(Object.assign(vehicle, { id: 99 })),
+      ),
+      saveSession: jest.fn((session: ParkingSession) =>
+        Promise.resolve(Object.assign(session, { id: 'sess-new' })),
+      ),
+    };
+    gateMonitorGateway = {
+      broadcastEntryAttempt: jest.fn(),
+      broadcastFlowEvent: jest.fn(),
+    };
+    mqttService = { publish: jest.fn() };
+
+    service = new VehicleCheckinService(
+      mqttService as unknown as MqttService,
+      {} as AiRecognitionService,
+      {} as CameraCaptureService,
+      repo as unknown as VehicleCheckinRepository,
+      {
+        findById: jest.fn().mockResolvedValue({
+          id: 42,
+          fullName: 'A',
+          email: 'a@b.c',
+          phoneNumber: null,
+          isDelete: false,
+          status: UserStatus.ACTIVE,
+        }),
+      } as unknown as UserRepository,
+      { get: jest.fn() } as unknown as ConfigService,
+      {} as RfidRecognitionAttemptRepository,
+      gateMonitorGateway as unknown as GateMonitorGateway,
+      {} as PaymentService,
+      {} as PricingService,
+      {
+        send: jest.fn().mockResolvedValue(undefined),
+      } as unknown as NotificationService,
+      {} as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
+    );
+  });
+
+  it('xe đã đăng ký: gắn phiên cho chủ xe, không có thẻ, vẫn mở barrier và báo màn giám sát', async () => {
+    repo.findVehicleByNormalizedPlateWithOwner.mockResolvedValue(owned);
+
+    const result = await service.manualCheckinOverride({
+      plate: ' 51h-123.45 ',
+    });
+
+    expect(result.registeredPlate).toBe('51H-123.45');
+    expect(repo.saveVehicle).not.toHaveBeenCalled();
+    expect(repo.saveSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        vehicleId: 7,
+        userId: 42,
+        entryPlate: '51H-123.45',
+      }),
+    );
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND,
+      expect.objectContaining({ action: 'OPEN', sessionId: 'sess-new' }),
+    );
+    expect(gateMonitorGateway.broadcastEntryAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ cardUid: null, outcome: 'MATCHED' }),
+    );
+  });
+
+  it('thẻ bỏ trống hoặc chỉ có khoảng trắng cũng đi nhánh chỉ biển số', async () => {
+    await service.manualCheckinOverride({
+      cardUid: '  ',
+      plate: '59F1-987.65',
+    });
+
+    expect(repo.saveSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('xe chưa đăng ký: tạo xe khách vãng lai, phiên không có chủ', async () => {
+    await service.manualCheckinOverride({ plate: '59F1-987.65' });
+
+    expect(repo.saveVehicle).toHaveBeenCalledWith(
+      expect.objectContaining({ plate: '59F1-987.65', userId: null }),
+    );
+    expect(repo.saveSession).toHaveBeenCalledWith(
+      expect.objectContaining({ vehicleId: 99, userId: null }),
+    );
+  });
+
+  it('biển số đang có phiên trong bãi: ném ConflictException, không mở barrier', async () => {
+    repo.findActiveSessionByNormalizedPlate.mockResolvedValue(buildSession());
+
+    await expect(
+      service.manualCheckinOverride({ plate: '51H-123.45' }),
+    ).rejects.toThrow(ConflictException);
+    expect(repo.saveSession).not.toHaveBeenCalled();
+    expect(mqttService.publish).not.toHaveBeenCalled();
+  });
+
+  it('chủ xe đang có xe khác trong bãi: vẫn giữ luật 1 tài khoản 1 xe', async () => {
+    repo.findVehicleByNormalizedPlateWithOwner.mockResolvedValue(owned);
+    repo.findCurrentSessionByUserId.mockResolvedValue(
+      buildSession({ userId: 42, entryPlate: '29A-111.11' }),
+    );
+
+    await expect(
+      service.manualCheckinOverride({ plate: '51H-123.45' }),
+    ).rejects.toThrow(ConflictException);
+    expect(repo.saveSession).not.toHaveBeenCalled();
   });
 });
 
