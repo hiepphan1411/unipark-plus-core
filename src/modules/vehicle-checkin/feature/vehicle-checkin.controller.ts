@@ -369,7 +369,9 @@ export class VehicleCheckinController {
       'Bảo vệ quan sát camera, tự xác nhận biển số rồi gọi endpoint này: tạo phiên check-in ' +
       'với biển số nhập tay, ảnh lấy từ ảnh cuối camera đã chụp được, và LUÔN publish MQTT mở ' +
       'barrier (khác nút vật lý, gọi endpoint này qua web không có mạch nào tự mở barrier). ' +
-      'Từng bước được phát lên WebSocket /ws/gate-monitor (gate:flow-event).',
+      'Không gửi cardUid thì chỉ cần biển số: xe đã đăng ký gắn phiên cho chủ xe, chưa đăng ký ' +
+      'ghi nhận là khách vãng lai. Từng bước được phát lên WebSocket /ws/gate-monitor ' +
+      '(gate:flow-event).',
   })
   @ApiResponse({
     status: 201,
