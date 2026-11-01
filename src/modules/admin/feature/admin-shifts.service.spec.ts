@@ -2,8 +2,11 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AdminShiftsService } from './admin-shifts.service';
 import { GuardShiftRepository } from '../data-access/guard-shift.repository';
 import { GuardShift } from '../data-access/guard-shift.entity';
+import { GuardLeaveRequest } from '../data-access/guard-leave.entity';
+import { GuardLeaveRepository } from '../data-access/guard-leave.repository';
 import { AdminUserRepository } from '../data-access/admin-user.repository';
 import { AdminAuditService } from './admin-audit.service';
+import { GuardShiftNotifier } from './guard-shift-notifier.service';
 import { User } from '../../auth/data-access/user.entity';
 import { UserRole } from '../../auth/util/auth.constants';
 import { ShiftKind } from '../util/admin.constants';
@@ -33,9 +36,13 @@ describe('AdminShiftsService', () => {
   let stored: GuardShift[];
   let service: AdminShiftsService;
   let userRepository: jest.Mocked<Pick<AdminUserRepository, 'findById'>>;
+  let approvedLeaves: Partial<GuardLeaveRequest>[];
+  let shiftsChanged: jest.Mock;
 
   beforeEach(() => {
     stored = [];
+    approvedLeaves = [];
+    shiftsChanged = jest.fn();
     const repository = {
       findInRange: jest.fn((from: string, to: string) =>
         Promise.resolve(
@@ -63,6 +70,10 @@ describe('AdminShiftsService', () => {
       {
         log: jest.fn().mockResolvedValue(undefined),
       } as unknown as AdminAuditService,
+      {
+        findApprovedInRange: jest.fn(() => Promise.resolve(approvedLeaves)),
+      } as unknown as GuardLeaveRepository,
+      { shiftsChanged } as unknown as GuardShiftNotifier,
     );
   });
 
@@ -121,5 +132,81 @@ describe('AdminShiftsService', () => {
     await expect(create('2026-09-28', '08:00', '08:00')).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+
+  it('không cho xếp tay vào ngày nghỉ đã duyệt', async () => {
+    approvedLeaves.push({ fromDate: '2026-09-28', toDate: '2026-09-29' });
+    await expect(create('2026-09-29', '06:00', '14:00')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(stored).toHaveLength(0);
+  });
+
+  it('xếp ca xong báo cho bảo vệ', async () => {
+    await create('2026-09-28', '06:00', '14:00');
+    expect(shiftsChanged).toHaveBeenCalledWith(
+      14,
+      expect.stringContaining('28/09/2026'),
+    );
+  });
+
+  describe('statusOf', () => {
+    const at = (time: string) =>
+      jest.useFakeTimers({ now: new Date(`${time}+07:00`) });
+
+    afterEach(() => jest.useRealTimers());
+
+    it('không có ca nào thì báo không trực', async () => {
+      at('2026-09-28T10:00:00');
+      await expect(service.statusOf(14)).resolves.toEqual({
+        onDuty: false,
+        current: null,
+        next: null,
+      });
+    });
+
+    it('đang trong ca thì báo đang trực', async () => {
+      stored.push(shift('2026-09-28', '06:00', '14:00'));
+      at('2026-09-28T10:00:00');
+      const status = await service.statusOf(14);
+      expect(status.onDuty).toBe(true);
+      expect(status.current?.date).toBe('2026-09-28');
+    });
+
+    it('ca đêm hôm qua chưa kết thúc vẫn là đang trực', async () => {
+      stored.push(shift('2026-09-27', '22:00', '06:00'));
+      at('2026-09-28T02:00:00');
+      await expect(service.statusOf(14)).resolves.toMatchObject({
+        onDuty: true,
+      });
+    });
+
+    it('đến sớm 30 phút trước giờ vào ca tính là đang trực', async () => {
+      stored.push(shift('2026-09-28', '14:00', '22:00'));
+      at('2026-09-28T13:30:00');
+      await expect(service.statusOf(14)).resolves.toMatchObject({
+        onDuty: true,
+      });
+    });
+
+    it('ngoài giờ ca thì báo không trực kèm ca kế tiếp', async () => {
+      stored.push(
+        shift('2026-09-28', '06:00', '14:00'),
+        shift('2026-09-30', '14:00', '22:00'),
+      );
+      at('2026-09-28T15:00:00');
+      const status = await service.statusOf(14);
+      expect(status.onDuty).toBe(false);
+      expect(status.next?.date).toBe('2026-09-30');
+    });
+
+    it('tính theo giờ VN dù máy chủ chạy UTC', async () => {
+      stored.push(shift('2026-09-28', '01:00', '05:00'));
+      // 18:00 UTC ngày 27 = 01:00 ngày 28 giờ VN
+      jest.useFakeTimers({ now: new Date('2026-09-27T18:00:00Z') });
+      await expect(service.statusOf(14)).resolves.toMatchObject({
+        onDuty: true,
+      });
+    });
   });
 });

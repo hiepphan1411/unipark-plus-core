@@ -18,6 +18,12 @@ export enum NotificationType {
   NEW_DEVICE_LOGIN = 'NEW_DEVICE_LOGIN',
   /** Yêu cầu cấp thẻ RFID được duyệt / từ chối / đã cấp thẻ - mở màn "Thẻ của tôi" */
   RFID_CARD_REQUEST_UPDATED = 'RFID_CARD_REQUEST_UPDATED',
+  /** Lịch trực của bảo vệ vừa được thêm, sửa hoặc gỡ ca */
+  GUARD_SHIFT_UPDATED = 'GUARD_SHIFT_UPDATED',
+  /** Bảo vệ gửi đơn xin nghỉ - gửi cho Admin */
+  GUARD_LEAVE_REQUESTED = 'GUARD_LEAVE_REQUESTED',
+  /** Đơn xin nghỉ được duyệt / từ chối / thu hồi - gửi cho bảo vệ */
+  GUARD_LEAVE_REVIEWED = 'GUARD_LEAVE_REVIEWED',
   SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
 }
 

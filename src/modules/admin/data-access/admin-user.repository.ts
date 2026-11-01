@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, In, Repository } from 'typeorm';
 import { User } from '../../auth/data-access/user.entity';
 import { UserRole, UserStatus } from '../../auth/util/auth.constants';
 import type { UserSort } from '../dto/admin-users.dto';
@@ -76,6 +76,19 @@ export class AdminUserRepository {
 
   findById(id: number): Promise<User | null> {
     return this.repository.findOne({ where: { id, isDelete: false } });
+  }
+
+  /** Bỏ trống ids = mọi bảo vệ đang hoạt động */
+  findActiveGuards(ids?: number[]): Promise<User[]> {
+    return this.repository.find({
+      where: {
+        role: UserRole.SECURITY,
+        status: UserStatus.ACTIVE,
+        isDelete: false,
+        ...(ids?.length ? { id: In(ids) } : {}),
+      },
+      order: { fullName: 'ASC', id: 'ASC' },
+    });
   }
 
   existsByEmail(email: string): Promise<boolean> {
