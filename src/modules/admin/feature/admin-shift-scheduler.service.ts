@@ -22,6 +22,7 @@ import {
   DEFAULT_MAX_CONSECUTIVE_DAYS,
   DEFAULT_MAX_HOURS_PER_WEEK,
   DEFAULT_MIN_REST_HOURS,
+  FAIR_SHARE_MIN_REST_HOURS,
   MAX_AUTO_SCHEDULE_DAYS,
   MAX_AUTO_SCHEDULE_SLOTS,
   ShiftKind,
@@ -30,6 +31,7 @@ import {
   isNightShift,
   RosterFixedShift,
   RosterProblem,
+  RosterRules,
   RosterShift,
   rotationRank,
   solveRoster,
@@ -70,6 +72,19 @@ function toRosterShift(times: {
     night: isNightShift(start, end),
     weekend: weekdayOfDay(day) >= 5,
     rank: rotationRank(start),
+  };
+}
+
+// Admin đã đồng ý chia đều nên phủ lịch được ưu tiên hơn trần giờ, nhưng trùng giờ, ngày nghỉ và
+// giờ nghỉ tối thiểu vẫn giữ: ba thứ này là giới hạn thật của con người, không nới đến vô lý được
+function fairShareRules(rules: RosterRules): RosterRules {
+  return {
+    minRestMinutes: Math.min(
+      rules.minRestMinutes,
+      FAIR_SHARE_MIN_REST_HOURS * 60,
+    ),
+    maxMinutesPerWeek: Number.MAX_SAFE_INTEGER,
+    maxConsecutiveDays: Number.MAX_SAFE_INTEGER,
   };
 }
 
@@ -146,7 +161,7 @@ export class AdminShiftSchedulerService {
         markUnavailable(leave.guardId, day);
     }
 
-    const rules = {
+    const rules: RosterRules = {
       minRestMinutes: (dto.minRestHours ?? DEFAULT_MIN_REST_HOURS) * 60,
       maxMinutesPerWeek:
         (dto.maxHoursPerWeek ?? DEFAULT_MAX_HOURS_PER_WEEK) * 60,
@@ -162,12 +177,15 @@ export class AdminShiftSchedulerService {
       fixed,
       periodStartDay: dayNumber(dto.from),
       periodEndDay: dayNumber(dto.to),
-      rules,
+      rules: dto.fairShare ? fairShareRules(rules) : rules,
     };
 
     const seed = dto.seed ?? randomInt(0, 2 ** 31 - 1);
     const startedAt = Date.now();
-    const solution = await solveRoster(problem, { seed });
+    const solution = await solveRoster(problem, {
+      seed,
+      chronological: dto.fairShare,
+    });
     const durationMs = Date.now() - startedAt;
 
     const proposals = slots.flatMap((slot, index) => {
@@ -221,6 +239,7 @@ export class AdminShiftSchedulerService {
       requiredGuards: this.requiredGuards(
         problem,
         periodKept.filter((s) => selected.has(s.guardId)),
+        rules.maxMinutesPerWeek,
       ),
       baseline,
       optimized,
@@ -427,7 +446,11 @@ export class AdminShiftSchedulerService {
 
   // Cận dưới theo tổng giờ của tuần nặng nhất: ít hơn chắc chắn thiếu, đủ số này chưa chắc phủ hết
   // vì còn vướng giờ nghỉ, nên chỉ dùng để gợi ý khi lịch còn ô trống
-  private requiredGuards(problem: RosterProblem, kept: GuardShift[]): number {
+  private requiredGuards(
+    problem: RosterProblem,
+    kept: GuardShift[],
+    maxMinutesPerWeek: number,
+  ): number {
     const minutesByWeek = new Map<number, number>();
     const shifts = [...problem.slots, ...kept.map(toRosterShift)];
     for (const shift of shifts) {
@@ -438,6 +461,6 @@ export class AdminShiftSchedulerService {
       );
     }
     const heaviest = Math.max(0, ...minutesByWeek.values());
-    return Math.ceil(heaviest / problem.rules.maxMinutesPerWeek);
+    return Math.ceil(heaviest / maxMinutesPerWeek);
   }
 }

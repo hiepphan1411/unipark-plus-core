@@ -117,6 +117,90 @@ describe('AdminShiftSchedulerService', () => {
     expect(result.requiredGuards).toBe(4);
   });
 
+  describe('chia đều khi thiếu người', () => {
+    const hoursOf = (result: { guards: { hours: number }[] }) =>
+      result.guards.map((g) => g.hours);
+
+    it('hai bảo vệ phủ hết 21 ca, lệch không quá một ca', async () => {
+      const normal = await service.preview({ ...WEEK, guardIds: [1, 2] });
+      const shared = await service.preview({
+        ...WEEK,
+        guardIds: [1, 2],
+        fairShare: true,
+      });
+
+      expect(normal.optimized.unfilled).toBeGreaterThan(0);
+      expect(shared.optimized.unfilled).toBe(0);
+      const hours = hoursOf(shared);
+      expect(Math.max(...hours) - Math.min(...hours)).toBeLessThanOrEqual(8);
+    });
+
+    it('một tháng ba bảo vệ cũng phủ hết và chia đều', async () => {
+      const shared = await service.preview({
+        ...WEEK,
+        to: '2026-11-29',
+        guardIds: [1, 2, 3],
+        fairShare: true,
+      });
+
+      expect(shared.optimized.unfilled).toBe(0);
+      const hours = hoursOf(shared);
+      expect(Math.max(...hours) - Math.min(...hours)).toBeLessThanOrEqual(8);
+    });
+
+    it('vẫn giữ giờ nghỉ tối thiểu nên một người không phủ nổi cả lịch', async () => {
+      const shared = await service.preview({
+        ...WEEK,
+        guardIds: [1],
+        fairShare: true,
+      });
+
+      expect(shared.optimized.unfilled).toBeGreaterThan(0);
+      const times = shared.proposals
+        .map((p) => {
+          const start = Date.parse(`${p.date}T${p.startTime}:00Z`) / 3_600_000;
+          return { start, end: start + 8 };
+        })
+        .sort((a, b) => a.start - b.start);
+      times.slice(1).forEach((shift, i) => {
+        expect(shift.start - times[i].end).toBeGreaterThanOrEqual(8);
+      });
+    });
+
+    it('giữ giờ nghỉ admin đặt nếu thấp hơn mức tối thiểu', async () => {
+      const shared = await service.preview({
+        ...WEEK,
+        guardIds: [1],
+        minRestHours: 0,
+        fairShare: true,
+      });
+      expect(shared.optimized.unfilled).toBe(0);
+    });
+
+    it('không xếp vào ngày nghỉ dù đang chia đều', async () => {
+      const shared = await service.preview({
+        ...WEEK,
+        guardIds: [1, 2],
+        leaves: [{ guardId: 1, date: '2026-11-04' }],
+        fairShare: true,
+      });
+      expect(
+        shared.proposals.filter(
+          (p) => p.guardId === 1 && p.date === '2026-11-04',
+        ),
+      ).toEqual([]);
+    });
+
+    it('số bảo vệ gợi ý vẫn tính theo trần giờ gốc', async () => {
+      const shared = await service.preview({
+        ...WEEK,
+        guardIds: [1, 2],
+        fairShare: true,
+      });
+      expect(shared.requiredGuards).toBe(4);
+    });
+  });
+
   it('không xếp vào ngày nghỉ đăng ký', async () => {
     const result = await service.preview({
       ...WEEK,
