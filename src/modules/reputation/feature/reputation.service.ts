@@ -187,15 +187,35 @@ export class ReputationService {
     if (!(await this.lookupRepository.cameraExists(dto.cameraId))) {
       throw new NotFoundException(ReputationErrorMessage.CAMERA_NOT_FOUND);
     }
+    return this.recordSystemViolation({
+      userId,
+      violationLevel: dto.violationLevel,
+      cameraId: dto.cameraId,
+      anhMinhChung: dto.imageUrl,
+    });
+  }
 
+  /**
+   * Vi phạm do hệ thống tự phát hiện (webhook AI, giám sát đậu xe): trừ điểm ngay và tạo phiếu
+   * SYSTEM_REVIEW để bảo vệ xem lại - bác bỏ phiếu là hoàn điểm.
+   */
+  async recordSystemViolation(params: {
+    userId: number;
+    violationLevel: 1 | 2 | 3;
+    cameraId: string | null;
+    anhMinhChung: string | null;
+    ghiChu?: string | null;
+  }): Promise<{ eventId: string; complaintId: string }> {
+    const { userId } = params;
     // Ghi vi phạm + phiếu chờ bảo vệ duyệt cùng 1 transaction để không có sự kiện "mồ côi"
     const { event, complaint } = await this.runInTransaction(
       async (manager) => {
         const created = await this.applyEvent(manager, {
           userId,
-          loaiSuKien: VIOLATION_LEVEL_TO_EVENT[dto.violationLevel],
-          cameraId: dto.cameraId,
-          anhMinhChung: dto.imageUrl,
+          loaiSuKien: VIOLATION_LEVEL_TO_EVENT[params.violationLevel],
+          cameraId: params.cameraId ?? undefined,
+          anhMinhChung: params.anhMinhChung ?? undefined,
+          ghiChu: params.ghiChu ?? undefined,
         });
         const review = await this.complaintRepository.create(
           {
