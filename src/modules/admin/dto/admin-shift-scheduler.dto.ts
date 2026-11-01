@@ -139,6 +139,14 @@ export class AutoSchedulePreviewDto {
 
   @ApiPropertyOptional({
     description:
+      'true = thiếu người vẫn phủ hết lịch: bỏ trần giờ tuần và số ngày liên tiếp, giờ nghỉ hạ tối đa còn 8 giờ, ca chia đều cho số bảo vệ hiện có',
+  })
+  @IsOptional()
+  @IsBoolean()
+  fairShare?: boolean;
+
+  @ApiPropertyOptional({
+    description:
       'Cùng dữ liệu + cùng seed cho cùng kết quả; bỏ trống = seed ngẫu nhiên',
   })
   @IsOptional()

@@ -150,6 +150,158 @@ describe('AdminShiftsService', () => {
     );
   });
 
+  describe('move', () => {
+    const NOW = new Date('2026-09-20T12:00:00+07:00');
+    const of = (guardId: number, date: string, start: string, end: string) =>
+      Object.assign(shift(date, start, end, `${guardId}-${date}-${start}`), {
+        guardId,
+      });
+    let moveShifts: jest.Mock;
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: NOW, doNotFake: ['setImmediate'] });
+      moveShifts = jest.fn().mockResolvedValue(undefined);
+      const repository = (
+        service as unknown as { repository: Record<string, unknown> }
+      ).repository;
+      repository.findByIds = jest.fn((ids: string[]) =>
+        Promise.resolve(stored.filter((s) => ids.includes(s.id))),
+      );
+      repository.moveShifts = moveShifts;
+      (userRepository as unknown as Record<string, unknown>).findActiveGuards =
+        jest.fn((ids: number[]) =>
+          Promise.resolve(ids.filter((id) => id < 100).map((id) => ({ id }))),
+        );
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    it('hai bảo vệ đổi ca cho nhau không bị báo trùng giờ', async () => {
+      const a = of(14, '2026-09-28', '06:00', '14:00');
+      const b = of(15, '2026-09-28', '06:00', '14:00');
+      stored.push(a, b);
+      await service.move(
+        {
+          moves: [
+            { id: a.id, guardId: 15, date: a.shiftDate },
+            { id: b.id, guardId: 14, date: b.shiftDate },
+          ],
+        },
+        admin,
+      );
+      expect(moveShifts).toHaveBeenCalledTimes(1);
+    });
+
+    it('trùng ca của người nhận -> 409, không đổi ca nào', async () => {
+      const a = of(14, '2026-09-28', '06:00', '14:00');
+      stored.push(a, of(15, '2026-09-28', '10:00', '18:00'));
+      await expect(
+        service.move(
+          { moves: [{ id: a.id, guardId: 15, date: a.shiftDate }] },
+          admin,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(moveShifts).not.toHaveBeenCalled();
+    });
+
+    it('hai ca cùng kéo về một người bị trùng nhau -> 409', async () => {
+      const a = of(14, '2026-09-28', '06:00', '14:00');
+      const b = of(15, '2026-09-28', '06:00', '14:00');
+      stored.push(a, b);
+      await expect(
+        service.move(
+          {
+            moves: [
+              { id: a.id, guardId: 16, date: a.shiftDate },
+              { id: b.id, guardId: 16, date: b.shiftDate },
+            ],
+          },
+          admin,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('ca qua đêm kéo sang ngày trước trùng ca sáng hôm sau của người nhận', async () => {
+      const night = of(14, '2026-09-29', '22:00', '06:00');
+      stored.push(night, of(15, '2026-09-29', '05:00', '08:00'));
+      await expect(
+        service.move(
+          { moves: [{ id: night.id, guardId: 15, date: '2026-09-28' }] },
+          admin,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('không kéo được ca đã bắt đầu hoặc kéo về thời điểm đã qua', async () => {
+      const started = of(14, '2026-09-20', '06:00', '14:00');
+      const future = of(14, '2026-09-28', '06:00', '14:00');
+      stored.push(started, future);
+      await expect(
+        service.move(
+          { moves: [{ id: started.id, guardId: 14, date: '2026-09-28' }] },
+          admin,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.move(
+          { moves: [{ id: future.id, guardId: 14, date: '2026-09-19' }] },
+          admin,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('không kéo vào ngày nghỉ đã duyệt của người nhận', async () => {
+      const a = of(14, '2026-09-28', '06:00', '14:00');
+      stored.push(a);
+      approvedLeaves.push({
+        guardId: 15,
+        fromDate: '2026-09-28',
+        toDate: '2026-09-29',
+      });
+      await expect(
+        service.move(
+          { moves: [{ id: a.id, guardId: 15, date: a.shiftDate }] },
+          admin,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('người nhận không phải bảo vệ đang hoạt động -> 400', async () => {
+      const a = of(14, '2026-09-28', '06:00', '14:00');
+      stored.push(a);
+      await expect(
+        service.move(
+          { moves: [{ id: a.id, guardId: 200, date: a.shiftDate }] },
+          admin,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('báo một lần cho người nhận và người mất ca', async () => {
+      const a = of(14, '2026-09-28', '06:00', '14:00');
+      const b = of(14, '2026-09-29', '06:00', '14:00');
+      stored.push(a, b);
+      await service.move(
+        {
+          moves: [
+            { id: a.id, guardId: 15, date: a.shiftDate },
+            { id: b.id, guardId: 15, date: b.shiftDate },
+          ],
+        },
+        admin,
+      );
+      expect(shiftsChanged).toHaveBeenCalledTimes(2);
+      expect(shiftsChanged).toHaveBeenCalledWith(
+        15,
+        expect.stringContaining('2 ca trực'),
+      );
+      expect(shiftsChanged).toHaveBeenCalledWith(
+        14,
+        expect.stringContaining('chuyển cho người khác'),
+      );
+    });
+  });
+
   describe('statusOf', () => {
     const at = (time: string) =>
       jest.useFakeTimers({ now: new Date(`${time}+07:00`) });
