@@ -56,6 +56,10 @@ export const AUTO_SHIFT_NOTE = 'Xếp tự động';
 export const DEFAULT_MIN_REST_HOURS = 12;
 export const DEFAULT_MAX_HOURS_PER_WEEK = 48;
 export const DEFAULT_MAX_CONSECUTIVE_DAYS = 6;
+/** Chia đều khi thiếu người được bỏ trần giờ và ngày liên tiếp, riêng giờ nghỉ không thấp hơn mức này */
+export const FAIR_SHARE_MIN_REST_HOURS = 8;
+/** Số ca tối đa trong một lần lưu kéo thả */
+export const MAX_SHIFT_MOVES = 200;
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -83,6 +87,8 @@ export enum AdminErrorMessage {
   SHIFT_TIME_INVALID = 'Giờ kết thúc phải khác giờ bắt đầu',
   SHIFT_OVERLAP = 'Ca trực bị trùng giờ với ca khác của cùng bảo vệ',
   SHIFT_ON_LEAVE = 'Bảo vệ có đơn nghỉ đã duyệt trong ngày này',
+  SHIFT_MOVE_STARTED = 'Chỉ đổi được ca chưa bắt đầu, sang thời điểm chưa qua',
+  SHIFT_MOVE_DUPLICATE = 'Một ca không thể đổi hai lần trong cùng lần lưu',
   LEAVE_NOT_FOUND = 'Không tìm thấy đơn xin nghỉ',
   LEAVE_RANGE_INVALID = 'Ngày nghỉ phải từ hôm nay trở đi và dài tối đa 14 ngày',
   LEAVE_OVERLAP = 'Đã có đơn xin nghỉ trùng khoảng thời gian này',

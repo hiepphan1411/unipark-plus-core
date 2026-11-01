@@ -49,6 +49,8 @@ export interface RosterProblem {
 
 export interface RosterOptions {
   seed: number;
+  /** Dựng lời giải đầu theo thứ tự thời gian, dùng khi thiếu người phải luân phiên sát nhau */
+  chronological?: boolean;
   maxIterations?: number;
   /** Chặn trên phòng máy chủ chậm: chạy không kịp thì nguội nhanh hơn để vẫn kết thúc trong quỹ này */
   timeBudgetMs?: number;
@@ -484,26 +486,29 @@ function createPacer(): () => Promise<void> {
   };
 }
 
-// Ô khó nhất (ít người nhận được, ca đêm, cuối tuần) xếp trước, mỗi ô chọn người làm tăng điểm phạt ít nhất
+// Ô khó nhất (ít người nhận được, ca đêm, cuối tuần) xếp trước, mỗi ô chọn người làm tăng điểm phạt ít nhất.
+// Thiếu người thì lịch phủ kín chỉ còn đúng kiểu luân phiên từng ca, xếp theo độ khó sẽ phá nhịp đó và
+// annealing khó gỡ lại, nên đi theo thời gian: mỗi ô bị giờ nghỉ ép về người vừa nghỉ đủ, tự ra nhịp đúng
 async function greedyAssign(
   model: RosterModel,
   random: () => number,
   pace: () => Promise<void>,
+  chronological = false,
 ): Promise<Int32Array> {
   const { guards, slots } = model.problem;
   const guardIndexes = guards.map((_, i) => i);
   const available = slots.map(
     (_, slot) => guardIndexes.filter((g) => !model.isBlocked(g, slot)).length,
   );
-  const order = shuffled(
-    slots.map((_, i) => i),
-    random,
-  ).sort(
-    (a, b) =>
-      available[a] - available[b] ||
-      Number(slots[b].night) - Number(slots[a].night) ||
-      Number(slots[b].weekend) - Number(slots[a].weekend),
-  );
+  const indexes = slots.map((_, i) => i);
+  const order = chronological
+    ? indexes
+    : shuffled(indexes, random).sort(
+        (a, b) =>
+          available[a] - available[b] ||
+          Number(slots[b].night) - Number(slots[a].night) ||
+          Number(slots[b].weekend) - Number(slots[a].weekend),
+      );
 
   const owner = new Int32Array(slots.length).fill(UNASSIGNED);
   const owned: number[][] = guards.map(() => []);
@@ -628,7 +633,7 @@ export async function solveRoster(
   const guardCount = sorted.guards.length;
   const pace = createPacer();
 
-  const owner = await greedyAssign(model, random, pace);
+  const owner = await greedyAssign(model, random, pace, options.chronological);
   const owned = ownedSlots(guardCount, owner);
   let unfilled = unfilledSlots(owner);
   const baseline = scoreOf(model, owned, unfilled.length).score;

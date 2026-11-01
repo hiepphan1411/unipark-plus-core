@@ -31,6 +31,7 @@ import {
 import {
   CreateShiftDto,
   ListShiftsQueryDto,
+  MoveShiftsDto,
   ShiftDto,
   UpdateShiftDto,
 } from '../dto/admin-shifts.dto';
@@ -97,7 +98,7 @@ export class AdminShiftsController {
   @ApiOperation({
     summary: 'Chạy tối ưu xếp ca tự động',
     description:
-      'Giải bằng tham lam + Simulated Annealing theo mẫu ca, bảo vệ, ngày nghỉ và ràng buộc giờ nghỉ. Chỉ tính toán, chưa ghi lịch.',
+      'Giải bằng tham lam + Simulated Annealing theo mẫu ca, bảo vệ, ngày nghỉ và ràng buộc giờ nghỉ. fairShare = true thì bỏ trần giờ tuần và ngày liên tiếp để chia đều ca khi thiếu người. Chỉ tính toán, chưa ghi lịch.',
   })
   @ApiOkResponse({ type: AutoScheduleResultDto })
   previewAutoSchedule(
@@ -145,6 +146,22 @@ export class AdminShiftsController {
     @CurrentUser() actor: RequestUser,
   ): Promise<ShiftDto[]> {
     return this.shiftsService.create(dto, actor);
+  }
+
+  @Post('moves')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Lưu các ca vừa kéo thả',
+    description:
+      'Đổi bảo vệ và ngày của nhiều ca trong một giao dịch, xét trùng giờ theo trạng thái cuối. Ca đã bắt đầu -> 400. Trùng giờ hoặc vào ngày nghỉ đã duyệt -> 409, không ca nào được đổi. Ghi nhật ký quản trị và gửi thông báo cho bảo vệ liên quan.',
+  })
+  @ApiOkResponse({ type: [ShiftDto] })
+  @ApiConflictResponse({ description: 'Trùng giờ hoặc ngày nghỉ đã duyệt.' })
+  move(
+    @Body() dto: MoveShiftsDto,
+    @CurrentUser() actor: RequestUser,
+  ): Promise<ShiftDto[]> {
+    return this.shiftsService.move(dto, actor);
   }
 
   @Patch(':id')

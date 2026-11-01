@@ -6,16 +6,22 @@ import {
 } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsEnum,
   IsInt,
   IsOptional,
   IsPositive,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
 import {
   ISO_DATE_PATTERN,
+  MAX_SHIFT_MOVES,
   ShiftKind,
   TIME_PATTERN,
 } from '../util/admin.constants';
@@ -87,6 +93,32 @@ export class CreateShiftDto {
 export class UpdateShiftDto extends PartialType(
   OmitType(CreateShiftDto, ['repeatWeeklyUntil'] as const),
 ) {}
+
+export class ShiftMoveDto {
+  @ApiProperty()
+  @IsUUID()
+  id!: string;
+
+  @ApiProperty({ example: 14, description: 'Bảo vệ nhận ca' })
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  guardId!: number;
+
+  @ApiProperty({ example: '2026-09-28' })
+  @Matches(ISO_DATE_PATTERN)
+  date!: string;
+}
+
+export class MoveShiftsDto {
+  @ApiProperty({ type: [ShiftMoveDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_SHIFT_MOVES)
+  @ValidateNested({ each: true })
+  @Type(() => ShiftMoveDto)
+  moves!: ShiftMoveDto[];
+}
 
 export class ShiftDto {
   @ApiProperty() id!: string;

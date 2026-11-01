@@ -12,6 +12,7 @@ import {
   CreateShiftDto,
   GuardShiftStatusDto,
   ListShiftsQueryDto,
+  MoveShiftsDto,
   ShiftDto,
   UpdateShiftDto,
 } from '../dto/admin-shifts.dto';
@@ -192,6 +193,73 @@ export class AdminShiftsService {
     return toShiftDto((await this.repository.findById(id))!);
   }
 
+  // Xét trạng thái cuối của cả lần lưu chứ không từng bước, nếu không hai bảo vệ đổi ca cho nhau
+  // sẽ bị báo trùng giờ ở bước giữa. Ca đã bắt đầu là sự thật đã xảy ra nên không kéo đi được
+  async move(dto: MoveShiftsDto, actor: RequestUser): Promise<ShiftDto[]> {
+    const ids = dto.moves.map((move) => move.id);
+    if (new Set(ids).size !== ids.length)
+      throw new BadRequestException(AdminErrorMessage.SHIFT_MOVE_DUPLICATE);
+
+    const shifts = await this.repository.findByIds(ids);
+    if (shifts.length !== ids.length)
+      throw new NotFoundException(AdminErrorMessage.SHIFT_NOT_FOUND);
+
+    const guardIds = [...new Set(dto.moves.map((move) => move.guardId))];
+    const guards = await this.userRepository.findActiveGuards(guardIds);
+    if (guards.length !== guardIds.length)
+      throw new BadRequestException(AdminErrorMessage.SHIFT_NOT_GUARD);
+
+    const now = vietnamNow().absoluteMinutes;
+    const originals = new Map(shifts.map((shift) => [shift.id, shift]));
+    const moved = dto.moves.map((move) => {
+      const before = originals.get(move.id)!;
+      const after = Object.assign(new GuardShift(), before, {
+        guardId: move.guardId,
+        shiftDate: move.date,
+      });
+      if (interval(before)[0] <= now || interval(after)[0] <= now)
+        throw new BadRequestException(AdminErrorMessage.SHIFT_MOVE_STARTED);
+      return { before, after };
+    });
+
+    const targets = moved.map(({ after }) => after);
+    const dates = targets.map((shift) => shift.shiftDate).sort();
+    const first = dates[0];
+    const last = dates[dates.length - 1];
+    const leaves = await this.leaveRepository.findApprovedInRange(first, last);
+    const onLeave = targets.find((shift) =>
+      leaves.some(
+        (leave) =>
+          leave.guardId === shift.guardId &&
+          shift.shiftDate >= leave.fromDate &&
+          shift.shiftDate <= leave.toDate,
+      ),
+    );
+    if (onLeave)
+      throw new ConflictException(
+        `${AdminErrorMessage.SHIFT_ON_LEAVE} (${onLeave.shiftDate})`,
+      );
+
+    const movedIds = new Set(ids);
+    const others = (
+      await this.repository.findInRange(addDays(first, -1), addDays(last, 1))
+    ).filter((shift) => !movedIds.has(shift.id));
+    targets.forEach((shift, index) => {
+      const clash = [...others, ...targets.slice(index + 1)].some(
+        (other) => other.guardId === shift.guardId && overlaps(shift, other),
+      );
+      if (clash)
+        throw new ConflictException(
+          `${AdminErrorMessage.SHIFT_OVERLAP} (${shift.shiftDate})`,
+        );
+    });
+
+    await this.repository.moveShifts(dto.moves);
+    void this.audit.log(actor, `đổi lịch ${moved.length} ca trực bằng kéo thả`);
+    this.notifyMoved(moved);
+    return (await this.repository.findByIds(ids)).map(toShiftDto);
+  }
+
   async remove(id: string, actor: RequestUser): Promise<{ status: string }> {
     const shift = await this.requireShift(id);
     await this.repository.remove(shift);
@@ -204,6 +272,34 @@ export class AdminShiftsService {
       `Ca trực ${shift.startTime}-${shift.endTime} ngày ${formatShiftDate(shift.shiftDate)} đã bị gỡ.`,
     );
     return { status: 'deleted' };
+  }
+
+  // Gộp theo người để đổi nhiều ca chỉ tốn một thông báo, người bị chuyển ca đi cũng phải biết
+  private notifyMoved(
+    moved: { before: GuardShift; after: GuardShift }[],
+  ): void {
+    const received = new Map<number, string[]>();
+    const lost = new Map<number, number>();
+    for (const { before, after } of moved) {
+      received.set(after.guardId, [
+        ...(received.get(after.guardId) ?? []),
+        after.shiftDate,
+      ]);
+      if (before.guardId !== after.guardId)
+        lost.set(before.guardId, (lost.get(before.guardId) ?? 0) + 1);
+    }
+    for (const guardId of new Set([...received.keys(), ...lost.keys()])) {
+      const dates = (received.get(guardId) ?? []).sort();
+      const parts: string[] = [];
+      if (dates.length > 0)
+        parts.push(
+          `Bạn có ${dates.length} ca trực được xếp lại, sớm nhất ngày ${formatShiftDate(dates[0])}.`,
+        );
+      const lostCount = lost.get(guardId);
+      if (lostCount)
+        parts.push(`${lostCount} ca của bạn đã chuyển cho người khác.`);
+      this.notifier.shiftsChanged(guardId, parts.join(' '));
+    }
   }
 
   private async assertNotOnLeave(
