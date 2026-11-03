@@ -14,8 +14,14 @@ import {
   ReputationStatusLabel,
 } from './reputation.constants';
 
-export function toReputationStatusLabel(points: number): ReputationStatusLabel {
-  return NGUONG_NHAN_UY_TIN.find((level) => points >= level.min)!.label;
+export function toReputationStatusLabel(
+  points: number,
+  levels: readonly {
+    min: number;
+    label: ReputationStatusLabel;
+  }[] = NGUONG_NHAN_UY_TIN,
+): ReputationStatusLabel {
+  return levels.find((level) => points >= level.min)!.label;
 }
 
 export function toReputationEventResponseDto(

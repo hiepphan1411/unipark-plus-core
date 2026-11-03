@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { REPUTATION_POLICY } from '../../reputation/util/reputation-parameters.policy';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
 import { DashboardQueryDto } from '../dto/dashboard-query.dto';
 import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 import { DashboardRepository } from '../data-access/dashboard.repository';
@@ -23,6 +26,7 @@ describe('DashboardService', () => {
     >
   >;
   let service: DashboardService;
+  let parameters: jest.Mocked<Pick<SystemParametersService, 'readPolicy'>>;
 
   beforeEach(() => {
     repository = {
@@ -64,11 +68,17 @@ describe('DashboardService', () => {
       recentSessions: jest.fn().mockResolvedValue([]),
       pendingReviews: jest.fn().mockResolvedValue([]),
     };
+    parameters = {
+      readPolicy: jest
+        .fn()
+        .mockResolvedValue(parseRuntimePolicy(REPUTATION_POLICY, new Map())),
+    };
     service = new DashboardService(
       repository as unknown as DashboardRepository,
       {
         getNumber: jest.fn().mockResolvedValue(500),
       } as unknown as SystemSettingsService,
+      parameters as unknown as SystemParametersService,
     );
   });
 
@@ -124,5 +134,21 @@ describe('DashboardService', () => {
     expect(repository.hourlyTrafficToday).toHaveBeenCalledWith(
       DASHBOARD_TIMEZONE,
     );
+  });
+
+  it('uses changed reputation thresholds consistently in dashboard distribution', async () => {
+    parameters.readPolicy.mockResolvedValue({
+      ...parseRuntimePolicy(REPUTATION_POLICY, new Map()),
+      excellentThreshold: 95,
+      goodThreshold: 80,
+      improvementThreshold: 60,
+    });
+    const response = await service.getAdminStats(query({ days: 7 }));
+    expect(response.reputationDistribution.map((b) => b.min)).toEqual([
+      95, 80, 60, 0,
+    ]);
+    expect(response.reputationDistribution.map((b) => b.count)).toEqual([
+      3, 1, 2, 7,
+    ]);
   });
 });

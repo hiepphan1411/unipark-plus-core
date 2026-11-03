@@ -34,7 +34,11 @@ function shiftDate(date: string, days: number): string {
 function spanDays(range: DateRange): number {
   return (Date.parse(range.to) - Date.parse(range.from)) / DAY_MS + 1;
 }
-import { NGUONG_NHAN_UY_TIN } from '../../reputation/util/reputation.constants';
+import {
+  REPUTATION_POLICY,
+  reputationLevels,
+} from '../../reputation/util/reputation-parameters.policy';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
 import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 
 @Injectable()
@@ -42,6 +46,7 @@ export class DashboardService {
   constructor(
     private readonly repository: DashboardRepository,
     private readonly settingsService: SystemSettingsService,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   // from/to ưu tiên hơn days; không có thì lấy N ngày gần nhất tính cả hôm nay
@@ -68,6 +73,9 @@ export class DashboardService {
     query: DashboardQueryDto,
   ): Promise<AdminDashboardResponseDto> {
     const tz = DASHBOARD_TIMEZONE;
+    const levels = reputationLevels(
+      await this.parameters.readPolicy(REPUTATION_POLICY),
+    );
     const range = this.resolveRange(query);
     const totalSlots =
       await this.settingsService.getNumber('parking.totalSlots');
@@ -109,7 +117,7 @@ export class DashboardService {
       revenueByDay,
       trafficByDay,
       violationsByDay,
-      reputationDistribution: this.toReputationBuckets(points),
+      reputationDistribution: this.toReputationBuckets(points, levels),
       usersByRole,
       lowReputationUsers,
     };
@@ -141,14 +149,15 @@ export class DashboardService {
   // Dùng chung ngưỡng nhãn với ReputationModule để dashboard và app không lệch nhau
   private toReputationBuckets(
     points: { point: number; count: number }[],
+    levels: ReturnType<typeof reputationLevels>,
   ): ReputationBucketDto[] {
-    const buckets = NGUONG_NHAN_UY_TIN.map((level) => ({
+    const buckets = levels.map((level) => ({
       label: level.label,
       min: Number.isFinite(level.min) ? level.min : 0,
       count: 0,
     }));
     for (const { point, count } of points) {
-      const index = NGUONG_NHAN_UY_TIN.findIndex((level) => point >= level.min);
+      const index = levels.findIndex((level) => point >= level.min);
       buckets[index].count += count;
     }
     return buckets;

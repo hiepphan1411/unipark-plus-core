@@ -26,14 +26,12 @@ import {
 } from '../dto/reputation-query.dto';
 import {
   ComplaintSource,
-  DIEM_ANH_HUONG,
   DIEM_UY_TIN_TOI_THIEU,
   EVENT_TYPES_REQUIRING_NOTE,
   NHAN_SU_KIEN,
   REPUTATION_MODULE_NAME,
   ReputationErrorMessage,
   ReputationEventType,
-  SUMMARY_WINDOW_DAYS,
   SYSTEM_REVIEW_REASON,
   VIOLATION_EVENT_TYPES,
   VIOLATION_LEVEL_TO_EVENT,
@@ -47,6 +45,12 @@ import {
 import { NotificationService } from '../../notification/feature/notification.service';
 import { NotificationType } from '../../notification/util/notification.constants';
 import { ReputationGateway } from './reputation.gateway';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import {
+  REPUTATION_POLICY,
+  ReputationPolicyValues,
+  reputationLevels,
+} from '../util/reputation-parameters.policy';
 
 export type GhiNhanSuKienParams = Omit<GhiNhanSuKienDto, 'nguoiXuLy'> & {
   nguoiXuLy?: number | null;
@@ -65,6 +69,7 @@ export class ReputationService {
     private readonly lookupRepository: ReputationLookupRepository,
     private readonly notificationService: NotificationService,
     private readonly reputationGateway: ReputationGateway,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   ping(): { status: string; module: string } {
@@ -100,7 +105,8 @@ export class ReputationService {
       throw new NotFoundException(ReputationErrorMessage.USER_NOT_FOUND);
     }
 
-    const impact = this.resolveImpact(params);
+    const policy = await this.parameters.readPolicy(REPUTATION_POLICY, manager);
+    const impact = this.resolveImpact(params, policy);
     const pointsBefore = user.reputationPoint;
     const pointsAfter = Math.max(DIEM_UY_TIN_TOI_THIEU, pointsBefore + impact);
 
@@ -124,11 +130,23 @@ export class ReputationService {
     return event;
   }
 
-  private resolveImpact(params: GhiNhanSuKienParams): number {
+  private resolveImpact(
+    params: GhiNhanSuKienParams,
+    policy: ReputationPolicyValues,
+  ): number {
     if (params.loaiSuKien === ReputationEventType.COMPLAINT_ACCEPTED) {
       return params.diemAnhHuong ?? 0;
     }
-    return DIEM_ANH_HUONG[params.loaiSuKien];
+    if (params.loaiSuKien === ReputationEventType.CHECKIN_CLEAN)
+      return policy.cleanCheckinPoints;
+    const rule = policy.penaltyRules.find(
+      (item) => item.eventType === params.loaiSuKien,
+    );
+    if (!rule)
+      throw new BadRequestException(
+        'Loại sự kiện chưa được cấu hình điểm trừ.',
+      );
+    return rule.points;
   }
 
   // Không throw - NotificationService.send tự nuốt lỗi từng kênh
@@ -253,7 +271,8 @@ export class ReputationService {
     userId: number,
     points: number,
   ): Promise<ReputationSummaryResponseDto> {
-    const since = new Date(Date.now() - SUMMARY_WINDOW_DAYS * DAY_MS);
+    const policy = await this.parameters.readPolicy(REPUTATION_POLICY);
+    const since = new Date(Date.now() - policy.summaryWindowDays * DAY_MS);
     const counts = await this.eventRepository.countByTypeSince(
       userId,
       since,
@@ -261,8 +280,8 @@ export class ReputationService {
     );
     return {
       diemUyTin: points,
-      nhanTinhTrang: toReputationStatusLabel(points),
-      soNgayThongKe: SUMMARY_WINDOW_DAYS,
+      nhanTinhTrang: toReputationStatusLabel(points, reputationLevels(policy)),
+      soNgayThongKe: policy.summaryWindowDays,
       viPham: {
         mucNhe: counts[ReputationEventType.VIOLATION_MINOR] ?? 0,
         mucTrungBinh: counts[ReputationEventType.VIOLATION_MODERATE] ?? 0,

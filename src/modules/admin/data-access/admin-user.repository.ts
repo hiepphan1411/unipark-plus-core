@@ -4,6 +4,8 @@ import { Brackets, DataSource, In, Repository } from 'typeorm';
 import { User } from '../../auth/data-access/user.entity';
 import { UserRole, UserStatus } from '../../auth/util/auth.constants';
 import type { UserSort } from '../dto/admin-users.dto';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { REPUTATION_POLICY } from '../../reputation/util/reputation-parameters.policy';
 
 export interface UserFilter {
   q?: string;
@@ -25,6 +27,7 @@ export class AdminUserRepository {
   constructor(
     @InjectRepository(User) private readonly repository: Repository<User>,
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   private withKeyword(
@@ -104,6 +107,7 @@ export class AdminUserRepository {
 
   // Gom số liệu phụ của trang chi tiết trong 1 lượt - các bảng thuộc module khác nên đọc bằng SQL
   async detailExtras(userId: number) {
+    const policy = await this.parameters.readPolicy(REPUTATION_POLICY);
     const [row] = await this.dataSource.query<
       {
         walletBalance: string | null;
@@ -118,9 +122,9 @@ export class AdminUserRepository {
          (SELECT COUNT(*)::int FROM parking_sessions WHERE user_id = $1) AS "totalSessions",
          EXISTS (SELECT 1 FROM parking_sessions WHERE user_id = $1 AND status = 'checked_in') AS "inLot",
          (SELECT COUNT(*)::int FROM reputation_events WHERE user_id = $1
-            AND event_type::text LIKE 'VIOLATION_%' AND occurred_at >= now() - interval '30 days') AS "violations30d",
+            AND event_type::text LIKE 'VIOLATION_%' AND occurred_at >= now() - ($2::int * interval '1 day')) AS "violations30d",
          (SELECT COUNT(*)::int FROM transactions t JOIN wallets w ON w.id = t.wallet_id WHERE w.user_id = $1) AS "transactions"`,
-      [userId],
+      [userId, policy.adminViolationWindowDays],
     );
     const vehicles = await this.dataSource.query<
       {
@@ -156,6 +160,12 @@ export class AdminUserRepository {
          FROM reputation_events WHERE user_id = $1 ORDER BY occurred_at DESC LIMIT 5`,
       [userId],
     );
-    return { ...row, vehicles, rfidCards, recentReputation };
+    return {
+      ...row,
+      violationsWindowDays: policy.adminViolationWindowDays,
+      vehicles,
+      rfidCards,
+      recentReputation,
+    };
   }
 }

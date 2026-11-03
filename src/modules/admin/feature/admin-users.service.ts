@@ -80,6 +80,7 @@ export class AdminUsersService {
         totalSessions: extras.totalSessions,
         inLot: extras.inLot,
         violations30d: extras.violations30d,
+        violationsWindowDays: extras.violationsWindowDays,
         transactions: extras.transactions,
       },
       recentReputation: extras.recentReputation,
