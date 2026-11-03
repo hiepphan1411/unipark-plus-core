@@ -60,6 +60,7 @@ export function toActivePackageResponseDto(
   latest: UserPackage,
   activeCount: number,
   now: Date = new Date(),
+  renewWindowDays: number = RENEW_WINDOW_DAYS,
 ): ActivePackageResponseDto {
   const daysLeft = Math.max(
     0,
@@ -74,7 +75,7 @@ export function toActivePackageResponseDto(
     daysLeft,
     activeCount,
     autoRenew: latest.autoRenew,
-    renewable: daysLeft <= RENEW_WINDOW_DAYS,
+    renewable: daysLeft <= renewWindowDays,
   };
 }
 

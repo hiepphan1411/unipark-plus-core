@@ -25,8 +25,6 @@ import { ServicePackage } from '../data-access/service-package.entity';
 import { UserPackage } from '../data-access/user-package.entity';
 import { PackageRefundRequest } from '../data-access/package-refund-request.entity';
 import {
-  CANCELLATION_FEE_PERCENT,
-  FULL_REFUND_WINDOW_HOURS,
   isPackageForRole,
   PAYMENT_MODULE_NAME,
   PaymentMethod,
@@ -43,6 +41,10 @@ import {
   generateReferenceCode,
 } from '../util/reference-code.util';
 import { calculatePackageRefund } from '../util/package-refund.util';
+import {
+  PAYMENT_POLICY,
+  PaymentPolicyValues,
+} from '../util/payment-parameters.policy';
 import type { RefundQuote } from '../util/package-refund.util';
 import {
   PackageCancellationQuoteDto,
@@ -136,6 +138,17 @@ export class PaymentService {
     userId: number,
     dto: TopupDto,
   ): Promise<TopupResponseDto> {
+    const policy =
+      await this.systemParametersService.readPolicy(PAYMENT_POLICY);
+    if (
+      !Number.isSafeInteger(dto.amount) ||
+      dto.amount < policy.minTopupAmount ||
+      dto.amount > policy.maxTopupAmount
+    ) {
+      throw new BadRequestException(
+        `Số tiền nạp phải là số nguyên từ ${policy.minTopupAmount} đến ${policy.maxTopupAmount} đồng.`,
+      );
+    }
     const wallet = await this.walletRepository.findOrCreateByUserId(userId);
     const transaction = await this.createPendingTopupTransaction(
       wallet.id,
@@ -487,9 +500,15 @@ export class PaymentService {
     userId: number,
   ): Promise<ActivePackageResponseDto | null> {
     const active = await this.userPackageRepository.findActiveByUserId(userId);
-    return active.length > 0
-      ? toActivePackageResponseDto(active[0], active.length)
-      : null;
+    if (active.length === 0) return null;
+    const policy =
+      await this.systemParametersService.readPolicy(PAYMENT_POLICY);
+    return toActivePackageResponseDto(
+      active[0],
+      active.length,
+      new Date(),
+      policy.renewWindowDays,
+    );
   }
 
   /**
@@ -501,7 +520,16 @@ export class PaymentService {
   ): Promise<PackageCancellationQuoteDto> {
     const now = new Date();
     return this.withTransaction(async (manager) => {
-      const lines = await this.buildCancellationLines(manager, userId, now);
+      const policy = await this.systemParametersService.readPolicy(
+        PAYMENT_POLICY,
+        manager,
+      );
+      const lines = await this.buildCancellationLines(
+        manager,
+        userId,
+        now,
+        policy,
+      );
       if (lines.length === 0) {
         throw new NotFoundException(PaymentErrorMessage.NO_CANCELLABLE_PACKAGE);
       }
@@ -509,7 +537,7 @@ export class PaymentService {
         manager,
         userId,
       );
-      return toCancellationQuoteDto(lines, hasVehicleInLot, now);
+      return toCancellationQuoteDto(lines, hasVehicleInLot, now, policy);
     });
   }
 
@@ -536,10 +564,15 @@ export class PaymentService {
           throw new Error(`Wallet not found for user ${userId}`);
         }
 
+        const policy = await this.systemParametersService.readPolicy(
+          PAYMENT_POLICY,
+          manager,
+        );
         const cancellationLines = await this.buildCancellationLines(
           manager,
           userId,
           now,
+          policy,
         );
         if (cancellationLines.length === 0) {
           throw new NotFoundException(
@@ -619,6 +652,7 @@ export class PaymentService {
     manager: EntityManager,
     userId: number,
     now: Date,
+    policy: PaymentPolicyValues,
   ): Promise<CancellationLine[]> {
     const records = await this.userPackageRepository.findCancellableWithManager(
       manager,
@@ -638,14 +672,17 @@ export class PaymentService {
               now,
             )
           : 0;
-      const quote = calculatePackageRefund({
-        pricePaid,
-        purchasedAt: record.purchasedAt,
-        startsAt,
-        expiresAt: record.expiresAt,
-        sessionsUsed,
-        now,
-      });
+      const quote = calculatePackageRefund(
+        {
+          pricePaid,
+          purchasedAt: record.purchasedAt,
+          startsAt,
+          expiresAt: record.expiresAt,
+          sessionsUsed,
+          now,
+        },
+        policy,
+      );
       lines.push({ record, startsAt, pricePaid, sessionsUsed, quote });
     }
     return lines;
@@ -1353,6 +1390,7 @@ function toCancellationQuoteDto(
   lines: CancellationLine[],
   hasVehicleInLot: boolean,
   now: Date,
+  policy: PaymentPolicyValues,
 ): PackageCancellationQuoteDto {
   return {
     items: lines.map((line) => ({
@@ -1370,8 +1408,8 @@ function toCancellationQuoteDto(
     })),
     totalRefund: sumRefund(lines).toFixed(2),
     hasVehicleInLot,
-    fullRefundWindowHours: FULL_REFUND_WINDOW_HOURS,
-    cancellationFeePercent: CANCELLATION_FEE_PERCENT,
+    fullRefundWindowHours: policy.fullRefundWindowHours,
+    cancellationFeePercent: policy.cancellationFeePercent,
     quotedAt: now,
   };
 }

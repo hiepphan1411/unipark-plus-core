@@ -69,7 +69,7 @@ export enum PaymentErrorMessage {
   PACKAGE_ALREADY_CANCELLED = 'Gói này đã được hủy và hoàn tiền trước đó',
   NO_CANCELLABLE_PACKAGE = 'Bạn không có gói tháng nào đang hiệu lực để hủy',
   REFUND_AMOUNT_CHANGED = 'Số tiền hoàn đã thay đổi so với lúc bạn xem, vui lòng kiểm tra lại trước khi hủy',
-  NOTHING_TO_REFUND = 'Gói còn dưới 1 ngày nên không được hoàn tiền. Hãy tắt tự gia hạn nếu không muốn gia hạn tiếp',
+  NOTHING_TO_REFUND = 'Không có khoản tiền được hoàn theo chính sách hủy gói hiện tại. Hãy tắt tự gia hạn nếu không muốn gia hạn tiếp',
 }
 
 export const MIN_TOPUP_AMOUNT = 10_000;

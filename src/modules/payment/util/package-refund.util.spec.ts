@@ -89,4 +89,30 @@ describe('calculatePackageRefund', () => {
     // 45.000 × 20/30 × 80% = 24.000
     expect(quote.refundAmount.toFixed(2)).toBe('24000.00');
   });
+
+  it('applies a changed full-refund window inclusively at its new boundary', () => {
+    const policy = {
+      fullRefundWindowHours: 48,
+      cancellationFeePercent: 20,
+      minRefundableRemainingDays: 1,
+    };
+    expect(calculatePackageRefund(activePackage(48 * HOUR), policy).tier).toBe(
+      RefundTier.FULL_WINDOW,
+    );
+    expect(
+      calculatePackageRefund(activePackage(48 * HOUR + 1), policy).tier,
+    ).toBe(RefundTier.PRORATED);
+  });
+  it('applies a changed fee and minimum remaining days without changing Decimal rounding', () => {
+    const policy = {
+      fullRefundWindowHours: 0,
+      cancellationFeePercent: 10,
+      minRefundableRemainingDays: 2,
+    };
+    const quote = calculatePackageRefund(activePackage(10 * DAY), policy);
+    expect(quote.refundAmount.toString()).toBe('30000');
+    expect(calculatePackageRefund(activePackage(29 * DAY), policy).tier).toBe(
+      RefundTier.NONE,
+    );
+  });
 });

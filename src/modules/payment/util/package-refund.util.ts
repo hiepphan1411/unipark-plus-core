@@ -50,7 +50,21 @@ export interface RefundQuote {
   remainingDays: number;
 }
 
-export function calculatePackageRefund(input: RefundInput): RefundQuote {
+export interface CancellationPolicy {
+  fullRefundWindowHours: number;
+  cancellationFeePercent: number;
+  minRefundableRemainingDays: number;
+}
+export const DEFAULT_CANCELLATION_POLICY: CancellationPolicy = {
+  fullRefundWindowHours: FULL_REFUND_WINDOW_HOURS,
+  cancellationFeePercent: CANCELLATION_FEE_PERCENT,
+  minRefundableRemainingDays: MIN_REFUNDABLE_REMAINING_DAYS,
+};
+
+export function calculatePackageRefund(
+  input: RefundInput,
+  policy: CancellationPolicy = DEFAULT_CANCELLATION_POLICY,
+): RefundQuote {
   const price = new Decimal(input.pricePaid);
   const now = input.now.getTime();
   const startsAt = input.startsAt.getTime();
@@ -74,7 +88,8 @@ export function calculatePackageRefund(input: RefundInput): RefundQuote {
     Math.min(totalDays, Math.floor((expiresAt - now) / MS_PER_DAY)),
   );
   const withinWindow =
-    now - input.purchasedAt.getTime() <= FULL_REFUND_WINDOW_HOURS * MS_PER_HOUR;
+    now - input.purchasedAt.getTime() <=
+    policy.fullRefundWindowHours * MS_PER_HOUR;
 
   if (withinWindow && input.sessionsUsed === 0) {
     return {
@@ -85,7 +100,7 @@ export function calculatePackageRefund(input: RefundInput): RefundQuote {
     };
   }
 
-  if (remainingDays < MIN_REFUNDABLE_REMAINING_DAYS) {
+  if (remainingDays < policy.minRefundableRemainingDays) {
     return {
       tier: RefundTier.NONE,
       refundAmount: new Decimal(0),
@@ -97,7 +112,7 @@ export function calculatePackageRefund(input: RefundInput): RefundQuote {
   const refund = price
     .mul(remainingDays)
     .div(totalDays)
-    .mul(100 - CANCELLATION_FEE_PERCENT)
+    .mul(100 - policy.cancellationFeePercent)
     .div(100)
     .floor();
 

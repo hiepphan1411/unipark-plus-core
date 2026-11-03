@@ -4,7 +4,8 @@ import { NotificationService } from '../../notification/feature/notification.ser
 import { NotificationType } from '../../notification/util/notification.constants';
 import { UserPackageRepository } from '../data-access/user-package.repository';
 import { UserPackage } from '../data-access/user-package.entity';
-import { AUTO_RENEW_GRACE_HOURS } from '../util/payment.constants';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { PAYMENT_POLICY } from '../util/payment-parameters.policy';
 import { AutoRenewResult, PaymentService } from './payment.service';
 
 /**
@@ -22,12 +23,14 @@ export class PackageAutoRenewCron {
     private readonly userPackageRepository: UserPackageRepository,
     private readonly paymentService: PaymentService,
     private readonly notificationService: NotificationService,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   @Cron('*/10 * * * *', { name: 'package-auto-renew' })
   async handleAutoRenew(now: Date = new Date()): Promise<void> {
+    const policy = await this.parameters.readPolicy(PAYMENT_POLICY);
     const since = new Date(
-      now.getTime() - AUTO_RENEW_GRACE_HOURS * 60 * 60 * 1000,
+      now.getTime() - policy.autoRenewGraceHours * 60 * 60 * 1000,
     );
     let candidates: UserPackage[];
     try {

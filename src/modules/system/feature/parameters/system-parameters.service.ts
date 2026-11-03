@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { EntityManager, QueryFailedError } from 'typeorm';
@@ -18,6 +19,14 @@ import {
   UpdateSystemParameterDto,
 } from '../../dto/system-parameters.dto';
 import { SystemService } from '../system/system.service';
+import {
+  parseRuntimePolicy,
+  PolicyDefinitions,
+  PolicyValues,
+  registeredPolicy,
+  RuntimePolicy,
+  validateManagedParameter,
+} from '../../util/runtime-parameter.policy';
 
 const AUDIT_CONTEXT = 'SystemParameters';
 const PARAMETER_NOT_FOUND = 'System parameter not found';
@@ -59,6 +68,8 @@ function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class SystemParametersService {
+  private readonly logger = new Logger(SystemParametersService.name);
+  private readonly invalidPolicies = new Set<string>();
   private valueCache: { values: Map<string, string>; at: number } | null = null;
 
   constructor(
@@ -115,6 +126,43 @@ export class SystemParametersService {
     return raw != null ? raw.trim().toLowerCase() === 'true' : fallback;
   }
 
+  /** One validated snapshot per operation; invalid legacy data falls back as a whole policy. */
+  async readPolicy<T extends PolicyDefinitions>(
+    policy: RuntimePolicy<T>,
+    manager?: EntityManager,
+  ): Promise<PolicyValues<T>> {
+    const values = await this.loadValues(manager);
+    try {
+      return parseRuntimePolicy(policy, values);
+    } catch (error) {
+      const warning = error instanceof Error ? error.message : String(error);
+      if (!this.invalidPolicies.has(warning)) {
+        this.invalidPolicies.add(warning);
+        this.logger.warn(
+          `Cấu hình không hợp lệ, dùng chính sách mặc định: ${warning}`,
+        );
+      }
+      return parseRuntimePolicy(policy, new Map());
+    }
+  }
+
+  private async validateRuntimeValue(
+    parameter: SystemParameterEntity,
+  ): Promise<void> {
+    if (!registeredPolicy(parameter.tag)) return;
+    const rows = await this.repository.findAll({});
+    try {
+      validateManagedParameter(
+        parameter,
+        new Map(rows.map((row) => [row.tag, row.value])),
+      );
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+
   async list(filter: SystemParameterFilter): Promise<SystemParameterDto[]> {
     const rows = await this.repository.findAll(filter);
     return rows.map((row) => this.toDto(row));
@@ -156,6 +204,7 @@ export class SystemParametersService {
       deletedBy: null,
     });
 
+    await this.validateRuntimeValue(parameter);
     try {
       const saved = await this.repository.save(parameter);
       this.valueCache = null;
@@ -174,11 +223,17 @@ export class SystemParametersService {
     dto: UpdateSystemParameterDto,
     actorId: number,
   ): Promise<SystemParameterDto> {
-    const parameter = await this.repository.findById(id);
-    if (!parameter) throw new NotFoundException(PARAMETER_NOT_FOUND);
+    const stored = await this.repository.findById(id);
+    if (!stored) throw new NotFoundException(PARAMETER_NOT_FOUND);
+    const parameter = Object.assign(new SystemParameterEntity(), stored);
 
     if (dto.tag !== undefined) {
       const tag = requireValidTag(dto.tag);
+      if (tag !== parameter.tag && registeredPolicy(parameter.tag)) {
+        throw new BadRequestException(
+          'Không đổi mã tham số đang được nghiệp vụ sử dụng.',
+        );
+      }
       if (tag !== parameter.tag && (await this.repository.tagTaken(tag, id))) {
         throw new ConflictException(PARAMETER_TAG_TAKEN);
       }
@@ -216,6 +271,7 @@ export class SystemParametersService {
     parameter.updatedBy = actorId;
     parameter.updatedAt = new Date();
 
+    await this.validateRuntimeValue(parameter);
     try {
       const saved = await this.repository.save(parameter);
       this.valueCache = null;
