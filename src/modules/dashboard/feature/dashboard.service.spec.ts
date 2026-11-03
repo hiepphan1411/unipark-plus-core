@@ -71,7 +71,9 @@ describe('DashboardService', () => {
     parameters = {
       readPolicy: jest
         .fn()
-        .mockResolvedValue(parseRuntimePolicy(REPUTATION_POLICY, new Map())),
+        .mockImplementation(async (policy) =>
+          parseRuntimePolicy(policy, new Map()),
+        ),
     };
     service = new DashboardService(
       repository as unknown as DashboardRepository,
@@ -137,12 +139,16 @@ describe('DashboardService', () => {
   });
 
   it('uses changed reputation thresholds consistently in dashboard distribution', async () => {
-    parameters.readPolicy.mockResolvedValue({
-      ...parseRuntimePolicy(REPUTATION_POLICY, new Map()),
-      excellentThreshold: 95,
-      goodThreshold: 80,
-      improvementThreshold: 60,
-    });
+    parameters.readPolicy.mockImplementation(async (policy) =>
+      policy === REPUTATION_POLICY
+        ? {
+            ...parseRuntimePolicy(REPUTATION_POLICY, new Map()),
+            excellentThreshold: 95,
+            goodThreshold: 80,
+            improvementThreshold: 60,
+          }
+        : parseRuntimePolicy(policy, new Map()),
+    );
     const response = await service.getAdminStats(query({ days: 7 }));
     expect(response.reputationDistribution.map((b) => b.min)).toEqual([
       95, 80, 60, 0,
@@ -150,5 +156,29 @@ describe('DashboardService', () => {
     expect(response.reputationDistribution.map((b) => b.count)).toEqual([
       3, 1, 2, 7,
     ]);
+  });
+
+  it('uses configured dashboard range and widget limits', async () => {
+    parameters.readPolicy.mockImplementation(async (policy) =>
+      parseRuntimePolicy(
+        policy,
+        new Map([
+          ['MAX_CUSTOM_RANGE_DAYS', '2'],
+          ['LOW_REPUTATION_LIMIT', '2'],
+          ['RECENT_SESSIONS_LIMIT', '3'],
+          ['PENDING_REVIEWS_LIMIT', '4'],
+        ]),
+      ),
+    );
+    await service.getAdminStats(
+      query({ from: '2026-11-01', to: '2026-11-02' }),
+    );
+    expect(repository.lowReputationUsers).toHaveBeenCalledWith(2);
+    await expect(
+      service.getAdminStats(query({ from: '2026-11-01', to: '2026-11-03' })),
+    ).rejects.toThrow('tối đa 2 ngày');
+    await service.getGuardStats();
+    expect(repository.recentSessions).toHaveBeenCalledWith(3);
+    expect(repository.pendingReviews).toHaveBeenCalledWith(4);
   });
 });

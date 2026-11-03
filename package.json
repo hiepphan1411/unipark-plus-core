@@ -35,7 +35,8 @@
     "camera:gateway": "node scripts/camera-gateway.js",
     "seed:parameters:payment": "ts-node scripts/seed-payment-parameters.ts",
     "seed:parameters:reputation": "ts-node scripts/seed-reputation-parameters.ts",
-    "check:parameter-scripts": "tsc --project tsconfig.scripts.json"
+    "check:parameter-scripts": "tsc --project tsconfig.scripts.json",
+    "seed:parameters:admin": "ts-node scripts/seed-admin-parameters.ts"
   },
   "dependencies": {
     "@nestjs-modules/mailer": "^2.3.7",

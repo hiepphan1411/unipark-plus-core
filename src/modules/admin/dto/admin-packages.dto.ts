@@ -8,7 +8,6 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -21,18 +20,23 @@ export class CreatePackageDto {
   @MaxLength(100)
   name!: string;
 
-  @ApiProperty({ example: 50000, description: 'Giá (VND)' })
+  @ApiProperty({
+    example: 50000,
+    description: 'Giá (VND); tối đa theo MAX_SERVICE_PACKAGE_PRICE',
+  })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 0 })
   @Min(0)
-  @Max(100_000_000)
   price!: number;
 
-  @ApiProperty({ example: 30, description: 'Số ngày hiệu lực' })
+  @ApiProperty({
+    example: 30,
+    description:
+      'Số ngày hiệu lực; tối đa theo MAX_SERVICE_PACKAGE_DURATION_DAYS',
+  })
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(366)
   durationDays!: number;
 
   @ApiProperty({ enum: PackageTargetRole, default: PackageTargetRole.ALL })

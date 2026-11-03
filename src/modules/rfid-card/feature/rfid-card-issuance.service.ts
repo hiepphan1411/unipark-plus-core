@@ -4,6 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
+import { assertRfidNoteLength } from '../util/rfid-note-validation.util';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { RfidCard } from '../../vehicle-checkin/data-access/rfid-card.entity';
@@ -54,6 +57,7 @@ export class RfidCardIssuanceService {
     private readonly cards: RfidCardOwnerRepository,
     private readonly notificationService: NotificationService,
     private readonly systemService: SystemService,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -80,6 +84,8 @@ export class RfidCardIssuanceService {
     dto: CreateRfidCardBatchDto,
     actor: RequestUser,
   ): Promise<AdminRfidCardBatchDto> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    this.assertCapacity(dto.capacity, policy.maxBatchCapacity);
     const batch = Object.assign(new RfidCardBatch(), {
       name: dto.name.trim(),
       description: dto.description?.trim() || null,
@@ -102,6 +108,8 @@ export class RfidCardIssuanceService {
     actor: RequestUser,
   ): Promise<AdminRfidCardBatchDto> {
     const batch = await this.requireBatch(id);
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    this.assertCapacity(dto.capacity, policy.maxBatchCapacity);
     if (dto.name !== undefined) batch.name = dto.name.trim();
     if (dto.description !== undefined)
       batch.description = dto.description?.trim() || null;
@@ -220,6 +228,8 @@ export class RfidCardIssuanceService {
     dto: RejectRfidCardRequestDto,
     actor: RequestUser,
   ): Promise<AdminRfidCardRequestDto> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    assertRfidNoteLength(dto.reason, policy.rfidNoteMaxLength);
     const reason = dto.reason.trim();
     await this.dataSource.transaction(async (manager) => {
       const request = await this.requests.lockById(manager, id);
@@ -330,6 +340,20 @@ export class RfidCardIssuanceService {
       `cấp thẻ RFID ${cardUid} cho tài khoản #${result.userId} (yêu cầu #${id})`,
     );
     return toAdminRequestDto(result);
+  }
+
+  private assertCapacity(
+    capacity: number | null | undefined,
+    limit: number,
+  ): void {
+    if (
+      capacity != null &&
+      (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > limit)
+    ) {
+      throw new BadRequestException(
+        `Sức chứa đợt RFID phải là số nguyên từ 1 đến ${limit}, hoặc để trống để không giới hạn.`,
+      );
+    }
   }
 
   private async requireBatch(id: string): Promise<RfidCardBatch> {

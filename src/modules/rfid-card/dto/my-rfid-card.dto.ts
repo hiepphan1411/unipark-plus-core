@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
 import {
   RfidCardBatchStatus,
   RfidCardRequestStatus,
@@ -99,20 +99,20 @@ export class RegisterRfidCardDto {
   @IsUUID()
   batchId!: string;
 
-  @ApiPropertyOptional({ maxLength: RFID_NOTE_MAX_LENGTH })
+  @ApiPropertyOptional({
+    description: 'Độ dài tối đa theo RFID_NOTE_MAX_LENGTH',
+  })
   @IsOptional()
   @IsString()
-  @MaxLength(RFID_NOTE_MAX_LENGTH)
   note?: string;
 }
 
 export class ReportLostRfidCardDto {
   @ApiPropertyOptional({
-    maxLength: RFID_NOTE_MAX_LENGTH,
-    description: 'Mất ở đâu, lúc nào - giúp bảo vệ trả lại nếu có người nhặt',
+    description:
+      'Mất ở đâu, lúc nào - giúp bảo vệ trả lại nếu có người nhặt. Độ dài tối đa theo RFID_NOTE_MAX_LENGTH',
   })
   @IsOptional()
   @IsString()
-  @MaxLength(RFID_NOTE_MAX_LENGTH)
   note?: string;
 }

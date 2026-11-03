@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
 import { User } from './user.entity';
 import { UserRole } from '../util/auth.constants';
 
@@ -9,6 +11,7 @@ export class UserRepository {
   constructor(
     @InjectRepository(User)
     private readonly repository: Repository<User>,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   findByEmail(email: string): Promise<User | null> {
@@ -34,7 +37,10 @@ export class UserRepository {
    * Tìm tương đối theo họ tên/email/SĐT trên 1 từ khoá duy nhất - dùng cho màn bảo vệ gán
    * thẻ RFID thủ công. Chỉ trả tài khoản còn hiệu lực (is_delete=false).
    */
-  searchActiveAccounts(term: string, limit = 20): Promise<User[]> {
+  async searchActiveAccounts(term: string, limit?: number): Promise<User[]> {
+    const resolvedLimit =
+      limit ??
+      (await this.parameters.readPolicy(ADMIN_POLICY)).userAccountSearchLimit;
     return this.repository
       .createQueryBuilder('user')
       .where('user.isDelete = false')
@@ -42,7 +48,7 @@ export class UserRepository {
         '(user.fullName ILIKE :term OR user.email ILIKE :term OR user.phoneNumber ILIKE :term)',
         { term: `%${term}%` },
       )
-      .take(limit)
+      .take(resolvedLimit)
       .getMany();
   }
 

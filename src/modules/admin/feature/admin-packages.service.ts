@@ -1,8 +1,14 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import {
+  ADMIN_POLICY,
+  AdminPolicyValues,
+} from '../util/admin-parameters.policy';
 import { AdminPackageRepository } from '../data-access/admin-package.repository';
 import {
   AdminPackageDto,
@@ -20,6 +26,7 @@ export class AdminPackagesService {
   constructor(
     private readonly repository: AdminPackageRepository,
     private readonly audit: AdminAuditService,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   async list(): Promise<AdminPackageDto[]> {
@@ -34,6 +41,8 @@ export class AdminPackagesService {
     dto: CreatePackageDto,
     actor: RequestUser,
   ): Promise<AdminPackageDto> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    this.assertPackageBounds(dto, policy);
     const servicePackage = Object.assign(new ServicePackage(), {
       name: dto.name.trim(),
       price: dto.price.toFixed(2),
@@ -53,6 +62,8 @@ export class AdminPackagesService {
     actor: RequestUser,
   ): Promise<AdminPackageDto> {
     const servicePackage = await this.requirePackage(id);
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    this.assertPackageBounds(dto, policy);
     if (dto.name !== undefined) servicePackage.name = dto.name.trim();
     if (dto.price !== undefined) servicePackage.price = dto.price.toFixed(2);
     if (dto.durationDays !== undefined)
@@ -94,6 +105,32 @@ export class AdminPackagesService {
       `xóa gói dịch vụ #${id} "${servicePackage.name}"`,
     );
     return { status: 'deleted' };
+  }
+
+  private assertPackageBounds(
+    dto: UpdatePackageDto,
+    policy: AdminPolicyValues,
+  ): void {
+    if (
+      dto.price !== undefined &&
+      (!Number.isSafeInteger(dto.price) ||
+        dto.price < 0 ||
+        dto.price > policy.maxServicePackagePrice)
+    ) {
+      throw new BadRequestException(
+        `Giá gói phải là số nguyên từ 0 đến ${policy.maxServicePackagePrice} đồng.`,
+      );
+    }
+    if (
+      dto.durationDays !== undefined &&
+      (!Number.isSafeInteger(dto.durationDays) ||
+        dto.durationDays < 1 ||
+        dto.durationDays > policy.maxServicePackageDurationDays)
+    ) {
+      throw new BadRequestException(
+        `Thời hạn gói phải là số nguyên từ 1 đến ${policy.maxServicePackageDurationDays} ngày.`,
+      );
+    }
   }
 
   private async withUsage(

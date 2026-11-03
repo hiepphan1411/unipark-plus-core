@@ -12,10 +12,7 @@ import { GuardDashboardResponseDto } from '../dto/guard-dashboard-response.dto';
 import {
   DASHBOARD_TIMEZONE,
   DashboardErrorMessage,
-  LOW_REPUTATION_LIMIT,
   MAX_CUSTOM_RANGE_DAYS,
-  PENDING_REVIEWS_LIMIT,
-  RECENT_SESSIONS_LIMIT,
 } from '../util/dashboard.constants';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,6 +35,7 @@ import {
   REPUTATION_POLICY,
   reputationLevels,
 } from '../../reputation/util/reputation-parameters.policy';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
 import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
 import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 
@@ -50,7 +48,10 @@ export class DashboardService {
   ) {}
 
   // from/to ưu tiên hơn days; không có thì lấy N ngày gần nhất tính cả hôm nay
-  resolveRange(query: DashboardQueryDto): DateRange {
+  resolveRange(
+    query: DashboardQueryDto,
+    maxDays = MAX_CUSTOM_RANGE_DAYS,
+  ): DateRange {
     if (!query.from && !query.to) {
       const to = todayInTimezone(DASHBOARD_TIMEZONE);
       return { from: shiftDate(to, -(query.days - 1)), to };
@@ -63,8 +64,8 @@ export class DashboardService {
     if (!Number.isFinite(span) || span < 1) {
       throw new BadRequestException(DashboardErrorMessage.RANGE_INVALID);
     }
-    if (span > MAX_CUSTOM_RANGE_DAYS) {
-      throw new BadRequestException(DashboardErrorMessage.RANGE_TOO_LONG);
+    if (span > maxDays) {
+      throw new BadRequestException(`Khoảng thời gian tối đa ${maxDays} ngày`);
     }
     return range;
   }
@@ -76,7 +77,8 @@ export class DashboardService {
     const levels = reputationLevels(
       await this.parameters.readPolicy(REPUTATION_POLICY),
     );
-    const range = this.resolveRange(query);
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    const range = this.resolveRange(query, policy.maxCustomRangeDays);
     const totalSlots =
       await this.settingsService.getNumber('parking.totalSlots');
     const [
@@ -94,7 +96,7 @@ export class DashboardService {
       this.repository.violationsByDay(tz, range),
       this.repository.memberReputationPoints(),
       this.repository.usersByRole(),
-      this.repository.lowReputationUsers(LOW_REPUTATION_LIMIT),
+      this.repository.lowReputationUsers(policy.lowReputationLimit),
     ]);
 
     return {
@@ -124,13 +126,14 @@ export class DashboardService {
   }
 
   async getGuardStats(): Promise<GuardDashboardResponseDto> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
     const tz = DASHBOARD_TIMEZONE;
     const [kpis, hourlyTraffic, recentSessions, pendingReviews] =
       await Promise.all([
         this.repository.guardKpis(tz),
         this.repository.hourlyTrafficToday(tz),
-        this.repository.recentSessions(RECENT_SESSIONS_LIMIT),
-        this.repository.pendingReviews(PENDING_REVIEWS_LIMIT),
+        this.repository.recentSessions(policy.recentSessionsLimit),
+        this.repository.pendingReviews(policy.pendingReviewsLimit),
       ]);
     const totalSlots =
       await this.settingsService.getNumber('parking.totalSlots');
