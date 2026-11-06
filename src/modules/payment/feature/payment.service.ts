@@ -1,3 +1,4 @@
+import { isServicePackageReferenceError } from '../util/service-package-reference.util';
 import {
   BadRequestException,
   ConflictException,
@@ -405,7 +406,12 @@ export class PaymentService {
     const { transaction } = await this.debitAndStackPackage(
       userId,
       servicePackage,
-    );
+    ).catch((error: unknown) => {
+      // debitWallet has already rolled back the wallet and transaction at this point.
+      if (isServicePackageReferenceError(error, true))
+        throw new NotFoundException(PaymentErrorMessage.PACKAGE_NOT_FOUND);
+      throw error;
+    });
     return toTransactionResponseDto(transaction);
   }
 
@@ -435,6 +441,8 @@ export class PaymentService {
         expiresAt: userPackage.expiresAt,
       };
     } catch (error) {
+      if (isServicePackageReferenceError(error, true))
+        return { status: 'PACKAGE_UNAVAILABLE' };
       if (error instanceof InsufficientBalanceException) {
         return {
           status: 'INSUFFICIENT_BALANCE',

@@ -105,6 +105,7 @@ describe('Administration runtime parameters', () => {
       save: jest.Mock;
       findById: jest.Mock;
       usageCounts: jest.Mock;
+      purchaseCounts: jest.Mock;
     };
     const dto = (price = 100, durationDays = 30): CreatePackageDto => ({
       name: 'Gói thử',
@@ -115,15 +116,14 @@ describe('Administration runtime parameters', () => {
     beforeEach(() => {
       repository = {
         save: jest.fn(async (item) => Object.assign(item, { id: 1 })),
-        findById: jest
-          .fn()
-          .mockResolvedValue(
-            Object.assign(new ServicePackage(), dto(50000, 366), {
-              id: 1,
-              price: '50000.00',
-            }),
-          ),
+        findById: jest.fn().mockResolvedValue(
+          Object.assign(new ServicePackage(), dto(50000, 366), {
+            id: 1,
+            price: '50000.00',
+          }),
+        ),
         usageCounts: jest.fn().mockResolvedValue(new Map()),
+        purchaseCounts: jest.fn().mockResolvedValue(new Map()),
       };
       service = new AdminPackagesService(
         repository as unknown as AdminPackageRepository,

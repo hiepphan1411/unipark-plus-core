@@ -71,7 +71,7 @@ export enum AdminErrorMessage {
   VEHICLE_NOT_FOUND = 'Không tìm thấy phương tiện',
   PLATE_TAKEN = 'Biển số đã được đăng ký cho xe khác',
   PACKAGE_NOT_FOUND = 'Không tìm thấy gói dịch vụ',
-  PACKAGE_IN_USE = 'Gói đã phát sinh lượt gửi xe - chỉ có thể ẩn, không xóa được',
+  PACKAGE_IN_USE = 'Gói đã có lịch sử mua hoặc lượt gửi xe - chỉ có thể ẩn để ngừng bán, không xóa được',
   TRANSACTION_NOT_FOUND = 'Không tìm thấy giao dịch',
   SESSION_NOT_FOUND = 'Không tìm thấy phiên gửi xe',
   CARD_NOT_FOUND = 'Không tìm thấy thẻ RFID',

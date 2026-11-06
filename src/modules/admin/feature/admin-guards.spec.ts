@@ -144,7 +144,7 @@ describe('AdminPackagesService', () => {
         .fn()
         .mockResolvedValue(Object.assign(new ServicePackage(), { id: 3 })),
       usageCounts: jest.fn().mockResolvedValue(new Map([[3, 2]])),
-      remove: jest.fn(),
+      remove: jest.fn().mockResolvedValue({ status: 'in_use' }),
     };
     const service = new AdminPackagesService(
       repository as unknown as AdminPackageRepository,
@@ -154,7 +154,7 @@ describe('AdminPackagesService', () => {
     await expect(service.remove(3, admin)).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(repository.remove).not.toHaveBeenCalled();
+    expect(repository.remove).toHaveBeenCalledWith(3);
   });
 });
 

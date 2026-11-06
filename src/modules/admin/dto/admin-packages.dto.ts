@@ -78,6 +78,15 @@ export class AdminPackageDto {
     description: 'Số lượt gửi xe đã dùng gói - > 0 thì chỉ ẩn được, không xóa',
   })
   usageCount!: number;
+  @ApiProperty({
+    description: 'Tổng lượt mua, gồm cả bản mua đã hết hạn, hủy hoặc hoàn tiền',
+  })
+  purchaseCount!: number;
+  @ApiProperty({
+    description:
+      'Chỉ true khi chưa có lịch sử mua và chưa có lượt gửi xe tham chiếu',
+  })
+  canDelete!: boolean;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
 }

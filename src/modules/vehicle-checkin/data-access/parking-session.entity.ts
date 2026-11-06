@@ -13,6 +13,7 @@ import {
 } from '../util/vehicle-checkin.constants';
 import { Vehicle } from './vehicle.entity';
 import { ServicePackage } from '../../payment/data-access/service-package.entity';
+import { PARKING_SESSION_SERVICE_PACKAGE_FK } from '../../payment/util/service-package-reference.util';
 
 // 1 thẻ chỉ được 1 phiên chưa kết thúc - khoá ở DB để 2 lượt quẹt gần như cùng lúc (2 request
 // song song cùng qua bước kiểm tra trong code) cũng không tạo được phiên thứ 2. Tạo bằng migration
@@ -22,6 +23,7 @@ import { ServicePackage } from '../../payment/data-access/service-package.entity
   where: `card_uid IS NOT NULL AND status IN ('checked_in', 'awaiting_payment')`,
 })
 @Entity('parking_sessions')
+@Index('IDX_parking_sessions_package_id', ['packageId'])
 export class ParkingSession {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -138,8 +140,11 @@ export class ParkingSession {
 
   @ManyToOne(() => ServicePackage, (pkg) => pkg.parkingSessions, {
     nullable: true,
-    onDelete: 'SET NULL',
+    onDelete: 'RESTRICT',
   })
-  @JoinColumn({ name: 'package_id' })
+  @JoinColumn({
+    name: 'package_id',
+    foreignKeyConstraintName: PARKING_SESSION_SERVICE_PACKAGE_FK,
+  })
   servicePackage?: ServicePackage;
 }

@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -12,12 +13,14 @@ import {
   WALLET_MONEY_COLUMN_SCALE,
 } from '../util/payment.constants';
 import { ServicePackage } from './service-package.entity';
+import { USER_PACKAGE_SERVICE_PACKAGE_FK } from '../util/service-package-reference.util';
 
 // Một lần mua gói thành công (PaymentService.purchasePackage) tạo thêm ĐÚNG 1 bản ghi ở đây.
 // Cộng dồn: gói mua khi còn gói cũ bắt đầu từ hạn xa nhất hiện có (startsAt), nên các bản ghi
 // nối liền nhau - "còn hiệu lực" = còn ÍT NHẤT 1 bản ghi expiresAt > NOW() vẫn đúng.
 // (xem PaymentService.hasActivePackage). Gói đã hủy (cancelledAt) không còn được tính.
 @Entity('user_packages')
+@Index('IDX_user_packages_package_id', ['packageId'])
 export class UserPackage {
   @PrimaryGeneratedColumn()
   id!: number;
@@ -91,7 +94,10 @@ export class UserPackage {
   @JoinColumn({ name: 'user_id' })
   user?: User;
 
-  @ManyToOne(() => ServicePackage, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'package_id' })
+  @ManyToOne(() => ServicePackage, { onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'package_id',
+    foreignKeyConstraintName: USER_PACKAGE_SERVICE_PACKAGE_FK,
+  })
   servicePackage?: ServicePackage;
 }

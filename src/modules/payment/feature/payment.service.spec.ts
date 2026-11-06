@@ -5,7 +5,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
+import { USER_PACKAGE_SERVICE_PACKAGE_FK } from '../util/service-package-reference.util';
 import { PaymentService } from './payment.service';
 import { PAYMENT_POLICY } from '../util/payment-parameters.policy';
 import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
@@ -407,6 +408,65 @@ describe('PaymentService', () => {
           purchaseTransactionId: 321,
         }),
       );
+    });
+  });
+
+  describe('package deleted after catalog lookup', () => {
+    const foreignKeyError = (constraint: string) =>
+      new QueryFailedError(
+        'INSERT INTO user_packages',
+        [],
+        Object.assign(new Error('missing package'), {
+          code: '23503',
+          constraint,
+        }),
+      );
+
+    beforeEach(() => {
+      const wallet = buildWallet();
+      servicePackageRepository.findActiveById.mockResolvedValue(
+        Object.assign(new ServicePackage(), {
+          id: 1,
+          name: 'Deleted package',
+          price: '50000.00',
+          durationDays: 30,
+        }),
+      );
+      walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
+      walletRepository.lockByUserId.mockResolvedValue(wallet);
+      walletRepository.save.mockImplementation(
+        async (_manager, value) => value,
+      );
+      transactionRepository.createWithManager.mockImplementation(
+        async (_manager, value) => buildTransaction(value),
+      );
+      userPackageRepository.createWithManager.mockRejectedValue(
+        foreignKeyError(USER_PACKAGE_SERVICE_PACKAGE_FK),
+      );
+    });
+
+    it('returns 404 only after rolling back the debit and purchase transaction', async () => {
+      await expect(service.purchasePackage(42, 1)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(fakeQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(fakeQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(walletGateway.emitWalletUpdate).not.toHaveBeenCalled();
+    });
+
+    it('returns PACKAGE_UNAVAILABLE to auto-renew after rollback', async () => {
+      await expect(service.autoRenewPackage(42, 1)).resolves.toEqual({
+        status: 'PACKAGE_UNAVAILABLE',
+      });
+      expect(fakeQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(walletGateway.emitWalletUpdate).not.toHaveBeenCalled();
+    });
+
+    it('preserves unrelated foreign-key errors', async () => {
+      const error = foreignKeyError('unrelated_fk');
+      userPackageRepository.createWithManager.mockRejectedValue(error);
+      await expect(service.purchasePackage(42, 1)).rejects.toBe(error);
+      await expect(service.autoRenewPackage(42, 1)).rejects.toBe(error);
     });
   });
 
