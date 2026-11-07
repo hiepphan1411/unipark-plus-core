@@ -187,12 +187,33 @@ export class ZoneMonitorService {
       if (reason === 'schedule' || reason === 'motion') return inflight;
       await inflight.catch(() => null);
     }
-    const job = this.execute(zone).finally(() => this.running.delete(zone.id));
+    const job = this.execute(zone, reason).finally(() =>
+      this.running.delete(zone.id),
+    );
     this.running.set(zone.id, job);
     return job;
   }
 
-  private async execute(zone: MonitorZone): Promise<ZoneSnapshotDto | null> {
+  /**
+   * Ảnh minh hoạ (overlay + nhìn từ trên, khoảng 60 KB) chỉ cần khi có người đang mở màn giám sát,
+   * khi bấm tay, hoặc khi có xe đang nghi vi phạm để làm minh chứng. AI service chạy sau ngrok trên
+   * mạng chậm nên lượt bình thường bỏ ảnh đi, kết quả chỉ còn vài trăm byte.
+   */
+  private needsOverlay(reason: RunReason, previous: Track[]): boolean {
+    if (reason === 'manual' || reason === 'recheck') return true;
+    if (this.gateway.hasViewers()) return true;
+    return previous.some(
+      (t) =>
+        t.violationId ||
+        t.state === TrackState.SUSPECTED ||
+        t.state === TrackState.CONFIRMED,
+    );
+  }
+
+  private async execute(
+    zone: MonitorZone,
+    reason: RunReason,
+  ): Promise<ZoneSnapshotDto | null> {
     if (!zone.imageQuad) return null;
     const now = Date.now();
     const rules = resolveRules(zone.area, zone);
@@ -218,11 +239,17 @@ export class ZoneMonitorService {
       zone.detector === DetectorMode.YOLO
         ? null
         : await this.config.findReferenceImage(zone.id);
+    const previous = await this.state.getTracks(zone.id);
     let analysis: AiAnalysis;
     try {
       analysis = await this.ai.analyze(
         image,
-        toAiZoneConfig(zone, cells, rules, true),
+        toAiZoneConfig(
+          zone,
+          cells,
+          rules,
+          this.needsOverlay(reason, previous.tracks),
+        ),
         reference,
       );
     } catch {
@@ -247,7 +274,6 @@ export class ZoneMonitorService {
     );
     if (paused) alerts.push({ type: paused.reason, message: paused.message });
 
-    const previous = await this.state.getTracks(zone.id);
     await this.lifecycle.syncTracks(previous.tracks);
     const { state: next, events } = updateTracks(
       previous,
@@ -260,6 +286,19 @@ export class ZoneMonitorService {
         paused: paused !== null,
       },
     );
+    // Hiếm: xác nhận vi phạm ngay lần đầu thấy lệch (m = 1) khi lượt này chưa xin ảnh -> vẽ bù minh chứng
+    const needsEvidence = events.some(
+      (e) => e.type === 'CONFIRMED' || e.type === 'COMPLIANT',
+    );
+    if (needsEvidence && !analysis.overlay_image) {
+      const rendered = await this.ai
+        .analyze(image, toAiZoneConfig(zone, cells, rules, true), reference)
+        .catch(() => null);
+      if (rendered) {
+        analysis.overlay_image = rendered.overlay_image;
+        analysis.birdseye_image = rendered.birdseye_image;
+      }
+    }
     const ctx = {
       zone,
       rules,
