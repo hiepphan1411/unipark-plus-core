@@ -44,6 +44,14 @@ export class ParkingMonitorGateway implements OnGatewayConnection {
     await client.join(PARKING_MONITOR_WS_STAFF_ROOM);
   }
 
+  /** Có bảo vệ/admin đang mở màn giám sát (1 instance PM2 nên đếm phòng cục bộ là đủ). */
+  hasViewers(): boolean {
+    return (
+      (this.server?.adapter?.rooms?.get(PARKING_MONITOR_WS_STAFF_ROOM)?.size ??
+        0) > 0
+    );
+  }
+
   // Bỏ ảnh khỏi bản tin realtime (mỗi ảnh vài chục KB, chụp 5-10 giây/lần) - màn nào đang xem
   // vùng đó thì tự gọi GET .../snapshot để lấy ảnh mới
   emitSnapshot(snapshot: ZoneSnapshotDto): void {
