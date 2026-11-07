@@ -21,6 +21,8 @@ const MEMBER_ROLES = `('student', 'lecturer')`;
 export interface AdminKpiRow {
   revenue: number;
   revenuePrev: number;
+  refund: number;
+  refundPrev: number;
   revenueToday: number;
   revenueMonth: number;
   entries: number;
@@ -61,6 +63,10 @@ export class DashboardRepository {
            FROM transactions WHERE status = 'SUCCESS' AND type IN ${REVENUE_TYPES}) AS "revenue",
         (SELECT COALESCE(SUM(ABS(amount)) FILTER (WHERE ${localTs('created_at')}::date BETWEEN b.prev_from AND b.cur_from - 1), 0)::float
            FROM transactions WHERE status = 'SUCCESS' AND type IN ${REVENUE_TYPES}) AS "revenuePrev",
+        (SELECT COALESCE(SUM(ABS(amount)) FILTER (WHERE ${localTs('created_at')}::date BETWEEN b.cur_from AND b.cur_to), 0)::float
+           FROM transactions WHERE status = 'SUCCESS' AND type = 'REFUND') AS "refund",
+        (SELECT COALESCE(SUM(ABS(amount)) FILTER (WHERE ${localTs('created_at')}::date BETWEEN b.prev_from AND b.cur_from - 1), 0)::float
+           FROM transactions WHERE status = 'SUCCESS' AND type = 'REFUND') AS "refundPrev",
         (SELECT COALESCE(SUM(ABS(amount)) FILTER (WHERE ${localTs('created_at')}::date = b.today), 0)::float
            FROM transactions WHERE status = 'SUCCESS' AND type IN ${REVENUE_TYPES}) AS "revenueToday",
         (SELECT COALESCE(SUM(ABS(amount)) FILTER (WHERE date_trunc('month', ${localTs('created_at')}) = date_trunc('month', b.today::timestamp)), 0)::float
@@ -85,16 +91,25 @@ export class DashboardRepository {
 
   revenueByDay(tz: string, range: DateRange) {
     return this.dataSource.query<
-      { date: string; parkingFee: number; packagePurchase: number }[]
+      {
+        date: string;
+        parkingFee: number;
+        packagePurchase: number;
+        refund: number;
+        netRevenue: number;
+      }[]
     >(
       `
       WITH d AS (${DAY_SERIES})
       SELECT to_char(d.day, 'YYYY-MM-DD') AS "date",
         COALESCE(SUM(ABS(t.amount)) FILTER (WHERE t.type = 'PARKING_FEE'), 0)::float AS "parkingFee",
-        COALESCE(SUM(ABS(t.amount)) FILTER (WHERE t.type = 'PACKAGE_PURCHASE'), 0)::float AS "packagePurchase"
+        COALESCE(SUM(ABS(t.amount)) FILTER (WHERE t.type = 'PACKAGE_PURCHASE'), 0)::float AS "packagePurchase",
+        COALESCE(SUM(ABS(t.amount)) FILTER (WHERE t.type = 'REFUND'), 0)::float AS "refund",
+        (COALESCE(SUM(ABS(t.amount)) FILTER (WHERE t.type IN ${REVENUE_TYPES}), 0)
+         - COALESCE(SUM(ABS(t.amount)) FILTER (WHERE t.type = 'REFUND'), 0))::float AS "netRevenue"
       FROM d
       LEFT JOIN transactions t
-        ON t.status = 'SUCCESS' AND t.type IN ${REVENUE_TYPES}
+        ON t.status = 'SUCCESS' AND t.type IN ('PARKING_FEE', 'PACKAGE_PURCHASE', 'REFUND')
        AND ${localTs('t.created_at')}::date = d.day
       GROUP BY d.day ORDER BY d.day
       `,

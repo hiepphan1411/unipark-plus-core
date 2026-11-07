@@ -38,6 +38,8 @@ export class AdminReportsService {
           0,
         ),
         topup: revenue.reduce((sum, r) => sum + r.topup, 0),
+        refund: revenue.reduce((sum, r) => sum + r.refund, 0),
+        netRevenue: revenue.reduce((sum, r) => sum + r.netRevenue, 0),
         entries: sessions.entries,
         exits: sessions.exits,
         violations: violationsByType.reduce((sum, v) => sum + v.count, 0),

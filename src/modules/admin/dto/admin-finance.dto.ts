@@ -45,8 +45,9 @@ export class AdminTransactionDto {
 }
 
 export class AdminTransactionDetailDto extends AdminTransactionDto {
-  @ApiProperty() walletId!: number;
-  @ApiProperty({ example: '150000.00' }) walletBalance!: string;
+  @ApiProperty({ type: Number, nullable: true }) walletId!: number | null;
+  @ApiProperty({ example: '150000.00', type: String, nullable: true })
+  walletBalance!: string | null;
   @ApiProperty({ type: Object, nullable: true }) sepayRawPayload!: Record<
     string,
     unknown

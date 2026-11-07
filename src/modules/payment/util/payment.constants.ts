@@ -84,13 +84,6 @@ export const RENEW_WINDOW_DAYS = 2;
 /** Cron chỉ tự gia hạn gói hết hạn trong khoảng này - gói bỏ lâu rồi thì thôi. */
 export const AUTO_RENEW_GRACE_HOURS = 24;
 
-// --- Chính sách hủy gói (xem util/package-refund.util.ts) ---
-/** Hủy trong ngần này giờ kể từ lúc mua và chưa gửi xe lượt nào thì hoàn 100%. */
-export const FULL_REFUND_WINDOW_HOURS = 24;
-/** Phí hủy (%) khấu trừ trên phần ngày chưa dùng khi không thuộc diện hoàn 100%. */
-export const CANCELLATION_FEE_PERCENT = 20;
-/** Gói còn ít hơn ngần này ngày tròn thì không hoàn tiền (và không cho hủy nếu cả lần hủy = 0đ). */
-export const MIN_REFUNDABLE_REMAINING_DAYS = 1;
 export const MAX_TRANSACTIONS_LIMIT = 100;
 
 export const WALLET_MONEY_COLUMN_PRECISION = 15;

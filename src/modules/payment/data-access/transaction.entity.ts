@@ -20,8 +20,9 @@ export class Transaction {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ name: 'wallet_id', type: 'int' })
-  walletId!: number;
+  // Guests pay parking directly by bank transfer and do not own a wallet.
+  @Column({ name: 'wallet_id', type: 'int', nullable: true })
+  walletId!: number | null;
 
   @Column('decimal', {
     name: 'amount',

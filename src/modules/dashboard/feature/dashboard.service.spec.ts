@@ -33,6 +33,8 @@ describe('DashboardService', () => {
       adminKpis: jest.fn().mockResolvedValue({
         revenue: 300,
         revenuePrev: 200,
+        refund: 40,
+        refundPrev: 10,
         revenueToday: 50,
         revenueMonth: 900,
         entries: 10,
@@ -94,6 +96,8 @@ describe('DashboardService', () => {
 
     expect(result.days).toBe(30);
     expect(result.kpis.revenue).toEqual({ value: 300, previous: 200 });
+    expect(result.kpis.refund).toEqual({ value: 40, previous: 10 });
+    expect(result.kpis.netRevenue).toEqual({ value: 260, previous: 190 });
     expect(result.kpis.violations).toEqual({ value: 2, previous: 5 });
     expect(repository.revenueByDay).toHaveBeenCalledWith(DASHBOARD_TIMEZONE, {
       from: '2026-09-01',

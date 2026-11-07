@@ -16,6 +16,18 @@ export class AdminKpisDto {
   })
   revenue!: PeriodMetricDto;
 
+  @ApiProperty({
+    type: PeriodMetricDto,
+    description: 'Tiền hoàn gói SUCCESS trong kỳ; số dương',
+  })
+  refund!: PeriodMetricDto;
+
+  @ApiProperty({
+    type: PeriodMetricDto,
+    description: 'Thu trước hoàn trừ tiền hoàn; có thể âm',
+  })
+  netRevenue!: PeriodMetricDto;
+
   @ApiProperty({ example: 350000 })
   revenueToday!: number;
 
@@ -62,6 +74,8 @@ export class RevenueDayDto {
 
   @ApiProperty()
   packagePurchase!: number;
+  @ApiProperty() refund!: number;
+  @ApiProperty() netRevenue!: number;
 }
 
 export class TrafficDayDto {

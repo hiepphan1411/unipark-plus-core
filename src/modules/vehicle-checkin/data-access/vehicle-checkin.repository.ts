@@ -6,6 +6,13 @@ import { ParkingSession } from './parking-session.entity';
 import { RfidCard } from './rfid-card.entity';
 import { CameraConfig } from './camera-config.entity';
 import { Gate } from './gate.entity';
+import Decimal from 'decimal.js';
+import { Transaction } from '../../payment/data-access/transaction.entity';
+import {
+  PaymentMethod,
+  TransactionStatus,
+  TransactionType,
+} from '../../payment/util/payment.constants';
 import {
   CheckinStatus,
   CameraType,
@@ -26,6 +33,49 @@ export class VehicleCheckinRepository {
     @InjectRepository(Gate)
     private readonly gateRepository: Repository<Gate>,
   ) {}
+
+  confirmGuestPayment(
+    referenceCode: string,
+    transferAmount: number,
+    sepayTransactionId: string,
+    sepayRawPayload: Record<string, unknown>,
+  ): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository.manager.transaction(
+      async (manager) => {
+        const session = await manager.findOne(ParkingSession, {
+          where: { paymentReferenceCode: referenceCode },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (
+          !session ||
+          session.status !== CheckinStatus.AWAITING_PAYMENT ||
+          session.userId != null ||
+          session.paymentTransactionId != null ||
+          session.feeCharged == null ||
+          !new Decimal(session.feeCharged).equals(transferAmount)
+        )
+          return null;
+
+        const transaction = await manager.save(
+          Transaction,
+          manager.create(Transaction, {
+            walletId: null,
+            userId: null,
+            amount: new Decimal(session.feeCharged).toFixed(2),
+            type: TransactionType.PARKING_FEE,
+            status: TransactionStatus.SUCCESS,
+            method: PaymentMethod.BANK_TRANSFER,
+            referenceCode,
+            sepayTransactionId,
+            sepayRawPayload,
+          }),
+        );
+        session.paymentTransactionId = transaction.id;
+        session.status = CheckinStatus.CHECKED_OUT;
+        return manager.save(ParkingSession, session);
+      },
+    );
+  }
 
   findVehicleByPlate(plate: string): Promise<Vehicle | null> {
     return this.vehicleRepository.findOne({ where: { plate } });
@@ -294,7 +344,6 @@ export class VehicleCheckinRepository {
 
   findActiveGuestSessions(): Promise<ParkingSession[]> {
     // Khách vãng lai có userId = null
-    const { IsNull } = require('typeorm');
     return this.parkingSessionRepository.find({
       where: { status: CheckinStatus.CHECKED_IN, userId: IsNull() },
       order: { entryTime: 'DESC' },

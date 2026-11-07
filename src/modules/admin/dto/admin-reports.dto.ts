@@ -28,6 +28,8 @@ export class ReportResponseDto {
   @ApiProperty()
   totals!: {
     revenue: number;
+    refund: number;
+    netRevenue: number;
     topup: number;
     entries: number;
     exits: number;
@@ -43,6 +45,8 @@ export class ReportResponseDto {
     bucket: string;
     parkingFee: number;
     packagePurchase: number;
+    refund: number;
+    netRevenue: number;
     topup: number;
   }[];
 

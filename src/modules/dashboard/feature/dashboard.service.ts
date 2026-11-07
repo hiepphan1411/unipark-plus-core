@@ -105,6 +105,11 @@ export class DashboardService {
       to: range.to,
       kpis: {
         revenue: { value: kpis.revenue, previous: kpis.revenuePrev },
+        refund: { value: kpis.refund, previous: kpis.refundPrev },
+        netRevenue: {
+          value: kpis.revenue - kpis.refund,
+          previous: kpis.revenuePrev - kpis.refundPrev,
+        },
         revenueToday: kpis.revenueToday,
         revenueMonth: kpis.revenueMonth,
         totalSlots,

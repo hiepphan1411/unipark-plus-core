@@ -44,9 +44,6 @@ describe('Managed runtime parameter policy', () => {
       maxTopupAmount: 50000000,
       renewWindowDays: 2,
       autoRenewGraceHours: 24,
-      fullRefundWindowHours: 24,
-      cancellationFeePercent: 20,
-      minRefundableRemainingDays: 1,
     });
   });
   it('reads non-default values and invalidates the same-process cache after a valid update', async () => {
@@ -86,9 +83,9 @@ describe('Managed runtime parameter policy', () => {
     expect(rows[0].value).toBe('10000');
     expect(save).not.toHaveBeenCalled();
   });
-  it('rejects a percent over 100, wrong type and renaming a managed tag', async () => {
-    rows = [record('CANCELLATION_FEE_PERCENT', '20')];
-    await expect(service.update(1, { value: '101' }, 7)).rejects.toBeInstanceOf(
+  it('rejects an invalid managed amount, wrong type and renaming a managed tag', async () => {
+    rows = [record('MIN_TOPUP_AMOUNT', '10000')];
+    await expect(service.update(1, { value: '-1' }, 7)).rejects.toBeInstanceOf(
       BadRequestException,
     );
     await expect(
