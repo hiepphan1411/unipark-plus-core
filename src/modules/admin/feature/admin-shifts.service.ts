@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { ADMIN_POLICY } from '../util/admin-parameters.policy';
 import { GuardShiftRepository } from '../data-access/guard-shift.repository';
 import { GuardShift } from '../data-access/guard-shift.entity';
 import { GuardLeaveRepository } from '../data-access/guard-leave.repository';
@@ -18,7 +20,6 @@ import {
 } from '../dto/admin-shifts.dto';
 import {
   AdminErrorMessage,
-  MAX_SHIFT_REPEAT_WEEKS,
   NEXT_SHIFT_LOOKAHEAD_DAYS,
   ON_DUTY_LEAD_MINUTES,
 } from '../util/admin.constants';
@@ -62,12 +63,14 @@ export class AdminShiftsService {
     private readonly audit: AdminAuditService,
     private readonly leaveRepository: GuardLeaveRepository,
     private readonly notifier: GuardShiftNotifier,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   async list(query: ListShiftsQueryDto): Promise<ShiftDto[]> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
     if (
       dayNumber(query.to) < dayNumber(query.from) ||
-      dayNumber(query.to) - dayNumber(query.from) > 62
+      dayNumber(query.to) - dayNumber(query.from) > policy.maxShiftQueryDays
     ) {
       throw new BadRequestException(AdminErrorMessage.RANGE_INVALID);
     }
@@ -110,12 +113,13 @@ export class AdminShiftsService {
     if (dto.startTime === dto.endTime)
       throw new BadRequestException(AdminErrorMessage.SHIFT_TIME_INVALID);
 
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
     const dates = [dto.date];
     if (dto.repeatWeeklyUntil) {
       const weeks = Math.floor(
         (dayNumber(dto.repeatWeeklyUntil) - dayNumber(dto.date)) / 7,
       );
-      if (weeks < 0 || weeks > MAX_SHIFT_REPEAT_WEEKS)
+      if (weeks < 0 || weeks > policy.maxShiftRepeatWeeks)
         throw new BadRequestException(AdminErrorMessage.RANGE_INVALID);
       for (let week = 1; week <= weeks; week++)
         dates.push(addDays(dto.date, week * 7));

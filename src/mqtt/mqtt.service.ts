@@ -14,12 +14,32 @@ interface MqttMessageMeta {
 
 type MqttHandler = (payload: unknown, meta: MqttMessageMeta) => void;
 
+interface SubscribeOptions {
+  /** Không ghi log mỗi bản tin - dùng cho topic gửi dày (heartbeat, chuyển động camera) */
+  quiet?: boolean;
+}
+
+/** So topic thật với mẫu có wildcard MQTT: `+` khớp 1 tầng, `#` khớp mọi tầng còn lại. */
+export function mqttTopicMatches(pattern: string, topic: string): boolean {
+  const patternLevels = pattern.split('/');
+  const topicLevels = topic.split('/');
+  for (let i = 0; i < patternLevels.length; i++) {
+    if (patternLevels[i] === '#') return true;
+    if (i >= topicLevels.length) return false;
+    if (patternLevels[i] !== '+' && patternLevels[i] !== topicLevels[i]) {
+      return false;
+    }
+  }
+  return patternLevels.length === topicLevels.length;
+}
+
 @Injectable()
 export class MqttService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MqttService.name);
   private client: MqttClient | undefined;
   private readonly handlersByTopic = new Map<string, Set<MqttHandler>>();
   private readonly subscribedTopics = new Set<string>();
+  private readonly quietTopics = new Set<string>();
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -86,7 +106,12 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  subscribe(topic: string, handler: MqttHandler): void {
+  subscribe(
+    topic: string,
+    handler: MqttHandler,
+    options: SubscribeOptions = {},
+  ): void {
+    if (options.quiet) this.quietTopics.add(topic);
     const handlers = this.handlersByTopic.get(topic) ?? new Set<MqttHandler>();
     handlers.add(handler);
     this.handlersByTopic.set(topic, handlers);
@@ -124,14 +149,37 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private collectHandlers(receivedTopic: string): MqttHandler[] {
+    const handlers = [...(this.handlersByTopic.get(receivedTopic) ?? [])];
+    for (const [pattern, set] of this.handlersByTopic) {
+      if (
+        pattern !== receivedTopic &&
+        /[+#]/.test(pattern) &&
+        mqttTopicMatches(pattern, receivedTopic)
+      ) {
+        handlers.push(...set);
+      }
+    }
+    return handlers;
+  }
+
+  private isQuiet(receivedTopic: string): boolean {
+    for (const pattern of this.quietTopics) {
+      if (mqttTopicMatches(pattern, receivedTopic)) return true;
+    }
+    return false;
+  }
+
   private dispatchMessage(receivedTopic: string, message: Buffer): void {
-    const handlers = this.handlersByTopic.get(receivedTopic);
-    if (!handlers?.size) {
+    const handlers = this.collectHandlers(receivedTopic);
+    if (!handlers.length) {
       return;
     }
 
     const raw = message.toString();
-    this.logger.log(`MQTT message received: ${receivedTopic} -> ${raw}`);
+    if (!this.isQuiet(receivedTopic)) {
+      this.logger.log(`MQTT message received: ${receivedTopic} -> ${raw}`);
+    }
 
     let payload: unknown;
     try {

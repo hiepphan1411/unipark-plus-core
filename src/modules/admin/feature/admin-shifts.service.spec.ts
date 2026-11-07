@@ -1,3 +1,14 @@
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
+
+const configuredValues = new Map<string, string>();
+const parameters = {
+  readPolicy: jest.fn(async () =>
+    parseRuntimePolicy(ADMIN_POLICY, configuredValues),
+  ),
+} as unknown as SystemParametersService;
+
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AdminShiftsService } from './admin-shifts.service';
 import { GuardShiftRepository } from '../data-access/guard-shift.repository';
@@ -40,6 +51,7 @@ describe('AdminShiftsService', () => {
   let shiftsChanged: jest.Mock;
 
   beforeEach(() => {
+    configuredValues.clear();
     stored = [];
     approvedLeaves = [];
     shiftsChanged = jest.fn();
@@ -74,6 +86,7 @@ describe('AdminShiftsService', () => {
         findApprovedInRange: jest.fn(() => Promise.resolve(approvedLeaves)),
       } as unknown as GuardLeaveRepository,
       { shiftsChanged } as unknown as GuardShiftNotifier,
+      parameters,
     );
   });
 
@@ -159,6 +172,7 @@ describe('AdminShiftsService', () => {
     let moveShifts: jest.Mock;
 
     beforeEach(() => {
+      configuredValues.clear();
       jest.useFakeTimers({ now: NOW, doNotFake: ['setImmediate'] });
       moveShifts = jest.fn().mockResolvedValue(undefined);
       const repository = (
@@ -360,5 +374,30 @@ describe('AdminShiftsService', () => {
         onDuty: true,
       });
     });
+  });
+
+  it('uses configured weekly repetition and preserves the original week-floor rule', async () => {
+    configuredValues.set('MAX_SHIFT_REPEAT_WEEKS', '1');
+    await create('2026-09-28', '06:00', '14:00', '2026-10-11');
+    expect(stored).toHaveLength(2);
+    await expect(
+      create('2026-11-02', '06:00', '14:00', '2026-11-16'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(stored).toHaveLength(2);
+  });
+  it.each(['2026-11-02', '2026-11-03'])(
+    'accepts a shift query within configured day difference: %s',
+    async (to) => {
+      configuredValues.set('MAX_SHIFT_QUERY_DAYS', '2');
+      await expect(service.list({ from: '2026-11-01', to })).resolves.toEqual(
+        [],
+      );
+    },
+  );
+  it('rejects a shift query one day beyond the configured difference', async () => {
+    configuredValues.set('MAX_SHIFT_QUERY_DAYS', '2');
+    await expect(
+      service.list({ from: '2026-11-01', to: '2026-11-04' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

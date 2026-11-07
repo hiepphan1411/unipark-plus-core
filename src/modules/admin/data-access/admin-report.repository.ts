@@ -26,6 +26,8 @@ export class AdminReportRepository {
         bucket: string;
         parkingFee: number;
         packagePurchase: number;
+        refund: number;
+        netRevenue: number;
         topup: number;
       }[]
     >(
@@ -40,6 +42,9 @@ export class AdminReportRepository {
        SELECT to_char(b.bucket, 'YYYY-MM-DD') AS bucket,
               COALESCE(SUM(t.amount) FILTER (WHERE t.type = 'PARKING_FEE'), 0)::float AS "parkingFee",
               COALESCE(SUM(t.amount) FILTER (WHERE t.type = 'PACKAGE_PURCHASE'), 0)::float AS "packagePurchase",
+              COALESCE(SUM(t.amount) FILTER (WHERE t.type = 'REFUND'), 0)::float AS "refund",
+              (COALESCE(SUM(t.amount) FILTER (WHERE t.type IN ('PARKING_FEE', 'PACKAGE_PURCHASE')), 0)
+               - COALESCE(SUM(t.amount) FILTER (WHERE t.type = 'REFUND'), 0))::float AS "netRevenue",
               COALESCE(SUM(t.amount) FILTER (WHERE t.type = 'TOPUP'), 0)::float AS "topup"
          FROM b LEFT JOIN t ON t.bucket = b.bucket
         GROUP BY b.bucket ORDER BY b.bucket`,

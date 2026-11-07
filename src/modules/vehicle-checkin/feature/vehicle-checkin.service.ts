@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { EntityManager } from 'typeorm';
+import { SepayWebhookPayloadDto } from '../../payment/dto/sepay-webhook-payload.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -1104,42 +1105,48 @@ export class VehicleCheckinService {
   async confirmSepayPayment(
     referenceCode: string,
     transferAmount: number,
+    payload: SepayWebhookPayloadDto,
   ): Promise<boolean> {
-    const session =
-      await this.vehicleCheckinRepository.findSessionByPaymentReferenceCode(
-        referenceCode,
-      );
-    if (!session || session.status !== CheckinStatus.AWAITING_PAYMENT) {
-      return false;
-    }
-    if (Number(session.feeToBePaid) !== transferAmount) {
-      this.logger.warn(
-        `SePay checkout: so tien khong khop referenceCode=${referenceCode} can=${session.feeToBePaid} nhan=${transferAmount}`,
-      );
-      return false;
-    }
-
-    session.status = CheckinStatus.CHECKED_OUT;
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
-    void this.parkingSlotService.publish();
-    this.notifySessionEnded(saved);
-    // Lúc check-out phiên SePay chưa đóng nên barrier chưa mở - tiền về đủ mới là lúc cho xe ra
-    this.publishExitBarrierOpenCommand({
-      sessionId: saved.id,
-      plate: saved.exitPlate ?? saved.entryPlate,
-      source: 'SEPAY_CONFIRMED',
-    });
-    this.gateMonitorGateway.broadcastCheckoutPaymentConfirmed({
-      sessionId: saved.id,
+    const saved = await this.vehicleCheckinRepository.confirmGuestPayment(
       referenceCode,
-      exitPlate: saved.exitPlate!,
-    });
-    this.publishExitBarrierOpenCommand({
-      sessionId: saved.id,
-      plate: saved.exitPlate ?? saved.entryPlate,
-      cardUid: saved.cardUid ?? undefined,
-      source: 'SEPAY_CONFIRMED',
-    });
+      transferAmount,
+      String(payload.id),
+      payload as unknown as Record<string, unknown>,
+    );
+    if (!saved) return false;
+
+    // The transaction and session have committed. A failed side effect must not
+    // turn a completed payment into an HTTP failure or block the other effects.
+    void this.parkingSlotService
+      .publish()
+      .catch((error: unknown) =>
+        this.logger.warn(
+          'Không cập nhật được chỗ trống sau thanh toán SePay',
+          error,
+        ),
+      );
+    const effects = [
+      () =>
+        this.publishExitBarrierOpenCommand({
+          sessionId: saved.id,
+          plate: saved.exitPlate ?? saved.entryPlate,
+          cardUid: saved.cardUid ?? undefined,
+          source: 'SEPAY_CONFIRMED',
+        }),
+      () =>
+        this.gateMonitorGateway.broadcastCheckoutPaymentConfirmed({
+          sessionId: saved.id,
+          referenceCode,
+          exitPlate: saved.exitPlate ?? saved.entryPlate,
+        }),
+    ];
+    for (const effect of effects) {
+      try {
+        effect();
+      } catch (error) {
+        this.logger.warn('Không phát được sự kiện sau thanh toán SePay', error);
+      }
+    }
     this.logger.warn(
       `[SEPAY CHECKOUT] Da xac nhan thanh toan session ${saved.id}, referenceCode=${referenceCode}`,
     );

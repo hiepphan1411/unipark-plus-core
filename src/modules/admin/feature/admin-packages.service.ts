@@ -1,8 +1,14 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import {
+  ADMIN_POLICY,
+  AdminPolicyValues,
+} from '../util/admin-parameters.policy';
 import { AdminPackageRepository } from '../data-access/admin-package.repository';
 import {
   AdminPackageDto,
@@ -13,6 +19,7 @@ import { AdminErrorMessage } from '../util/admin.constants';
 import { toAdminPackage } from '../util/admin.mapper';
 import { AdminAuditService } from './admin-audit.service';
 import { ServicePackage } from '../../payment/data-access/service-package.entity';
+import { isServicePackageReferenceError } from '../../payment/util/service-package-reference.util';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
 
 @Injectable()
@@ -20,20 +27,26 @@ export class AdminPackagesService {
   constructor(
     private readonly repository: AdminPackageRepository,
     private readonly audit: AdminAuditService,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   async list(): Promise<AdminPackageDto[]> {
-    const [packages, usage] = await Promise.all([
+    const [packages, usage, purchases] = await Promise.all([
       this.repository.findAll(),
       this.repository.usageCounts(),
+      this.repository.purchaseCounts(),
     ]);
-    return packages.map((p) => toAdminPackage(p, usage.get(p.id) ?? 0));
+    return packages.map((p) =>
+      toAdminPackage(p, usage.get(p.id) ?? 0, purchases.get(p.id) ?? 0),
+    );
   }
 
   async create(
     dto: CreatePackageDto,
     actor: RequestUser,
   ): Promise<AdminPackageDto> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    this.assertPackageBounds(dto, policy);
     const servicePackage = Object.assign(new ServicePackage(), {
       name: dto.name.trim(),
       price: dto.price.toFixed(2),
@@ -44,7 +57,7 @@ export class AdminPackagesService {
     });
     const saved = await this.repository.save(servicePackage);
     void this.audit.log(actor, `tạo gói dịch vụ #${saved.id} "${saved.name}"`);
-    return toAdminPackage(saved, 0);
+    return toAdminPackage(saved, 0, 0);
   }
 
   async update(
@@ -53,6 +66,8 @@ export class AdminPackagesService {
     actor: RequestUser,
   ): Promise<AdminPackageDto> {
     const servicePackage = await this.requirePackage(id);
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    this.assertPackageBounds(dto, policy);
     if (dto.name !== undefined) servicePackage.name = dto.name.trim();
     if (dto.price !== undefined) servicePackage.price = dto.price.toFixed(2);
     if (dto.durationDays !== undefined)
@@ -82,13 +97,18 @@ export class AdminPackagesService {
     return this.withUsage(saved);
   }
 
-  // Gói đã dùng cho lượt gửi xe thì giữ lại để tra cứu - chỉ cho ẩn
+  // Giữ mọi lịch sử mua/gửi xe, kể cả bản mua đã hết hạn, hủy hoặc hoàn tiền.
   async remove(id: number, actor: RequestUser): Promise<{ status: string }> {
-    const servicePackage = await this.requirePackage(id);
-    const usage = (await this.repository.usageCounts()).get(id) ?? 0;
-    if (usage > 0)
+    const result = await this.repository.remove(id).catch((error: unknown) => {
+      if (isServicePackageReferenceError(error))
+        throw new ConflictException(AdminErrorMessage.PACKAGE_IN_USE);
+      throw error;
+    });
+    if (result.status === 'not_found')
+      throw new NotFoundException(AdminErrorMessage.PACKAGE_NOT_FOUND);
+    if (result.status === 'in_use')
       throw new ConflictException(AdminErrorMessage.PACKAGE_IN_USE);
-    await this.repository.remove(servicePackage);
+    const { servicePackage } = result;
     void this.audit.log(
       actor,
       `xóa gói dịch vụ #${id} "${servicePackage.name}"`,
@@ -96,11 +116,44 @@ export class AdminPackagesService {
     return { status: 'deleted' };
   }
 
+  private assertPackageBounds(
+    dto: UpdatePackageDto,
+    policy: AdminPolicyValues,
+  ): void {
+    if (
+      dto.price !== undefined &&
+      (!Number.isSafeInteger(dto.price) ||
+        dto.price < 0 ||
+        dto.price > policy.maxServicePackagePrice)
+    ) {
+      throw new BadRequestException(
+        `Giá gói phải là số nguyên từ 0 đến ${policy.maxServicePackagePrice} đồng.`,
+      );
+    }
+    if (
+      dto.durationDays !== undefined &&
+      (!Number.isSafeInteger(dto.durationDays) ||
+        dto.durationDays < 1 ||
+        dto.durationDays > policy.maxServicePackageDurationDays)
+    ) {
+      throw new BadRequestException(
+        `Thời hạn gói phải là số nguyên từ 1 đến ${policy.maxServicePackageDurationDays} ngày.`,
+      );
+    }
+  }
+
   private async withUsage(
     servicePackage: ServicePackage,
   ): Promise<AdminPackageDto> {
-    const usage = await this.repository.usageCounts();
-    return toAdminPackage(servicePackage, usage.get(servicePackage.id) ?? 0);
+    const [usage, purchases] = await Promise.all([
+      this.repository.usageCounts(),
+      this.repository.purchaseCounts(),
+    ]);
+    return toAdminPackage(
+      servicePackage,
+      usage.get(servicePackage.id) ?? 0,
+      purchases.get(servicePackage.id) ?? 0,
+    );
   }
 
   private async requirePackage(id: number): Promise<ServicePackage> {

@@ -8,7 +8,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -18,7 +17,6 @@ import {
   RfidCardRequestStatus,
   RfidCardRequestType,
 } from '../util/rfid-card.constants';
-import { RFID_NOTE_MAX_LENGTH } from './my-rfid-card.dto';
 
 export const MAX_BATCH_CAPACITY = 100_000;
 
@@ -45,13 +43,13 @@ export class CreateRfidCardBatchDto {
 
   @ApiPropertyOptional({
     minimum: 1,
-    description: 'Bỏ trống = không giới hạn số suất',
+    description:
+      'Bỏ trống = không giới hạn số suất; giới hạn khi nhập số theo MAX_BATCH_CAPACITY',
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(MAX_BATCH_CAPACITY)
   capacity?: number | null;
 
   @ApiPropertyOptional({
@@ -135,10 +133,11 @@ export class AdminRfidCardRequestDto {
 }
 
 export class RejectRfidCardRequestDto {
-  @ApiProperty({ maxLength: RFID_NOTE_MAX_LENGTH })
+  @ApiProperty({
+    description: 'Lý do từ chối; độ dài tối đa theo RFID_NOTE_MAX_LENGTH',
+  })
   @IsString()
   @IsNotEmpty()
-  @MaxLength(RFID_NOTE_MAX_LENGTH)
   reason!: string;
 }
 

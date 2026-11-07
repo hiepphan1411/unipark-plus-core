@@ -20,6 +20,7 @@ import { SecurityModule } from './modules/security/security.module';
 import { SystemModule } from './modules/system/system.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { RfidCardModule } from './modules/rfid-card/rfid-card.module';
+import { ParkingMonitorModule } from './modules/parking-monitor/parking-monitor.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { RfidCardModule } from './modules/rfid-card/rfid-card.module';
     SystemModule,
     AdminModule,
     RfidCardModule,
+    ParkingMonitorModule,
   ],
   controllers: [AppController],
   providers: [AppService],

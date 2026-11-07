@@ -1,6 +1,6 @@
+import { isServicePackageReferenceError } from '../util/service-package-reference.util';
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   forwardRef,
   Inject,
@@ -12,7 +12,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import Decimal from 'decimal.js';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
 import { VehicleCheckinService } from '../../vehicle-checkin/feature/vehicle-checkin.service';
 import { WalletRepository } from '../data-access/wallet.repository';
 import { TransactionRepository } from '../data-access/transaction.repository';
@@ -25,8 +25,6 @@ import { ServicePackage } from '../data-access/service-package.entity';
 import { UserPackage } from '../data-access/user-package.entity';
 import { PackageRefundRequest } from '../data-access/package-refund-request.entity';
 import {
-  CANCELLATION_FEE_PERCENT,
-  FULL_REFUND_WINDOW_HOURS,
   isPackageForRole,
   PAYMENT_MODULE_NAME,
   PaymentMethod,
@@ -42,12 +40,9 @@ import {
   extractReferenceCode,
   generateReferenceCode,
 } from '../util/reference-code.util';
-import { calculatePackageRefund } from '../util/package-refund.util';
-import type { RefundQuote } from '../util/package-refund.util';
-import {
-  PackageCancellationQuoteDto,
-  PackageCancellationResultDto,
-} from '../dto/package-cancellation.dto';
+
+import { PAYMENT_POLICY } from '../util/payment-parameters.policy';
+
 import {
   toActivePackageResponseDto,
   toServicePackageResponseDto,
@@ -89,18 +84,6 @@ export type AutoRenewResult =
 
 const REFERENCE_CODE_GENERATION_MAX_ATTEMPTS = 5;
 
-/** Khoảng dò giao dịch mua gói quanh lúc mua, cho bản ghi gói cũ chưa lưu price_paid. */
-const LEGACY_PURCHASE_MATCH_WINDOW_MS = 10_000;
-
-/** Một lần mua gói trong phép tính hủy, kèm số tiền thực trả và kết quả tính hoàn. */
-interface CancellationLine {
-  record: UserPackage;
-  startsAt: Date;
-  pricePaid: Decimal;
-  sessionsUsed: number;
-  quote: RefundQuote;
-}
-
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
@@ -136,6 +119,17 @@ export class PaymentService {
     userId: number,
     dto: TopupDto,
   ): Promise<TopupResponseDto> {
+    const policy =
+      await this.systemParametersService.readPolicy(PAYMENT_POLICY);
+    if (
+      !Number.isSafeInteger(dto.amount) ||
+      dto.amount < policy.minTopupAmount ||
+      dto.amount > policy.maxTopupAmount
+    ) {
+      throw new BadRequestException(
+        `Số tiền nạp phải là số nguyên từ ${policy.minTopupAmount} đến ${policy.maxTopupAmount} đồng.`,
+      );
+    }
     const wallet = await this.walletRepository.findOrCreateByUserId(userId);
     const transaction = await this.createPendingTopupTransaction(
       wallet.id,
@@ -209,12 +203,16 @@ export class PaymentService {
       );
 
     if (pendingTransaction && amountMatches) {
+      const walletId = pendingTransaction.walletId;
+      if (walletId === null) {
+        throw new Error('Giao dịch nạp ví/trả nợ phải có ví hợp lệ');
+      }
       if (pendingTransaction.type === TransactionType.TOPUP) {
         const { wallet, transaction } = await this.withTransaction(
           async (manager) => {
             const lockedWallet = await this.walletRepository.lockById(
               manager,
-              pendingTransaction.walletId,
+              walletId,
             );
             if (!lockedWallet) {
               throw new Error(
@@ -262,9 +260,7 @@ export class PaymentService {
       if (pendingTransaction.type === TransactionType.PARKING_FEE) {
         const { wallet, transaction } = await this.withTransaction(
           async (manager) => {
-            const wallet = await this.walletRepository.findById(
-              pendingTransaction.walletId,
-            );
+            const wallet = await this.walletRepository.findById(walletId);
             if (!wallet) {
               throw new Error(
                 `Wallet ${pendingTransaction.walletId} không tồn tại khi xử lý webhook SePay`,
@@ -298,10 +294,21 @@ export class PaymentService {
 
     // Không khớp giao dịch TOPUP/PARKING_FEE nào - thử xem có phải khách vãng lai đang trả phí gửi xe
     // qua QR checkout không (ParkingSession.paymentReferenceCode, xem confirmSepayPayment).
-    const confirmed = await this.vehicleCheckinService.confirmSepayPayment(
-      referenceCode,
-      payload.transferAmount,
-    );
+    const confirmed = await this.vehicleCheckinService
+      .confirmSepayPayment(referenceCode, payload.transferAmount, payload)
+      .catch(async (error: unknown) => {
+        // Concurrent deliveries with the same provider ID can reach different
+        // sessions. Only swallow the unique conflict when that ID really exists.
+        if (
+          error instanceof QueryFailedError &&
+          (error.driverError as { code?: string }).code === '23505' &&
+          (await this.transactionRepository.findBySepayTransactionId(
+            payload.id,
+          ))
+        )
+          return true;
+        throw error;
+      });
     if (!confirmed) {
       this.logger.warn(
         `Webhook SePay: không tìm thấy giao dịch/phiên PENDING khớp referenceCode=${referenceCode} amount=${payload.transferAmount}. payload=${JSON.stringify(payload)}`,
@@ -392,7 +399,12 @@ export class PaymentService {
     const { transaction } = await this.debitAndStackPackage(
       userId,
       servicePackage,
-    );
+    ).catch((error: unknown) => {
+      // debitWallet has already rolled back the wallet and transaction at this point.
+      if (isServicePackageReferenceError(error, true))
+        throw new NotFoundException(PaymentErrorMessage.PACKAGE_NOT_FOUND);
+      throw error;
+    });
     return toTransactionResponseDto(transaction);
   }
 
@@ -422,6 +434,8 @@ export class PaymentService {
         expiresAt: userPackage.expiresAt,
       };
     } catch (error) {
+      if (isServicePackageReferenceError(error, true))
+        return { status: 'PACKAGE_UNAVAILABLE' };
       if (error instanceof InsufficientBalanceException) {
         return {
           status: 'INSUFFICIENT_BALANCE',
@@ -487,199 +501,15 @@ export class PaymentService {
     userId: number,
   ): Promise<ActivePackageResponseDto | null> {
     const active = await this.userPackageRepository.findActiveByUserId(userId);
-    return active.length > 0
-      ? toActivePackageResponseDto(active[0], active.length)
-      : null;
-  }
-
-  /**
-   * Xem trước khi hủy gói: các lần mua sẽ bị hủy (gói đang dùng và gói mua nối tiếp), số tiền
-   * hoàn từng lần và tổng. Chỉ đọc; số tiền được tính lại lần nữa lúc hủy thật.
-   */
-  async getPackageCancellationQuote(
-    userId: number,
-  ): Promise<PackageCancellationQuoteDto> {
-    const now = new Date();
-    return this.withTransaction(async (manager) => {
-      const lines = await this.buildCancellationLines(manager, userId, now);
-      if (lines.length === 0) {
-        throw new NotFoundException(PaymentErrorMessage.NO_CANCELLABLE_PACKAGE);
-      }
-      const hasVehicleInLot = await this.userPackageRepository.hasVehicleInLot(
-        manager,
-        userId,
-      );
-      return toCancellationQuoteDto(lines, hasVehicleInLot, now);
-    });
-  }
-
-  /**
-   * Hủy toàn bộ gói đang dùng + gói mua nối tiếp và hoàn tiền về ví trong MỘT DB transaction:
-   * khoá dòng ví (mua gói, tự gia hạn, trừ phí của user này cũng khoá cùng dòng nên không chen
-   * vào được), tính lại số hoàn, đối chiếu với số người dùng đã xem, cộng ví, ghi giao dịch
-   * REFUND, đánh dấu các gói đã hủy và tắt tự gia hạn. Lệch số tiền thì không làm gì cả (409).
-   */
-  async cancelActivePackages(
-    userId: number,
-    expectedRefund: string,
-  ): Promise<PackageCancellationResultDto> {
-    await this.walletRepository.findOrCreateByUserId(userId);
-    const now = new Date();
-
-    const { wallet, transaction, lines, total } = await this.withTransaction(
-      async (manager) => {
-        const lockedWallet = await this.walletRepository.lockByUserId(
-          manager,
-          userId,
-        );
-        if (!lockedWallet) {
-          throw new Error(`Wallet not found for user ${userId}`);
-        }
-
-        const cancellationLines = await this.buildCancellationLines(
-          manager,
-          userId,
-          now,
-        );
-        if (cancellationLines.length === 0) {
-          throw new NotFoundException(
-            PaymentErrorMessage.NO_CANCELLABLE_PACKAGE,
-          );
-        }
-        const refundTotal = sumRefund(cancellationLines);
-        if (refundTotal.lte(0)) {
-          throw new UnprocessableEntityException(
-            PaymentErrorMessage.NOTHING_TO_REFUND,
-          );
-        }
-        if (!refundTotal.equals(new Decimal(expectedRefund))) {
-          throw new ConflictException(
-            PaymentErrorMessage.REFUND_AMOUNT_CHANGED,
-          );
-        }
-
-        lockedWallet.balance = new Decimal(lockedWallet.balance)
-          .plus(refundTotal)
-          .toFixed(2);
-        const savedWallet = await this.walletRepository.save(
-          manager,
-          lockedWallet,
-        );
-
-        const refundTransaction =
-          await this.transactionRepository.createWithManager(manager, {
-            walletId: lockedWallet.id,
-            userId,
-            amount: refundTotal.toFixed(2),
-            type: TransactionType.REFUND,
-            status: TransactionStatus.SUCCESS,
-            referenceCode: null,
-            method: PaymentMethod.WALLET,
-          });
-
-        for (const line of cancellationLines) {
-          line.record.cancelledAt = now;
-          line.record.refundAmount = line.quote.refundAmount.toFixed(2);
-          line.record.refundTransactionId = refundTransaction.id;
-          line.record.pricePaid = line.pricePaid.toFixed(2);
-          // Gói đã hủy không được cron mua lại
-          line.record.autoRenew = false;
-          line.record.autoRenewHandledAt = now;
-        }
-        await this.userPackageRepository.saveAllWithManager(
-          manager,
-          cancellationLines.map((line) => line.record),
-        );
-
-        return {
-          wallet: savedWallet,
-          transaction: refundTransaction,
-          lines: cancellationLines,
-          total: refundTotal,
-        };
-      },
+    if (active.length === 0) return null;
+    const policy =
+      await this.systemParametersService.readPolicy(PAYMENT_POLICY);
+    return toActivePackageResponseDto(
+      active[0],
+      active.length,
+      new Date(),
+      policy.renewWindowDays,
     );
-
-    this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
-    this.notifyPackageCancelled(userId, lines, total, wallet.balance);
-    this.logger.log(
-      `Hủy gói userId=${userId}: ${lines.length} lần mua, hoàn ${total.toFixed(2)} (giao dịch ${transaction.id})`,
-    );
-
-    return {
-      refundAmount: total.toFixed(2),
-      balance: wallet.balance,
-      cancelledCount: lines.length,
-      transaction: toTransactionResponseDto(transaction),
-    };
-  }
-
-  /** Các lần mua sẽ bị hủy cùng số tiền thực trả, số lượt đã gửi và kết quả tính hoàn. */
-  private async buildCancellationLines(
-    manager: EntityManager,
-    userId: number,
-    now: Date,
-  ): Promise<CancellationLine[]> {
-    const records = await this.userPackageRepository.findCancellableWithManager(
-      manager,
-      userId,
-      now,
-    );
-    const lines: CancellationLine[] = [];
-    for (const record of records) {
-      const startsAt = record.startsAt ?? record.purchasedAt;
-      const pricePaid = await this.resolvePricePaid(manager, record);
-      const sessionsUsed =
-        now > startsAt
-          ? await this.userPackageRepository.countSessionsBetween(
-              manager,
-              userId,
-              startsAt,
-              now,
-            )
-          : 0;
-      const quote = calculatePackageRefund({
-        pricePaid,
-        purchasedAt: record.purchasedAt,
-        startsAt,
-        expiresAt: record.expiresAt,
-        sessionsUsed,
-        now,
-      });
-      lines.push({ record, startsAt, pricePaid, sessionsUsed, quote });
-    }
-    return lines;
-  }
-
-  /**
-   * Số tiền thực trả của một lần mua. Bản ghi cũ (trước khi có price_paid) thì dò giao dịch mua
-   * tương ứng; không còn dấu vết thì mới lấy giá gói hiện tại và ghi log để đối soát.
-   */
-  private async resolvePricePaid(
-    manager: EntityManager,
-    record: UserPackage,
-  ): Promise<Decimal> {
-    if (record.pricePaid !== null && record.pricePaid !== undefined) {
-      return new Decimal(record.pricePaid);
-    }
-    const purchase = record.purchaseTransactionId
-      ? await this.transactionRepository.findByIdWithManager(
-          manager,
-          record.purchaseTransactionId,
-        )
-      : await this.transactionRepository.findPackagePurchaseNear(
-          manager,
-          record.userId,
-          record.purchasedAt,
-          LEGACY_PURCHASE_MATCH_WINDOW_MS,
-        );
-    if (purchase) {
-      return new Decimal(purchase.amount);
-    }
-    this.logger.warn(
-      `Không tìm thấy giao dịch mua của user_package ${record.id} - tạm lấy giá gói hiện tại để tính hoàn`,
-    );
-    return new Decimal(record.servicePackage?.price ?? 0);
   }
 
   /** Bật/tắt tự gia hạn cho các gói còn hạn; không có gói nào thì 404. */
@@ -1111,29 +941,6 @@ export class PaymentService {
     }));
   }
 
-  /** Báo hủy gói thành công: push + in-app + WebSocket (send tự nuốt lỗi, không chặn kết quả). */
-  private notifyPackageCancelled(
-    userId: number,
-    lines: CancellationLine[],
-    refund: Decimal,
-    balance: string,
-  ): void {
-    const names = [
-      ...new Set(
-        lines.map((line) => line.record.servicePackage?.name ?? 'gói tháng'),
-      ),
-    ].join(', ');
-    void this.notificationService.send({
-      userId,
-      type: NotificationType.PACKAGE_CANCELLED,
-      title: 'Đã hủy gói tháng',
-      body:
-        `Đã hủy ${names}. Hoàn ${formatVnd(refund.toFixed(2))} vào ví, số dư hiện tại ` +
-        `${formatVnd(balance)}. Các lượt gửi xe tiếp theo sẽ tính phí theo lượt.`,
-      data: { refundAmount: refund.toFixed(2), balance },
-    });
-  }
-
   /** Push + in-app + WebSocket; không await để webhook SePay trả 200 ngay (send tự nuốt lỗi). */
   private notifyTopupSuccess(
     userId: number,
@@ -1340,38 +1147,4 @@ export class PaymentService {
 
 function formatVnd(amount: number | string): string {
   return `${Number(amount).toLocaleString('vi-VN')}đ`;
-}
-
-function sumRefund(lines: CancellationLine[]): Decimal {
-  return lines.reduce(
-    (sum, line) => sum.plus(line.quote.refundAmount),
-    new Decimal(0),
-  );
-}
-
-function toCancellationQuoteDto(
-  lines: CancellationLine[],
-  hasVehicleInLot: boolean,
-  now: Date,
-): PackageCancellationQuoteDto {
-  return {
-    items: lines.map((line) => ({
-      userPackageId: line.record.id,
-      packageName: line.record.servicePackage?.name ?? '',
-      pricePaid: line.pricePaid.toFixed(2),
-      purchasedAt: line.record.purchasedAt,
-      startsAt: line.startsAt,
-      expiresAt: line.record.expiresAt,
-      totalDays: line.quote.totalDays,
-      remainingDays: line.quote.remainingDays,
-      sessionsUsed: line.sessionsUsed,
-      tier: line.quote.tier,
-      refundAmount: line.quote.refundAmount.toFixed(2),
-    })),
-    totalRefund: sumRefund(lines).toFixed(2),
-    hasVehicleInLot,
-    fullRefundWindowHours: FULL_REFUND_WINDOW_HOURS,
-    cancellationFeePercent: CANCELLATION_FEE_PERCENT,
-    quotedAt: now,
-  };
 }

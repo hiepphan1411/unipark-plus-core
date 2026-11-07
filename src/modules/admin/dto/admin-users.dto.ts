@@ -141,6 +141,8 @@ export class AdminUserDetailDto extends AdminUserItemDto {
     totalSessions: number;
     inLot: boolean;
     violations30d: number;
+    /** Configured window for the legacy violations30d counter; defaults to 30. */
+    violationsWindowDays?: number;
     transactions: number;
   };
   @ApiProperty() recentReputation!: {

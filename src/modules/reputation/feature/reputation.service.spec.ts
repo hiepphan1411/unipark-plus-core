@@ -1,6 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { ReputationService } from './reputation.service';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { REPUTATION_POLICY } from '../../reputation/util/reputation-parameters.policy';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
 import { ReputationGateway } from './reputation.gateway';
 import { ReputationEvent } from '../data-access/reputation-event.entity';
 import { ReputationComplaint } from '../data-access/reputation-complaint.entity';
@@ -86,6 +89,7 @@ describe('ReputationService', () => {
   let gateway: jest.Mocked<Pick<ReputationGateway, 'emitViolation'>>;
   let commits: number;
   let rollbacks: number;
+  let parameters: jest.Mocked<Pick<SystemParametersService, 'readPolicy'>>;
 
   beforeEach(() => {
     db = new FakeDb();
@@ -137,6 +141,11 @@ describe('ReputationService', () => {
     notificationService = { send: jest.fn().mockResolvedValue(undefined) };
     gateway = { emitViolation: jest.fn() };
 
+    parameters = {
+      readPolicy: jest
+        .fn()
+        .mockResolvedValue(parseRuntimePolicy(REPUTATION_POLICY, new Map())),
+    };
     const dataSource = {
       createQueryRunner: jest.fn(() => {
         const manager = {} as EntityManager;
@@ -166,6 +175,7 @@ describe('ReputationService', () => {
       lookupRepository as unknown as ReputationLookupRepository,
       notificationService as unknown as NotificationService,
       gateway as unknown as ReputationGateway,
+      parameters as unknown as SystemParametersService,
     );
   });
 
@@ -407,6 +417,83 @@ describe('ReputationService', () => {
       expect(history.items[0]).not.toHaveProperty('cameraId');
       expect(history.items[0]).not.toHaveProperty('nguoiXuLy');
       expect(history.items[0].nhanSuKien).toBe('Vi phạm mức 1 (nhẹ)');
+    });
+  });
+
+  describe('configured reputation policy', () => {
+    const defaults = () => parseRuntimePolicy(REPUTATION_POLICY, new Map());
+    it('applies changed penalties only to new events without rewriting prior events', async () => {
+      await service.ghiNhanSuKien({
+        userId: 1,
+        loaiSuKien: ReputationEventType.VIOLATION_MINOR,
+      });
+      parameters.readPolicy.mockResolvedValue({
+        ...defaults(),
+        penaltyRules: defaults().penaltyRules.map((r) =>
+          r.eventType === ReputationEventType.VIOLATION_MINOR
+            ? { ...r, points: -9 }
+            : r,
+        ),
+      });
+      await service.ghiNhanSuKien({
+        userId: 1,
+        loaiSuKien: ReputationEventType.VIOLATION_MINOR,
+      });
+      expect(db.points.get(1)).toBe(88);
+      expect(db.events[0].impactPoints).toBe(-3);
+      expect(db.events[1].impactPoints).toBe(-9);
+    });
+    it('keeps complaint compensation from the original event after penalty policy changes', async () => {
+      await service.ghiNhanSuKien({
+        userId: 1,
+        loaiSuKien: ReputationEventType.VIOLATION_MINOR,
+      });
+      parameters.readPolicy.mockResolvedValue({
+        ...defaults(),
+        penaltyRules: defaults().penaltyRules.map((r) => ({
+          ...r,
+          points: -50,
+        })),
+      });
+      await service.ghiNhanSuKien({
+        userId: 1,
+        loaiSuKien: ReputationEventType.COMPLAINT_ACCEPTED,
+        diemAnhHuong: 3,
+        ghiChu: 'Hoàn điểm sự kiện gốc',
+      });
+      expect(db.points.get(1)).toBe(100);
+      expect(db.events[1].impactPoints).toBe(3);
+    });
+    it('uses the configured clean-checkin reward', async () => {
+      parameters.readPolicy.mockResolvedValue({
+        ...defaults(),
+        cleanCheckinPoints: 2,
+      });
+      await service.ghiNhanSuKien({
+        userId: 1,
+        loaiSuKien: ReputationEventType.CHECKIN_CLEAN,
+      });
+      expect(db.points.get(1)).toBe(102);
+    });
+    it('uses configured labels and statistics days in the real summary response', async () => {
+      parameters.readPolicy.mockResolvedValue({
+        ...defaults(),
+        summaryWindowDays: 7,
+        excellentThreshold: 95,
+        goodThreshold: 80,
+        improvementThreshold: 60,
+      });
+      lookupRepository.findUserById.mockResolvedValue(
+        Object.assign(new User(), { id: 1, reputationPoint: 90 }),
+      );
+      const before = Date.now();
+      const summary = await service.getMySummary(1);
+      expect(summary).toMatchObject({
+        soNgayThongKe: 7,
+        nhanTinhTrang: ReputationStatusLabel.TOT,
+      });
+      const since = eventRepository.countByTypeSince.mock.calls[0][1].getTime();
+      expect(Math.abs(since - (before - 7 * 86400000))).toBeLessThan(1000);
     });
   });
 });

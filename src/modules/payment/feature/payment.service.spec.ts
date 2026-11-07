@@ -5,8 +5,11 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
+import { USER_PACKAGE_SERVICE_PACKAGE_FK } from '../util/service-package-reference.util';
 import { PaymentService } from './payment.service';
+import { PAYMENT_POLICY } from '../util/payment-parameters.policy';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
 import { WalletRepository } from '../data-access/wallet.repository';
 import { TransactionRepository } from '../data-access/transaction.repository';
 import { ServicePackageRepository } from '../data-access/service-package.repository';
@@ -125,7 +128,7 @@ describe('PaymentService', () => {
     Pick<PackageRefundRequestRepository, 'findByUserId' | 'saveWithManager'>
   >;
   let systemParametersService: jest.Mocked<
-    Pick<SystemParametersService, 'getNumber' | 'getBoolean'>
+    Pick<SystemParametersService, 'getNumber' | 'getBoolean' | 'readPolicy'>
   >;
   let qrCodeService: jest.Mocked<Pick<QrCodeService, 'generateVietQr'>>;
   let walletGateway: jest.Mocked<Pick<WalletGateway, 'emitWalletUpdate'>>;
@@ -189,13 +192,18 @@ describe('PaymentService', () => {
       saveWithManager: jest.fn((_manager, request) => Promise.resolve(request)),
     };
     systemParametersService = {
+      readPolicy: jest
+        .fn()
+        .mockImplementation(async () =>
+          parseRuntimePolicy(PAYMENT_POLICY, new Map()),
+        ),
       getNumber: jest.fn().mockResolvedValue(48),
       getBoolean: jest.fn().mockResolvedValue(false),
     };
     qrCodeService = { generateVietQr: jest.fn() };
     walletGateway = { emitWalletUpdate: jest.fn() };
     vehicleCheckinService = {
-      confirmSepayPayment: jest.fn(),
+      confirmSepayPayment: jest.fn().mockResolvedValue(false),
       hasUsedActivePackageBetween: jest.fn().mockResolvedValue(false),
     };
     notificationService = { send: jest.fn().mockResolvedValue(undefined) };
@@ -403,202 +411,62 @@ describe('PaymentService', () => {
     });
   });
 
-  describe('hủy gói + hoàn tiền về ví', () => {
-    const HOUR = 60 * 60 * 1000;
-    const DAY = 24 * HOUR;
-
-    /** Một lần mua gói 30 ngày, mua cách đây `boughtAgoMs`, bắt đầu ngay lúc mua. */
-    const buildRecord = (
-      boughtAgoMs: number,
-      overrides: Partial<UserPackage> = {},
-    ): UserPackage => {
-      const purchasedAt = new Date(Date.now() - boughtAgoMs);
-      return Object.assign(new UserPackage(), {
-        id: 7,
-        userId: 42,
-        packageId: 1,
-        purchasedAt,
-        startsAt: purchasedAt,
-        expiresAt: new Date(purchasedAt.getTime() + 30 * DAY),
-        autoRenew: true,
-        autoRenewHandledAt: null,
-        pricePaid: '50000.00',
-        purchaseTransactionId: 11,
-        cancelledAt: null,
-        refundAmount: null,
-        refundTransactionId: null,
-        servicePackage: Object.assign(new ServicePackage(), {
-          id: 1,
-          name: 'Gói tháng Sinh viên',
-          price: '60000.00',
+  describe('package deleted after catalog lookup', () => {
+    const foreignKeyError = (constraint: string) =>
+      new QueryFailedError(
+        'INSERT INTO user_packages',
+        [],
+        Object.assign(new Error('missing package'), {
+          code: '23503',
+          constraint,
         }),
-        ...overrides,
-      });
-    };
+      );
 
-    const arrange = (
-      records: UserPackage[],
-      sessions = 0,
-      balance = '100000.00',
-    ) => {
-      const wallet = buildWallet({ balance });
+    beforeEach(() => {
+      const wallet = buildWallet();
+      servicePackageRepository.findActiveById.mockResolvedValue(
+        Object.assign(new ServicePackage(), {
+          id: 1,
+          name: 'Deleted package',
+          price: '50000.00',
+          durationDays: 30,
+        }),
+      );
       walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
       walletRepository.lockByUserId.mockResolvedValue(wallet);
-      walletRepository.save.mockImplementation((_m, w) => Promise.resolve(w));
-      transactionRepository.createWithManager.mockImplementation((_m, data) =>
-        Promise.resolve(buildTransaction({ ...data, id: 77 })),
+      walletRepository.save.mockImplementation(
+        async (_manager, value) => value,
       );
-      userPackageRepository.findCancellableWithManager.mockResolvedValue(
-        records,
+      transactionRepository.createWithManager.mockImplementation(
+        async (_manager, value) => buildTransaction(value),
       );
-      userPackageRepository.countSessionsBetween.mockResolvedValue(sessions);
-      userPackageRepository.hasVehicleInLot.mockResolvedValue(false);
-      userPackageRepository.saveAllWithManager.mockImplementation((_m, list) =>
-        Promise.resolve(list),
+      userPackageRepository.createWithManager.mockRejectedValue(
+        foreignKeyError(USER_PACKAGE_SERVICE_PACKAGE_FK),
       );
-      return wallet;
-    };
-
-    // Còn 20 ngày + 1 giờ: 20 ngày tròn, 50.000 × 20/30 × 80% = 26.666,67 -> 26.666đ
-    const PRORATED_AGO = 10 * DAY - HOUR;
-
-    it('xem trước: hoàn theo ngày còn lại trên giá thực trả (không theo giá gói hiện tại)', async () => {
-      arrange([buildRecord(PRORATED_AGO)], 2);
-
-      const quote = await service.getPackageCancellationQuote(42);
-
-      expect(quote.items).toHaveLength(1);
-      expect(quote.items[0]).toMatchObject({
-        tier: 'PRORATED',
-        remainingDays: 20,
-        sessionsUsed: 2,
-        pricePaid: '50000.00',
-        refundAmount: '26666.00',
-      });
-      expect(quote.totalRefund).toBe('26666.00');
-      expect(quote.fullRefundWindowHours).toBe(24);
-      expect(quote.cancellationFeePercent).toBe(20);
     });
 
-    it('mua dưới 24 giờ và chưa gửi xe: hoàn 100%', async () => {
-      arrange([buildRecord(HOUR)], 0);
-      const quote = await service.getPackageCancellationQuote(42);
-      expect(quote.items[0].tier).toBe('FULL_WINDOW');
-      expect(quote.totalRefund).toBe('50000.00');
-    });
-
-    it('không có gói nào để hủy: NotFoundException', async () => {
-      arrange([]);
-      await expect(service.getPackageCancellationQuote(42)).rejects.toThrow(
+    it('returns 404 only after rolling back the debit and purchase transaction', async () => {
+      await expect(service.purchasePackage(42, 1)).rejects.toBeInstanceOf(
         NotFoundException,
       );
+      expect(fakeQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(fakeQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(walletGateway.emitWalletUpdate).not.toHaveBeenCalled();
     });
 
-    it('hủy thành công: cộng đúng tiền vào ví, ghi REFUND, đánh dấu gói đã hủy, tắt tự gia hạn, gửi thông báo', async () => {
-      const record = buildRecord(PRORATED_AGO);
-      const wallet = arrange([record], 2);
-
-      const result = await service.cancelActivePackages(42, '26666.00');
-
-      expect(wallet.balance).toBe('126666.00');
-      expect(result).toMatchObject({
-        refundAmount: '26666.00',
-        balance: '126666.00',
-        cancelledCount: 1,
+    it('returns PACKAGE_UNAVAILABLE to auto-renew after rollback', async () => {
+      await expect(service.autoRenewPackage(42, 1)).resolves.toEqual({
+        status: 'PACKAGE_UNAVAILABLE',
       });
-      expect(transactionRepository.createWithManager).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          amount: '26666.00',
-          type: TransactionType.REFUND,
-          status: TransactionStatus.SUCCESS,
-        }),
-      );
-      expect(record.cancelledAt).toBeInstanceOf(Date);
-      expect(record.refundAmount).toBe('26666.00');
-      expect(record.refundTransactionId).toBe(77);
-      expect(record.autoRenew).toBe(false);
-      expect(record.autoRenewHandledAt).toBeInstanceOf(Date);
-      expect(userPackageRepository.saveAllWithManager).toHaveBeenCalledWith(
-        expect.anything(),
-        [record],
-      );
-      expect(walletGateway.emitWalletUpdate).toHaveBeenCalled();
-      expect(notificationService.send).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 42,
-          type: NotificationType.PACKAGE_CANCELLED,
-          data: { refundAmount: '26666.00', balance: '126666.00' },
-        }),
-      );
+      expect(fakeQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(walletGateway.emitWalletUpdate).not.toHaveBeenCalled();
     });
 
-    it('số tiền khách đã xem lệch với số tính lại: 409, không cộng ví, không hủy gói', async () => {
-      const record = buildRecord(PRORATED_AGO);
-      const wallet = arrange([record], 2);
-
-      await expect(
-        service.cancelActivePackages(42, '50000.00'),
-      ).rejects.toThrow(ConflictException);
-      expect(wallet.balance).toBe('100000.00');
-      expect(walletRepository.save).not.toHaveBeenCalled();
-      expect(transactionRepository.createWithManager).not.toHaveBeenCalled();
-      expect(userPackageRepository.saveAllWithManager).not.toHaveBeenCalled();
-      expect(record.cancelledAt).toBeNull();
-      expect(notificationService.send).not.toHaveBeenCalled();
-    });
-
-    it('gói còn dưới 1 ngày (không có gì để hoàn): 422, không hủy', async () => {
-      arrange([buildRecord(29 * DAY + 14 * HOUR)], 5);
-
-      await expect(service.cancelActivePackages(42, '0')).rejects.toThrow(
-        UnprocessableEntityException,
-      );
-      expect(userPackageRepository.saveAllWithManager).not.toHaveBeenCalled();
-    });
-
-    it('gói đang dùng + gói nối tiếp: hủy cả hai, tổng hoàn = từng phần cộng lại', async () => {
-      const current = buildRecord(PRORATED_AGO);
-      const queued = buildRecord(PRORATED_AGO, {
-        id: 8,
-        purchasedAt: new Date(Date.now() - 2 * DAY),
-        startsAt: current.expiresAt,
-        expiresAt: new Date(current.expiresAt.getTime() + 30 * DAY),
-        pricePaid: '45000.00',
-      });
-      const wallet = arrange([current, queued], 2);
-
-      const result = await service.cancelActivePackages(42, '71666.00');
-
-      // 26.666 (đang dùng, theo ngày) + 45.000 (nối tiếp, chưa bắt đầu - hoàn 100%)
-      expect(result.refundAmount).toBe('71666.00');
-      expect(wallet.balance).toBe('171666.00');
-      expect(queued.refundAmount).toBe('45000.00');
-      expect(result.cancelledCount).toBe(2);
-    });
-
-    it('bản ghi cũ chưa lưu giá thực trả: dò giao dịch mua để lấy đúng số tiền đã trả', async () => {
-      arrange(
-        [
-          buildRecord(PRORATED_AGO, {
-            pricePaid: null,
-            purchaseTransactionId: null,
-          }),
-        ],
-        2,
-      );
-      transactionRepository.findPackagePurchaseNear.mockResolvedValue(
-        buildTransaction({
-          amount: '45000.00',
-          type: TransactionType.PACKAGE_PURCHASE,
-        }),
-      );
-
-      const quote = await service.getPackageCancellationQuote(42);
-
-      // 45.000 × 20/30 × 80% = 24.000 (không dùng giá gói hiện tại 60.000)
-      expect(quote.items[0].pricePaid).toBe('45000.00');
-      expect(quote.totalRefund).toBe('24000.00');
+    it('preserves unrelated foreign-key errors', async () => {
+      const error = foreignKeyError('unrelated_fk');
+      userPackageRepository.createWithManager.mockRejectedValue(error);
+      await expect(service.purchasePackage(42, 1)).rejects.toBe(error);
+      await expect(service.autoRenewPackage(42, 1)).rejects.toBe(error);
     });
   });
 
@@ -924,6 +792,7 @@ describe('PaymentService', () => {
       expect(vehicleCheckinService.confirmSepayPayment).toHaveBeenCalledWith(
         'UPABCDEFGH',
         50000,
+        payload,
       );
       expect(walletRepository.lockById).not.toHaveBeenCalled();
     });
@@ -1263,6 +1132,72 @@ describe('PaymentService', () => {
       });
       expect(fakeQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
       expect(fakeQueryRunner.rollbackTransaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('dynamic payment policy', () => {
+    const defaults = () => parseRuntimePolicy(PAYMENT_POLICY, new Map());
+    it('rejects amounts outside configured bounds before creating a wallet or transaction', async () => {
+      systemParametersService.readPolicy.mockResolvedValue({
+        ...defaults(),
+        minTopupAmount: 20000,
+        maxTopupAmount: 40000,
+      });
+      await expect(
+        service.createTopupRequest(42, { amount: 19999 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.createTopupRequest(42, { amount: 40001 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(walletRepository.findOrCreateByUserId).not.toHaveBeenCalled();
+      expect(transactionRepository.create).not.toHaveBeenCalled();
+    });
+    it.each([5000, 60000000])(
+      'accepts configured valid amount %i beyond the former DTO limits',
+      async (amount) => {
+        systemParametersService.readPolicy.mockResolvedValue({
+          ...defaults(),
+          minTopupAmount: 5000,
+          maxTopupAmount: 60000000,
+        });
+        walletRepository.findOrCreateByUserId.mockResolvedValue(buildWallet());
+        transactionRepository.create.mockResolvedValue(buildTransaction());
+        qrCodeService.generateVietQr.mockResolvedValue({
+          qrDataUrl: 'data:image/png;base64,test',
+          emvPayload: 'test',
+        });
+        await expect(
+          service.createTopupRequest(42, { amount }),
+        ).resolves.toMatchObject({ amount });
+        expect(qrCodeService.generateVietQr).toHaveBeenCalledWith(
+          expect.objectContaining({ amount }),
+        );
+      },
+    );
+    it('uses the configured renewal window in the actual active-package response', async () => {
+      userPackageRepository.findActiveByUserId.mockResolvedValue([
+        Object.assign(new UserPackage(), {
+          id: 1,
+          packageId: 7,
+          expiresAt: new Date(Date.now() + 4 * 86400000),
+          purchasedAt: new Date(),
+          autoRenew: true,
+        }),
+      ]);
+      systemParametersService.readPolicy.mockResolvedValue({
+        ...defaults(),
+        renewWindowDays: 5,
+      });
+      await expect(service.getActivePackage(42)).resolves.toMatchObject({
+        renewable: true,
+      });
+      systemParametersService.readPolicy.mockResolvedValue({
+        ...defaults(),
+        renewWindowDays: 2,
+      });
+      await expect(service.getActivePackage(42)).resolves.toMatchObject({
+        renewable: false,
+      });
     });
   });
 });

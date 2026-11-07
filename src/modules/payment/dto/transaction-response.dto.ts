@@ -9,8 +9,14 @@ export class TransactionResponseDto {
   @ApiProperty({ example: 1, description: 'ID giao dịch.' })
   id!: number;
 
-  @ApiProperty({ example: 1, description: 'ID ví tiền.' })
-  walletId!: number;
+  @ApiProperty({
+    example: 1,
+    type: Number,
+    nullable: true,
+    description:
+      'ID ví; null với phí gửi xe khách vãng lai chuyển khoản trực tiếp.',
+  })
+  walletId!: number | null;
 
   @ApiProperty({
     example: '50000.00',
@@ -37,7 +43,7 @@ export class TransactionResponseDto {
     example: 'UP7K9QXZ2B',
     nullable: true,
     description:
-      'Mã tham chiếu chuyển khoản - chỉ có ở giao dịch TOPUP, null với các loại khác.',
+      'Mã tham chiếu chuyển khoản của yêu cầu nạp ví hoặc thanh toán phí gửi xe.',
   })
   referenceCode!: string | null;
 

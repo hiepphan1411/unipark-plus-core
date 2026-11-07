@@ -1,3 +1,14 @@
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
+
+const configuredValues = new Map<string, string>();
+const parameters = {
+  readPolicy: jest.fn(async () =>
+    parseRuntimePolicy(ADMIN_POLICY, configuredValues),
+  ),
+} as unknown as SystemParametersService;
+
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { RfidCardIssuanceService } from './rfid-card-issuance.service';
@@ -78,6 +89,7 @@ describe('RfidCardIssuanceService', () => {
   let stored: RfidCardRequest;
 
   beforeEach(() => {
+    configuredValues.clear();
     stored = buildRequest();
     batches = {
       findById: jest.fn(),
@@ -121,6 +133,7 @@ describe('RfidCardIssuanceService', () => {
       cards as unknown as RfidCardOwnerRepository,
       notificationService as unknown as NotificationService,
       systemService as unknown as SystemService,
+      parameters,
     );
   });
 
@@ -240,5 +253,70 @@ describe('RfidCardIssuanceService', () => {
     await expect(
       service.reject('req-1', { reason: 'Trùng' }, admin),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  const batchInput = (capacity?: number | null) => ({
+    name: 'Đợt kiểm thử',
+    registrationStartAt: '2026-11-01T00:00:00Z',
+    registrationEndAt: '2026-12-01T00:00:00Z',
+    capacity,
+  });
+  it.each([4, 5])(
+    'accepts capacity %i at/below configured maximum',
+    async (capacity) => {
+      configuredValues.set('MAX_BATCH_CAPACITY', '5');
+      await service.createBatch(batchInput(capacity), admin);
+      expect(batches.save).toHaveBeenCalledWith(
+        expect.objectContaining({ capacity }),
+      );
+    },
+  );
+  it('rejects capacity above the configured maximum before saving', async () => {
+    configuredValues.set('MAX_BATCH_CAPACITY', '5');
+    await expect(service.createBatch(batchInput(6), admin)).rejects.toThrow(
+      '1 đến 5',
+    );
+    expect(batches.save).not.toHaveBeenCalled();
+  });
+  it('allows null capacity even when the configured maximum is small', async () => {
+    configuredValues.set('MAX_BATCH_CAPACITY', '1');
+    await service.createBatch(batchInput(null), admin);
+    expect(batches.save).toHaveBeenCalledWith(
+      expect.objectContaining({ capacity: null }),
+    );
+  });
+  it('allows values above the former DTO maximum when configured', async () => {
+    configuredValues.set('MAX_BATCH_CAPACITY', '200000');
+    await service.createBatch(batchInput(100001), admin);
+    expect(batches.save).toHaveBeenCalledWith(
+      expect.objectContaining({ capacity: 100001 }),
+    );
+  });
+  it('validates capacity updates but allows metadata-only updates of old batches', async () => {
+    configuredValues.set('MAX_BATCH_CAPACITY', '5');
+    const batch = Object.assign(new RfidCardBatch(), {
+      ...batchInput(100),
+      id: 'batch-1',
+    });
+    batch.registrationStartAt = new Date('2026-11-01T00:00:00Z');
+    batch.registrationEndAt = new Date('2026-12-01T00:00:00Z');
+    batches.findById.mockResolvedValue(batch);
+    await service.updateBatch('batch-1', { name: 'Sửa tên' }, admin);
+    expect(batch.capacity).toBe(100);
+    batches.save.mockClear();
+    await expect(
+      service.updateBatch('batch-1', { capacity: 6 }, admin),
+    ).rejects.toThrow('1 đến 5');
+    expect(batches.save).not.toHaveBeenCalled();
+  });
+  it('enforces the configured rejection reason bound before modifying request state', async () => {
+    configuredValues.set('RFID_NOTE_MAX_LENGTH', '4');
+    await expect(
+      service.reject('req-1', { reason: '12345' }, admin),
+    ).rejects.toThrow('4 ký tự');
+    expect(requests.lockById).not.toHaveBeenCalled();
+    expect(requests.save).not.toHaveBeenCalled();
+    await service.reject('req-1', { reason: '1234' }, admin);
+    expect(stored.rejectReason).toBe('1234');
   });
 });

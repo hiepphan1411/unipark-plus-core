@@ -12,10 +12,7 @@ import { GuardDashboardResponseDto } from '../dto/guard-dashboard-response.dto';
 import {
   DASHBOARD_TIMEZONE,
   DashboardErrorMessage,
-  LOW_REPUTATION_LIMIT,
   MAX_CUSTOM_RANGE_DAYS,
-  PENDING_REVIEWS_LIMIT,
-  RECENT_SESSIONS_LIMIT,
 } from '../util/dashboard.constants';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,7 +31,12 @@ function shiftDate(date: string, days: number): string {
 function spanDays(range: DateRange): number {
   return (Date.parse(range.to) - Date.parse(range.from)) / DAY_MS + 1;
 }
-import { NGUONG_NHAN_UY_TIN } from '../../reputation/util/reputation.constants';
+import {
+  REPUTATION_POLICY,
+  reputationLevels,
+} from '../../reputation/util/reputation-parameters.policy';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
 import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 
 @Injectable()
@@ -42,10 +44,14 @@ export class DashboardService {
   constructor(
     private readonly repository: DashboardRepository,
     private readonly settingsService: SystemSettingsService,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   // from/to ưu tiên hơn days; không có thì lấy N ngày gần nhất tính cả hôm nay
-  resolveRange(query: DashboardQueryDto): DateRange {
+  resolveRange(
+    query: DashboardQueryDto,
+    maxDays = MAX_CUSTOM_RANGE_DAYS,
+  ): DateRange {
     if (!query.from && !query.to) {
       const to = todayInTimezone(DASHBOARD_TIMEZONE);
       return { from: shiftDate(to, -(query.days - 1)), to };
@@ -58,8 +64,8 @@ export class DashboardService {
     if (!Number.isFinite(span) || span < 1) {
       throw new BadRequestException(DashboardErrorMessage.RANGE_INVALID);
     }
-    if (span > MAX_CUSTOM_RANGE_DAYS) {
-      throw new BadRequestException(DashboardErrorMessage.RANGE_TOO_LONG);
+    if (span > maxDays) {
+      throw new BadRequestException(`Khoảng thời gian tối đa ${maxDays} ngày`);
     }
     return range;
   }
@@ -68,7 +74,11 @@ export class DashboardService {
     query: DashboardQueryDto,
   ): Promise<AdminDashboardResponseDto> {
     const tz = DASHBOARD_TIMEZONE;
-    const range = this.resolveRange(query);
+    const levels = reputationLevels(
+      await this.parameters.readPolicy(REPUTATION_POLICY),
+    );
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    const range = this.resolveRange(query, policy.maxCustomRangeDays);
     const totalSlots =
       await this.settingsService.getNumber('parking.totalSlots');
     const [
@@ -86,7 +96,7 @@ export class DashboardService {
       this.repository.violationsByDay(tz, range),
       this.repository.memberReputationPoints(),
       this.repository.usersByRole(),
-      this.repository.lowReputationUsers(LOW_REPUTATION_LIMIT),
+      this.repository.lowReputationUsers(policy.lowReputationLimit),
     ]);
 
     return {
@@ -95,6 +105,11 @@ export class DashboardService {
       to: range.to,
       kpis: {
         revenue: { value: kpis.revenue, previous: kpis.revenuePrev },
+        refund: { value: kpis.refund, previous: kpis.refundPrev },
+        netRevenue: {
+          value: kpis.revenue - kpis.refund,
+          previous: kpis.revenuePrev - kpis.refundPrev,
+        },
         revenueToday: kpis.revenueToday,
         revenueMonth: kpis.revenueMonth,
         totalSlots,
@@ -109,20 +124,21 @@ export class DashboardService {
       revenueByDay,
       trafficByDay,
       violationsByDay,
-      reputationDistribution: this.toReputationBuckets(points),
+      reputationDistribution: this.toReputationBuckets(points, levels),
       usersByRole,
       lowReputationUsers,
     };
   }
 
   async getGuardStats(): Promise<GuardDashboardResponseDto> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
     const tz = DASHBOARD_TIMEZONE;
     const [kpis, hourlyTraffic, recentSessions, pendingReviews] =
       await Promise.all([
         this.repository.guardKpis(tz),
         this.repository.hourlyTrafficToday(tz),
-        this.repository.recentSessions(RECENT_SESSIONS_LIMIT),
-        this.repository.pendingReviews(PENDING_REVIEWS_LIMIT),
+        this.repository.recentSessions(policy.recentSessionsLimit),
+        this.repository.pendingReviews(policy.pendingReviewsLimit),
       ]);
     const totalSlots =
       await this.settingsService.getNumber('parking.totalSlots');
@@ -141,14 +157,15 @@ export class DashboardService {
   // Dùng chung ngưỡng nhãn với ReputationModule để dashboard và app không lệch nhau
   private toReputationBuckets(
     points: { point: number; count: number }[],
+    levels: ReturnType<typeof reputationLevels>,
   ): ReputationBucketDto[] {
-    const buckets = NGUONG_NHAN_UY_TIN.map((level) => ({
+    const buckets = levels.map((level) => ({
       label: level.label,
       min: Number.isFinite(level.min) ? level.min : 0,
       count: 0,
     }));
     for (const { point, count } of points) {
-      const index = NGUONG_NHAN_UY_TIN.findIndex((level) => point >= level.min);
+      const index = levels.findIndex((level) => point >= level.min);
       buckets[index].count += count;
     }
     return buckets;

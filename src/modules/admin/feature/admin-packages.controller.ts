@@ -38,7 +38,7 @@ export class AdminPackagesController {
   @Get()
   @ApiOperation({
     summary: 'Tất cả gói dịch vụ',
-    description: 'Gồm cả gói đang ẩn, kèm số lượt đã dùng.',
+    description: 'Gồm cả gói đang ẩn, kèm lượt mua, lượt gửi xe và quyền xóa.',
   })
   @ApiOkResponse({ type: [AdminPackageDto] })
   list(): Promise<AdminPackageDto[]> {
@@ -76,7 +76,8 @@ export class AdminPackagesController {
   @Patch(':id/visibility')
   @ApiOperation({
     summary: 'Ẩn/hiện gói',
-    description: 'Gói ẩn không còn trong danh sách mở bán trên app.',
+    description:
+      'Ngừng bán và ngừng tự gia hạn; giữ nguyên thời hạn sử dụng đã mua, không tự hủy hoặc hoàn tiền.',
   })
   @ApiOkResponse({ type: AdminPackageDto })
   setVisibility(
@@ -91,10 +92,12 @@ export class AdminPackagesController {
   @ApiOperation({
     summary: 'Xóa gói',
     description:
-      'Chỉ xóa được gói chưa phát sinh lượt gửi xe, còn lại -> 409 (hãy ẩn).',
+      'Chỉ xóa gói chưa từng được mua và chưa có lượt gửi xe tham chiếu. Lịch sử hết hạn, hủy hoặc hoàn tiền vẫn chặn xóa; trả 409 và yêu cầu dùng Ẩn.',
   })
   @ApiOkResponse({ description: '{ status: "deleted" }' })
-  @ApiConflictResponse({ description: 'Gói đã được dùng.' })
+  @ApiConflictResponse({
+    description: 'Gói đã có lịch sử mua hoặc lượt gửi xe.',
+  })
   remove(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() actor: RequestUser,

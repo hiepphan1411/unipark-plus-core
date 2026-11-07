@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { ADMIN_POLICY } from '../util/admin-parameters.policy';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AdminUserRepository } from '../data-access/admin-user.repository';
@@ -16,10 +18,7 @@ import {
   UpdateUserDto,
 } from '../dto/admin-users.dto';
 import type { Paginated } from '../dto/admin-common.dto';
-import {
-  ACCOUNT_SEARCH_LIMIT,
-  AdminErrorMessage,
-} from '../util/admin.constants';
+import { AdminErrorMessage } from '../util/admin.constants';
 import { toAccountSearchItem, toAdminUserItem } from '../util/admin.mapper';
 import { AdminAuditService } from './admin-audit.service';
 import { User } from '../../auth/data-access/user.entity';
@@ -38,6 +37,7 @@ export class AdminUsersService {
     private readonly settingsService: SystemSettingsService,
     private readonly configService: ConfigService,
     private readonly audit: AdminAuditService,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   async list(query: ListUsersQueryDto): Promise<Paginated<AdminUserItemDto>> {
@@ -59,7 +59,8 @@ export class AdminUsersService {
 
   async search(q: string): Promise<AccountSearchItemDto[]> {
     if (!q?.trim()) return [];
-    const users = await this.repository.search(q, ACCOUNT_SEARCH_LIMIT);
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    const users = await this.repository.search(q, policy.accountSearchLimit);
     return users.map(toAccountSearchItem);
   }
 
@@ -80,6 +81,7 @@ export class AdminUsersService {
         totalSessions: extras.totalSessions,
         inLot: extras.inLot,
         violations30d: extras.violations30d,
+        violationsWindowDays: extras.violationsWindowDays,
         transactions: extras.transactions,
       },
       recentReputation: extras.recentReputation,

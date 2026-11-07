@@ -1,3 +1,14 @@
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
+
+const configuredValues = new Map<string, string>();
+const parameters = {
+  readPolicy: jest.fn(async () =>
+    parseRuntimePolicy(ADMIN_POLICY, configuredValues),
+  ),
+} as unknown as SystemParametersService;
+
 import {
   BadRequestException,
   ConflictException,
@@ -92,6 +103,7 @@ describe('MyRfidCardService', () => {
   let service: MyRfidCardService;
 
   beforeEach(() => {
+    configuredValues.clear();
     cards = {
       findHolderName: jest.fn().mockResolvedValue('Nguyễn Văn A'),
       findByUser: jest.fn().mockResolvedValue([]),
@@ -129,6 +141,7 @@ describe('MyRfidCardService', () => {
       batches as unknown as RfidCardBatchRepository,
       requests as unknown as RfidCardRequestRepository,
       systemService as unknown as SystemService,
+      parameters,
     );
   });
 
@@ -304,5 +317,41 @@ describe('MyRfidCardService', () => {
         service.cancelRequest(USER_ID, 'req-1'),
       ).rejects.toBeInstanceOf(ConflictException);
     });
+  });
+
+  it.each(['register', 'reportLost'] as const)(
+    'enforces configured note length for %s before writing',
+    async (action) => {
+      configuredValues.set('RFID_NOTE_MAX_LENGTH', '5');
+      const result =
+        action === 'register'
+          ? service.register(USER_ID, { batchId: 'batch-1', note: '123456' })
+          : service.reportLost(USER_ID, 'card-1', { note: '123456' });
+      await expect(result).rejects.toThrow('5 ký tự');
+      expect(cards.saveCard).not.toHaveBeenCalled();
+      expect(requests.save).not.toHaveBeenCalled();
+    },
+  );
+  it('accepts a configured note longer than the former DTO bound', async () => {
+    configuredValues.set('RFID_NOTE_MAX_LENGTH', '400');
+    batches.lockById.mockResolvedValue(buildBatch());
+    await service.register(USER_ID, {
+      batchId: 'batch-1',
+      note: 'a'.repeat(350),
+    });
+    expect(requests.save).toHaveBeenCalledWith(
+      manager,
+      expect.objectContaining({ note: 'a'.repeat(350) }),
+    );
+  });
+  it('counts Unicode characters like the original MaxLength validator', async () => {
+    configuredValues.set('RFID_NOTE_MAX_LENGTH', '1');
+    cards.lockOwnedCard.mockResolvedValue(buildCard());
+    await expect(
+      service.reportLost(USER_ID, 'card-1', { note: '😀' }),
+    ).resolves.toMatchObject({ status: RfidCardStatus.LOST });
+    await expect(
+      service.reportLost(USER_ID, 'card-1', { note: '😀a' }),
+    ).rejects.toThrow('1 ký tự');
   });
 });

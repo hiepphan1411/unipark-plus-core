@@ -42,7 +42,7 @@ const TX_SELECT = `
   u.id AS "userId", u.full_name AS "userFullName", u.email AS "userEmail"`;
 const TX_FROM = `
   FROM transactions t
-  JOIN wallets w ON w.id = t.wallet_id
+  LEFT JOIN wallets w ON w.id = t.wallet_id
   LEFT JOIN users u ON u.id = COALESCE(t.user_id, w.user_id)`;
 
 const SESSION_SELECT = `
@@ -150,8 +150,8 @@ export class AdminFinanceRepository {
   async findTransaction(id: number) {
     const [row] = await this.dataSource.query<
       (TxRow & {
-        walletId: number;
-        walletBalance: string;
+        walletId: number | null;
+        walletBalance: string | null;
         sepayRawPayload: Record<string, unknown> | null;
       })[]
     >(

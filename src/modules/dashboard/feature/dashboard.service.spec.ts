@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { REPUTATION_POLICY } from '../../reputation/util/reputation-parameters.policy';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
 import { DashboardQueryDto } from '../dto/dashboard-query.dto';
 import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 import { DashboardRepository } from '../data-access/dashboard.repository';
@@ -23,12 +26,15 @@ describe('DashboardService', () => {
     >
   >;
   let service: DashboardService;
+  let parameters: jest.Mocked<Pick<SystemParametersService, 'readPolicy'>>;
 
   beforeEach(() => {
     repository = {
       adminKpis: jest.fn().mockResolvedValue({
         revenue: 300,
         revenuePrev: 200,
+        refund: 40,
+        refundPrev: 10,
         revenueToday: 50,
         revenueMonth: 900,
         entries: 10,
@@ -64,11 +70,19 @@ describe('DashboardService', () => {
       recentSessions: jest.fn().mockResolvedValue([]),
       pendingReviews: jest.fn().mockResolvedValue([]),
     };
+    parameters = {
+      readPolicy: jest
+        .fn()
+        .mockImplementation(async (policy) =>
+          parseRuntimePolicy(policy, new Map()),
+        ),
+    };
     service = new DashboardService(
       repository as unknown as DashboardRepository,
       {
         getNumber: jest.fn().mockResolvedValue(500),
       } as unknown as SystemSettingsService,
+      parameters as unknown as SystemParametersService,
     );
   });
 
@@ -82,6 +96,8 @@ describe('DashboardService', () => {
 
     expect(result.days).toBe(30);
     expect(result.kpis.revenue).toEqual({ value: 300, previous: 200 });
+    expect(result.kpis.refund).toEqual({ value: 40, previous: 10 });
+    expect(result.kpis.netRevenue).toEqual({ value: 260, previous: 190 });
     expect(result.kpis.violations).toEqual({ value: 2, previous: 5 });
     expect(repository.revenueByDay).toHaveBeenCalledWith(DASHBOARD_TIMEZONE, {
       from: '2026-09-01',
@@ -124,5 +140,49 @@ describe('DashboardService', () => {
     expect(repository.hourlyTrafficToday).toHaveBeenCalledWith(
       DASHBOARD_TIMEZONE,
     );
+  });
+
+  it('uses changed reputation thresholds consistently in dashboard distribution', async () => {
+    parameters.readPolicy.mockImplementation(async (policy) =>
+      policy === REPUTATION_POLICY
+        ? {
+            ...parseRuntimePolicy(REPUTATION_POLICY, new Map()),
+            excellentThreshold: 95,
+            goodThreshold: 80,
+            improvementThreshold: 60,
+          }
+        : parseRuntimePolicy(policy, new Map()),
+    );
+    const response = await service.getAdminStats(query({ days: 7 }));
+    expect(response.reputationDistribution.map((b) => b.min)).toEqual([
+      95, 80, 60, 0,
+    ]);
+    expect(response.reputationDistribution.map((b) => b.count)).toEqual([
+      3, 1, 2, 7,
+    ]);
+  });
+
+  it('uses configured dashboard range and widget limits', async () => {
+    parameters.readPolicy.mockImplementation(async (policy) =>
+      parseRuntimePolicy(
+        policy,
+        new Map([
+          ['MAX_CUSTOM_RANGE_DAYS', '2'],
+          ['LOW_REPUTATION_LIMIT', '2'],
+          ['RECENT_SESSIONS_LIMIT', '3'],
+          ['PENDING_REVIEWS_LIMIT', '4'],
+        ]),
+      ),
+    );
+    await service.getAdminStats(
+      query({ from: '2026-11-01', to: '2026-11-02' }),
+    );
+    expect(repository.lowReputationUsers).toHaveBeenCalledWith(2);
+    await expect(
+      service.getAdminStats(query({ from: '2026-11-01', to: '2026-11-03' })),
+    ).rejects.toThrow('tối đa 2 ngày');
+    await service.getGuardStats();
+    expect(repository.recentSessions).toHaveBeenCalledWith(3);
+    expect(repository.pendingReviews).toHaveBeenCalledWith(4);
   });
 });

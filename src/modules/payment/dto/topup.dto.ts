@@ -1,17 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, Max, Min } from 'class-validator';
-import { MAX_TOPUP_AMOUNT, MIN_TOPUP_AMOUNT } from '../util/payment.constants';
+import { IsInt, Min } from 'class-validator';
 
 export class TopupDto {
   @ApiProperty({
     example: 50000,
-    description: `Số tiền muốn nạp (VND). Tối thiểu ${MIN_TOPUP_AMOUNT}, tối đa ${MAX_TOPUP_AMOUNT}.`,
-    minimum: MIN_TOPUP_AMOUNT,
-    maximum: MAX_TOPUP_AMOUNT,
+    description:
+      'Số tiền nguyên dương muốn nạp (VND). Hạn mức được kiểm tra theo MIN_TOPUP_AMOUNT và MAX_TOPUP_AMOUNT trong tham số hệ thống.',
+    minimum: 1,
   })
   @IsInt()
-  @Min(MIN_TOPUP_AMOUNT)
-  @Max(MAX_TOPUP_AMOUNT)
+  @Min(1)
   amount!: number;
 }
 

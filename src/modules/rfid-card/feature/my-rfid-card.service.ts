@@ -4,6 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
+import { assertRfidNoteLength } from '../util/rfid-note-validation.util';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { RfidCard } from '../../vehicle-checkin/data-access/rfid-card.entity';
@@ -54,6 +57,7 @@ export class MyRfidCardService {
     private readonly batches: RfidCardBatchRepository,
     private readonly requests: RfidCardRequestRepository,
     private readonly systemService: SystemService,
+    private readonly parameters: SystemParametersService,
   ) {}
 
   async getOverview(userId: number): Promise<MyRfidCardOverviewDto> {
@@ -114,11 +118,13 @@ export class MyRfidCardService {
    * Báo mất là vô hiệu vĩnh viễn (is_active = false): người nhặt được không quẹt vào bãi được nữa,
    * UID được quản trị thu về gán lại khi có người mang thẻ tới trả.
    */
-  reportLost(
+  async reportLost(
     userId: number,
     cardId: string,
     dto: ReportLostRfidCardDto,
   ): Promise<MyRfidCardDto> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    assertRfidNoteLength(dto.note, policy.rfidNoteMaxLength);
     return this.mutateOwnCard(
       userId,
       cardId,
@@ -137,6 +143,8 @@ export class MyRfidCardService {
     userId: number,
     dto: RegisterRfidCardDto,
   ): Promise<MyRfidCardRequestDto> {
+    const policy = await this.parameters.readPolicy(ADMIN_POLICY);
+    assertRfidNoteLength(dto.note, policy.rfidNoteMaxLength);
     let saved: RfidCardRequest;
     try {
       saved = await this.dataSource.transaction(async (manager) => {

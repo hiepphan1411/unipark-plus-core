@@ -1,4 +1,7 @@
 import { PackageAutoRenewCron } from './package-auto-renew.cron';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { PAYMENT_POLICY } from '../util/payment-parameters.policy';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
 import { PaymentService } from './payment.service';
 import { UserPackageRepository } from '../data-access/user-package.repository';
 import { UserPackage } from '../data-access/user-package.entity';
@@ -45,6 +48,11 @@ describe('PackageAutoRenewCron', () => {
       repo as unknown as UserPackageRepository,
       paymentService as unknown as PaymentService,
       notificationService as unknown as NotificationService,
+      {
+        readPolicy: jest
+          .fn()
+          .mockResolvedValue(parseRuntimePolicy(PAYMENT_POLICY, new Map())),
+      } as unknown as SystemParametersService,
     );
   });
 
@@ -56,6 +64,26 @@ describe('PackageAutoRenewCron', () => {
     const [since, until] = repo.findAutoRenewCandidates.mock.calls[0];
     expect(until).toBe(now);
     expect(now.getTime() - since.getTime()).toBe(24 * 60 * 60 * 1000);
+  });
+
+  it('đọc cửa sổ tự gia hạn đã đổi thành 2 giờ thay vì hằng 24 giờ', async () => {
+    repo.findAutoRenewCandidates.mockResolvedValue([]);
+    const parameters = {
+      readPolicy: jest.fn().mockResolvedValue({
+        ...parseRuntimePolicy(PAYMENT_POLICY, new Map()),
+        autoRenewGraceHours: 2,
+      }),
+    };
+    const dynamicCron = new PackageAutoRenewCron(
+      repo as unknown as UserPackageRepository,
+      paymentService as unknown as PaymentService,
+      notificationService as unknown as NotificationService,
+      parameters as unknown as SystemParametersService,
+    );
+    await dynamicCron.handleAutoRenew(now);
+    expect(
+      now.getTime() - repo.findAutoRenewCandidates.mock.calls[0][0].getTime(),
+    ).toBe(2 * 60 * 60 * 1000);
   });
 
   it('gia hạn đúng gói hết hạn sau cùng, đánh dấu mọi bản ghi của user, báo PACKAGE_RENEWED', async () => {

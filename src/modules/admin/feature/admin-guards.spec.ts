@@ -1,3 +1,14 @@
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
+import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
+import { ADMIN_POLICY } from '../../admin/util/admin-parameters.policy';
+
+const configuredValues = new Map<string, string>();
+const parameters = {
+  readPolicy: jest.fn(async () =>
+    parseRuntimePolicy(ADMIN_POLICY, configuredValues),
+  ),
+} as unknown as SystemParametersService;
+
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
@@ -50,6 +61,7 @@ describe('AdminUsersService', () => {
     } as unknown as SystemSettingsService,
     { get: jest.fn().mockReturnValue(4) } as unknown as ConfigService,
     audit,
+    parameters,
   );
 
   it('không cho tự khóa chính mình', async () => {
@@ -132,16 +144,17 @@ describe('AdminPackagesService', () => {
         .fn()
         .mockResolvedValue(Object.assign(new ServicePackage(), { id: 3 })),
       usageCounts: jest.fn().mockResolvedValue(new Map([[3, 2]])),
-      remove: jest.fn(),
+      remove: jest.fn().mockResolvedValue({ status: 'in_use' }),
     };
     const service = new AdminPackagesService(
       repository as unknown as AdminPackageRepository,
       audit,
+      parameters,
     );
     await expect(service.remove(3, admin)).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(repository.remove).not.toHaveBeenCalled();
+    expect(repository.remove).toHaveBeenCalledWith(3);
   });
 });
 

@@ -107,6 +107,7 @@ export function toAdminVehicleItem(
 export function toAdminPackage(
   servicePackage: ServicePackage,
   usageCount: number,
+  purchaseCount: number,
 ): AdminPackageDto {
   return {
     id: servicePackage.id,
@@ -117,6 +118,8 @@ export function toAdminPackage(
     description: servicePackage.description ?? null,
     isActive: servicePackage.isActive,
     usageCount,
+    purchaseCount,
+    canDelete: usageCount === 0 && purchaseCount === 0,
     createdAt: servicePackage.createdAt,
     updatedAt: servicePackage.updatedAt,
   };
