@@ -11,7 +11,6 @@ import { AuthModule } from './modules/auth/auth.module';
 import { VehicleCheckinModule } from './modules/vehicle-checkin/vehicle-checkin.module';
 import { PaymentModule } from './modules/payment/payment.module';
 import { ReputationModule } from './modules/reputation/reputation.module';
-import { GuestModule } from './modules/guest/guest.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ConfigModule as AppConfigModule } from './modules/config/config.module';
@@ -39,7 +38,6 @@ import { ParkingMonitorModule } from './modules/parking-monitor/parking-monitor.
     VehicleCheckinModule,
     PaymentModule,
     ReputationModule,
-    GuestModule,
     NotificationModule,
     DashboardModule,
     AppConfigModule,

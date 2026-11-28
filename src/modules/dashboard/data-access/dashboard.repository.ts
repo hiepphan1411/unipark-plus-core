@@ -40,7 +40,7 @@ export interface GuardKpiRow {
   entriesToday: number;
   exitsToday: number;
   pendingReviews: number;
-  guestsWaiting: number;
+  walkInsParked: number;
 }
 
 // Chỉ đọc - các truy vấn tổng hợp cho dashboard, trả số đã ép kiểu float/int từ SQL
@@ -192,7 +192,7 @@ export class DashboardRepository {
         (SELECT COUNT(*)::int FROM parking_sessions
           WHERE exit_time IS NOT NULL AND ${localTs('exit_time')}::date = (now() AT TIME ZONE $1)::date) AS "exitsToday",
         (SELECT COUNT(*)::int FROM reputation_complaints WHERE status = 'PENDING') AS "pendingReviews",
-        (SELECT COUNT(*)::int FROM guest_visits WHERE status = 'pending') AS "guestsWaiting"
+        (SELECT COUNT(*)::int FROM parking_sessions WHERE status = 'checked_in' AND user_id IS NULL) AS "walkInsParked"
       `,
       [tz],
     );

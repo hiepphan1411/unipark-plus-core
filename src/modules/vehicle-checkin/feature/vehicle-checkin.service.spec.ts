@@ -1,3 +1,4 @@
+import type { SepayWebhookPayloadDto } from '../../payment/dto/sepay-webhook-payload.dto';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { VehicleCheckinService } from './vehicle-checkin.service';
@@ -610,23 +611,31 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
   });
 });
 
-describe('VehicleCheckinService.confirmSepayPayment', () => {
+describe('VehicleCheckinService - thanh toán phiên chờ trả tiền', () => {
   let service: VehicleCheckinService;
   let repo: jest.Mocked<
     Pick<
       VehicleCheckinRepository,
-      'findSessionByPaymentReferenceCode' | 'saveSession'
+      'confirmGuestPayment' | 'confirmGuestCashPayment'
     >
   >;
   let gateMonitorGateway: jest.Mocked<
     Pick<GateMonitorGateway, 'broadcastCheckoutPaymentConfirmed'>
   >;
   let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
+  const webhook = { id: 9001 } as unknown as SepayWebhookPayloadDto;
+  const paidSession = () =>
+    buildSession({
+      status: CheckinStatus.CHECKED_OUT,
+      paymentReferenceCode: 'UP7K9QXZ2B',
+      feeToBePaid: 15000,
+      exitPlate: '51H-123.45',
+    });
 
   beforeEach(() => {
     repo = {
-      findSessionByPaymentReferenceCode: jest.fn(),
-      saveSession: jest.fn(),
+      confirmGuestPayment: jest.fn(),
+      confirmGuestCashPayment: jest.fn(),
     };
     gateMonitorGateway = { broadcastCheckoutPaymentConfirmed: jest.fn() };
     mqttService = { publish: jest.fn() };
@@ -652,58 +661,36 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
     );
   });
 
-  it('trả false nếu không tìm thấy phiên khớp mã tham chiếu', async () => {
-    repo.findSessionByPaymentReferenceCode.mockResolvedValue(null);
+  it('webhook không khớp phiên hoặc sai số tiền: trả false, không mở barrier', async () => {
+    repo.confirmGuestPayment.mockResolvedValue(null);
     await expect(
-      service.confirmSepayPayment('UP7K9QXZ2B', 15000),
+      service.confirmSepayPayment('UP7K9QXZ2B', 10000, webhook),
     ).resolves.toBe(false);
-    expect(repo.saveSession).not.toHaveBeenCalled();
+    expect(repo.confirmGuestPayment).toHaveBeenCalledWith(
+      'UP7K9QXZ2B',
+      10000,
+      '9001',
+      webhook,
+    );
+    expect(mqttService.publish).not.toHaveBeenCalled();
   });
 
-  it('trả false nếu phiên không ở trạng thái AWAITING_PAYMENT', async () => {
-    const session = buildSession({
-      status: CheckinStatus.CHECKED_OUT,
-      paymentReferenceCode: 'UP7K9QXZ2B',
-      feeToBePaid: 15000,
-    });
-    repo.findSessionByPaymentReferenceCode.mockResolvedValue(session);
-    await expect(
-      service.confirmSepayPayment('UP7K9QXZ2B', 15000),
-    ).resolves.toBe(false);
-  });
-
-  it('trả false nếu số tiền chuyển khoản không khớp feeToBePaid', async () => {
-    const session = buildSession({
-      status: CheckinStatus.AWAITING_PAYMENT,
-      paymentReferenceCode: 'UP7K9QXZ2B',
-      feeToBePaid: 15000,
-    });
-    repo.findSessionByPaymentReferenceCode.mockResolvedValue(session);
-    await expect(
-      service.confirmSepayPayment('UP7K9QXZ2B', 10000),
-    ).resolves.toBe(false);
-    expect(repo.saveSession).not.toHaveBeenCalled();
-  });
-
-  it('khớp đúng mã + số tiền: đóng phiên (CHECKED_OUT) và bắn WebSocket', async () => {
-    const session = buildSession({
-      status: CheckinStatus.AWAITING_PAYMENT,
-      paymentReferenceCode: 'UP7K9QXZ2B',
-      feeToBePaid: 15000,
-      exitPlate: '51H-123.45',
-    });
-    repo.findSessionByPaymentReferenceCode.mockResolvedValue(session);
-    repo.saveSession.mockImplementation((s) => Promise.resolve(s));
+  it('webhook khớp: mở barrier cổng ra và báo màn giám sát', async () => {
+    const session = paidSession();
+    repo.confirmGuestPayment.mockResolvedValue(session);
 
     await expect(
-      service.confirmSepayPayment('UP7K9QXZ2B', 15000),
+      service.confirmSepayPayment('UP7K9QXZ2B', 15000, webhook),
     ).resolves.toBe(true);
 
-    expect(session.status).toBe(CheckinStatus.CHECKED_OUT);
-    // Tiền về đủ mới là lúc cho xe ra - phải tự mở barrier cổng ra
     expect(mqttService.publish).toHaveBeenCalledWith(
-      'unipark/gate/exit/barrier/command',
-      expect.objectContaining({ action: 'OPEN', source: 'SEPAY_CONFIRMED' }),
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
+      expect.objectContaining({
+        action: 'OPEN',
+        sessionId: session.id,
+        plate: '51H-123.45',
+        source: 'SEPAY_CONFIRMED',
+      }),
     );
     expect(
       gateMonitorGateway.broadcastCheckoutPaymentConfirmed,
@@ -714,14 +701,29 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
         exitPlate: '51H-123.45',
       }),
     );
+  });
+
+  it('thu tiền mặt cho phiên không còn chờ thanh toán: báo 409', async () => {
+    repo.confirmGuestCashPayment.mockResolvedValue(null);
+    await expect(service.confirmCashPayment('42', 7)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(mqttService.publish).not.toHaveBeenCalled();
+  });
+
+  it('thu tiền mặt: đóng phiên, mở barrier và trả số tiền đã thu', async () => {
+    const session = paidSession();
+    session.feeCharged = '15000.00';
+    repo.confirmGuestCashPayment.mockResolvedValue(session);
+
+    await expect(service.confirmCashPayment(session.id, 7)).resolves.toEqual({
+      sessionId: session.id,
+      amount: 15000,
+      referenceCode: 'UP7K9QXZ2B',
+    });
     expect(mqttService.publish).toHaveBeenCalledWith(
       VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
-      expect.objectContaining({
-        action: 'OPEN',
-        sessionId: session.id,
-        plate: '51H-123.45',
-        source: 'SEPAY_CONFIRMED',
-      }),
+      expect.objectContaining({ action: 'OPEN', sessionId: session.id }),
     );
   });
 });
