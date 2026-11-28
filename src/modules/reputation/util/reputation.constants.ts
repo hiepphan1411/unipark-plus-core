@@ -7,6 +7,7 @@ export enum ReputationEventType {
   FRAUD_SUSPECTED = 'FRAUD_SUSPECTED',
   CHECKIN_CLEAN = 'CHECKIN_CLEAN',
   COMPLAINT_ACCEPTED = 'COMPLAINT_ACCEPTED',
+  OVERNIGHT_STAY = 'OVERNIGHT_STAY',
 }
 
 // Nguồn điểm duy nhất - không hardcode điểm ở chỗ khác
@@ -17,6 +18,7 @@ export const DIEM_ANH_HUONG: Record<ReputationEventType, number> = {
   FRAUD_SUSPECTED: -20,
   CHECKIN_CLEAN: +1,
   COMPLAINT_ACCEPTED: 0, // điểm bù tính động = số điểm thực tế đã trừ ở sự kiện gốc
+  OVERNIGHT_STAY: -3,
 };
 
 export const NHAN_SU_KIEN: Record<ReputationEventType, string> = {
@@ -26,6 +28,7 @@ export const NHAN_SU_KIEN: Record<ReputationEventType, string> = {
   FRAUD_SUSPECTED: 'Nghi vấn gian lận',
   CHECKIN_CLEAN: 'Gửi xe đúng quy định',
   COMPLAINT_ACCEPTED: 'Hoàn điểm do khiếu nại được chấp nhận',
+  OVERNIGHT_STAY: 'Gửi xe qua đêm',
 };
 
 export const VIOLATION_EVENT_TYPES: readonly ReputationEventType[] = [
@@ -55,7 +58,24 @@ export enum ReputationStatusLabel {
   TOT = 'Tốt',
   CAN_CAI_THIEN = 'Cần cải thiện',
   CANH_BAO = 'Cảnh báo',
+  HAN_CHE = 'Hạn chế',
 }
+
+export enum ReputationTier {
+  EXCELLENT = 'EXCELLENT',
+  GOOD = 'GOOD',
+  IMPROVEMENT = 'IMPROVEMENT',
+  WARNING = 'WARNING',
+  RESTRICTED = 'RESTRICTED',
+}
+
+export const TIER_LABEL: Record<ReputationTier, ReputationStatusLabel> = {
+  EXCELLENT: ReputationStatusLabel.XUAT_SAC,
+  GOOD: ReputationStatusLabel.TOT,
+  IMPROVEMENT: ReputationStatusLabel.CAN_CAI_THIEN,
+  WARNING: ReputationStatusLabel.CANH_BAO,
+  RESTRICTED: ReputationStatusLabel.HAN_CHE,
+};
 
 // Xét từ cao xuống thấp, gặp ngưỡng đầu tiên thỏa thì dừng
 export const NGUONG_NHAN_UY_TIN: readonly {
@@ -65,7 +85,8 @@ export const NGUONG_NHAN_UY_TIN: readonly {
   { min: 90, label: ReputationStatusLabel.XUAT_SAC },
   { min: 70, label: ReputationStatusLabel.TOT },
   { min: 50, label: ReputationStatusLabel.CAN_CAI_THIEN },
-  { min: Number.NEGATIVE_INFINITY, label: ReputationStatusLabel.CANH_BAO },
+  { min: 30, label: ReputationStatusLabel.CANH_BAO },
+  { min: Number.NEGATIVE_INFINITY, label: ReputationStatusLabel.HAN_CHE },
 ];
 
 export const SUMMARY_WINDOW_DAYS = 30;

@@ -48,8 +48,10 @@ import { ReputationGateway } from './reputation.gateway';
 import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
 import {
   REPUTATION_POLICY,
+  ReputationBenefits,
   ReputationPolicyValues,
   reputationLevels,
+  resolveBenefits,
 } from '../util/reputation-parameters.policy';
 
 export type GhiNhanSuKienParams = Omit<GhiNhanSuKienDto, 'nguoiXuLy'> & {
@@ -57,6 +59,13 @@ export type GhiNhanSuKienParams = Omit<GhiNhanSuKienDto, 'nguoiXuLy'> & {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function startOfVietnamDay(now = Date.now()): Date {
+  return new Date(
+    Math.floor((now + VIETNAM_OFFSET_MS) / DAY_MS) * DAY_MS - VIETNAM_OFFSET_MS,
+  );
+}
 
 @Injectable()
 export class ReputationService {
@@ -108,7 +117,13 @@ export class ReputationService {
     const policy = await this.parameters.readPolicy(REPUTATION_POLICY, manager);
     const impact = this.resolveImpact(params, policy);
     const pointsBefore = user.reputationPoint;
-    const pointsAfter = Math.max(DIEM_UY_TIN_TOI_THIEU, pointsBefore + impact);
+    const pointsAfter =
+      impact > 0
+        ? Math.max(
+            pointsBefore,
+            Math.min(policy.maxPoints, pointsBefore + impact),
+          )
+        : Math.max(DIEM_UY_TIN_TOI_THIEU, pointsBefore + impact);
 
     const event = await this.eventRepository.create(manager, {
       userId: params.userId,
@@ -137,16 +152,47 @@ export class ReputationService {
     if (params.loaiSuKien === ReputationEventType.COMPLAINT_ACCEPTED) {
       return params.diemAnhHuong ?? 0;
     }
-    if (params.loaiSuKien === ReputationEventType.CHECKIN_CLEAN)
-      return policy.cleanCheckinPoints;
-    const rule = policy.penaltyRules.find(
-      (item) => item.eventType === params.loaiSuKien,
+    const points: Record<
+      Exclude<ReputationEventType, ReputationEventType.COMPLAINT_ACCEPTED>,
+      number
+    > = {
+      CHECKIN_CLEAN: policy.cleanCheckinPoints,
+      VIOLATION_MINOR: policy.minorPenalty,
+      VIOLATION_MODERATE: policy.moderatePenalty,
+      VIOLATION_SEVERE: policy.severePenalty,
+      FRAUD_SUSPECTED: policy.fraudPenalty,
+      OVERNIGHT_STAY: policy.overnightPenalty,
+    };
+    return points[params.loaiSuKien];
+  }
+
+  /** Cộng điểm lượt ra sạch, bỏ qua khi đã đủ số lượt trong ngày hoặc đã chạm điểm tối đa. */
+  async awardCleanCheckout(userId: number): Promise<ReputationEvent | null> {
+    const policy = await this.parameters.readPolicy(REPUTATION_POLICY);
+    if (policy.cleanCheckinPoints === 0 || policy.cleanDailyCap === 0)
+      return null;
+    const user = await this.lookupRepository.findUserById(userId);
+    if (!user || user.reputationPoint >= policy.maxPoints) return null;
+    const counts = await this.eventRepository.countByTypeSince(
+      userId,
+      startOfVietnamDay(),
+      [ReputationEventType.CHECKIN_CLEAN],
     );
-    if (!rule)
-      throw new BadRequestException(
-        'Loại sự kiện chưa được cấu hình điểm trừ.',
-      );
-    return rule.points;
+    if ((counts.CHECKIN_CLEAN ?? 0) >= policy.cleanDailyCap) return null;
+    return this.ghiNhanSuKien({
+      userId,
+      loaiSuKien: ReputationEventType.CHECKIN_CLEAN,
+    });
+  }
+
+  async getBenefits(userId: number): Promise<ReputationBenefits> {
+    const [user, policy] = await Promise.all([
+      this.lookupRepository.findUserById(userId),
+      this.parameters.readPolicy(REPUTATION_POLICY),
+    ]);
+    if (!user)
+      throw new NotFoundException(ReputationErrorMessage.USER_NOT_FOUND);
+    return resolveBenefits(user.reputationPoint, policy);
   }
 
   // Không throw - NotificationService.send tự nuốt lỗi từng kênh
@@ -298,9 +344,18 @@ export class ReputationService {
       since,
       VIOLATION_EVENT_TYPES,
     );
+    const benefits = resolveBenefits(points, policy);
     return {
       diemUyTin: points,
       nhanTinhTrang: toReputationStatusLabel(points, reputationLevels(policy)),
+      hang: benefits.tier,
+      quyenLoi: {
+        giamPhiLuot: benefits.feeDiscountPercent,
+        giamGiaGoi: benefits.packageDiscountPercent,
+        hanMucNo: benefits.debtLimit,
+        canBaoVeXacNhan: benefits.requiresGuardApproval,
+      },
+      diemToiDa: policy.maxPoints,
       soNgayThongKe: policy.summaryWindowDays,
       viPham: {
         mucNhe: counts[ReputationEventType.VIOLATION_MINOR] ?? 0,

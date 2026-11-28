@@ -115,6 +115,13 @@ export class ParkingSessionResponseDto {
   overnightPenalty?: number | null;
 
   @ApiPropertyOptional({
+    example: 600,
+    nullable: true,
+    description: 'Số tiền phí lượt được giảm nhờ hạng uy tín.',
+  })
+  reputationDiscount?: number | null;
+
+  @ApiPropertyOptional({
     example: 4000,
     description:
       'Chỉ có ở GET /sessions/current: phí tạm tính nếu lấy xe ngay bây giờ (0 khi có gói tháng). ' +

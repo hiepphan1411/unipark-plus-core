@@ -1,3 +1,4 @@
+import { ReputationService } from '../../reputation/feature/reputation.service';
 import {
   BadRequestException,
   ConflictException,
@@ -229,6 +230,9 @@ describe('PaymentService', () => {
       systemParametersService as unknown as SystemParametersService,
       vehicleCheckinService as unknown as VehicleCheckinService,
       notificationService as unknown as NotificationService,
+      {
+        getBenefits: jest.fn().mockResolvedValue({ packageDiscountPercent: 0 }),
+      } as unknown as ReputationService,
     );
   });
 

@@ -1,3 +1,4 @@
+import { ReputationService } from '../src/modules/reputation/feature/reputation.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
@@ -109,6 +110,9 @@ describePostgres('Package wallet refunds (PostgreSQL + HTTP)', () => {
           checkins.existsActivePackageCheckoutBetween.bind(checkins),
       } as unknown as VehicleCheckinService,
       {} as NotificationService,
+      {
+        getBenefits: async () => ({ packageDiscountPercent: 0 }),
+      } as unknown as ReputationService,
     );
     const module = await Test.createTestingModule({
       controllers: [PaymentController],

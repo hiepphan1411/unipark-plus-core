@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PackageTargetRole } from '../util/payment.constants';
 
 export class ServicePackageResponseDto {
@@ -22,4 +22,16 @@ export class ServicePackageResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
+
+  @ApiPropertyOptional({
+    example: 10,
+    description: 'Phần trăm giảm theo hạng uy tín của người đang xem.',
+  })
+  discountPercent?: number;
+
+  @ApiPropertyOptional({
+    example: '45000.00',
+    description: 'Giá phải trả sau khi giảm theo hạng uy tín.',
+  })
+  finalPrice?: string;
 }

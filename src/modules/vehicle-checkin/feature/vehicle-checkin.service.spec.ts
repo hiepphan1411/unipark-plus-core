@@ -63,6 +63,15 @@ function buildSession(overrides: Partial<ParkingSession> = {}): ParkingSession {
   });
 }
 
+const NO_BENEFITS = {
+  tier: 'IMPROVEMENT',
+  label: 'Cần cải thiện',
+  feeDiscountPercent: 0,
+  packageDiscountPercent: 0,
+  debtLimit: 1_000_000,
+  requiresGuardApproval: false,
+};
+
 describe('VehicleCheckinService.manualCheckoutOverride', () => {
   let service: VehicleCheckinService;
   let repo: jest.Mocked<
@@ -83,6 +92,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       | 'deductFromWallet'
       | 'generateParkingFeeQr'
       | 'recordUnpaidParkingFee'
+      | 'getOutstandingParkingDebt'
     >
   >;
   let pricingService: jest.Mocked<Pick<PricingService, 'calculateCharge'>>;
@@ -103,7 +113,12 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
   >;
   let userRepository: jest.Mocked<Pick<UserRepository, 'findById'>>;
   let notificationService: jest.Mocked<Pick<NotificationService, 'send'>>;
-  let reputationService: jest.Mocked<Pick<ReputationService, 'ghiNhanSuKien'>>;
+  let reputationService: jest.Mocked<
+    Pick<
+      ReputationService,
+      'ghiNhanSuKien' | 'getBenefits' | 'awardCleanCheckout'
+    >
+  >;
 
   beforeEach(() => {
     repo = {
@@ -119,6 +134,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       deductFromWallet: jest.fn(),
       generateParkingFeeQr: jest.fn(),
       recordUnpaidParkingFee: jest.fn(),
+      getOutstandingParkingDebt: jest.fn().mockResolvedValue(0),
     };
     pricingService = { calculateCharge: jest.fn() };
     gateMonitorGateway = {
@@ -135,7 +151,11 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     };
     userRepository = { findById: jest.fn() };
     notificationService = { send: jest.fn().mockResolvedValue(undefined) };
-    reputationService = { ghiNhanSuKien: jest.fn() };
+    reputationService = {
+      ghiNhanSuKien: jest.fn(),
+      getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+      awardCleanCheckout: jest.fn().mockResolvedValue(null),
+    };
 
     service = new VehicleCheckinService(
       mqttService as unknown as MqttService,
@@ -481,11 +501,19 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
   let paymentService: jest.Mocked<
     Pick<
       PaymentService,
-      'hasActivePackage' | 'deductFromWallet' | 'recordUnpaidParkingFee'
+      | 'hasActivePackage'
+      | 'deductFromWallet'
+      | 'recordUnpaidParkingFee'
+      | 'getOutstandingParkingDebt'
     >
   >;
   let pricingService: jest.Mocked<Pick<PricingService, 'calculateCharge'>>;
-  let reputationService: jest.Mocked<Pick<ReputationService, 'ghiNhanSuKien'>>;
+  let reputationService: jest.Mocked<
+    Pick<
+      ReputationService,
+      'ghiNhanSuKien' | 'getBenefits' | 'awardCleanCheckout'
+    >
+  >;
 
   beforeEach(() => {
     repo = { saveSession: jest.fn((s) => Promise.resolve(s)) };
@@ -493,9 +521,12 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
       hasActivePackage: jest.fn().mockResolvedValue(false),
       deductFromWallet: jest.fn().mockResolvedValue({ id: 9 }),
       recordUnpaidParkingFee: jest.fn(),
+      getOutstandingParkingDebt: jest.fn().mockResolvedValue(0),
     };
     pricingService = { calculateCharge: jest.fn() };
     reputationService = {
+      getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+      awardCleanCheckout: jest.fn().mockResolvedValue(null),
       ghiNhanSuKien: jest.fn().mockResolvedValue({
         impactPoints: -3,
         pointsBefore: 100,
@@ -525,7 +556,7 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
       exitPlate: '51H-123.45',
     });
 
-  it('qua đêm: trừ ví phí lượt + phạt, lưu khoản phạt, trừ 3 điểm (vi phạm mức 1)', async () => {
+  it('qua đêm: trừ ví phí lượt + phạt, lưu khoản phạt, trừ 3 điểm (gửi qua đêm)', async () => {
     pricingService.calculateCharge.mockResolvedValue(overnightCharge());
 
     const outcome = await close();
@@ -536,7 +567,7 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
     expect(reputationService.ghiNhanSuKien).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 42,
-        loaiSuKien: ReputationEventType.VIOLATION_MINOR,
+        loaiSuKien: ReputationEventType.OVERNIGHT_STAY,
       }),
     );
     expect(outcome.reputationPenalty).toEqual({
@@ -612,7 +643,11 @@ describe('VehicleCheckinService.confirmSepayPayment', () => {
       {} as PaymentService,
       {} as PricingService,
       { send: jest.fn() } as unknown as NotificationService,
-      { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
+      {
+        ghiNhanSuKien: jest.fn(),
+        getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+        awardCleanCheckout: jest.fn().mockResolvedValue(null),
+      } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
     );
   });
@@ -758,7 +793,11 @@ describe('VehicleCheckinService.handleExitEmergencyScan', () => {
       paymentService as unknown as PaymentService,
       pricingService as unknown as PricingService,
       { send: jest.fn() } as unknown as NotificationService,
-      { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
+      {
+        ghiNhanSuKien: jest.fn(),
+        getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+        awardCleanCheckout: jest.fn().mockResolvedValue(null),
+      } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
     );
   });
@@ -895,7 +934,12 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
   let pricingService: jest.Mocked<Pick<PricingService, 'calculateCharge'>>;
   let userRepository: jest.Mocked<Pick<UserRepository, 'findById'>>;
   let notificationService: jest.Mocked<Pick<NotificationService, 'send'>>;
-  let reputationService: jest.Mocked<Pick<ReputationService, 'ghiNhanSuKien'>>;
+  let reputationService: jest.Mocked<
+    Pick<
+      ReputationService,
+      'ghiNhanSuKien' | 'getBenefits' | 'awardCleanCheckout'
+    >
+  >;
 
   const card = Object.assign(new RfidCard(), {
     cardUid: 'RFID_STD_102',
@@ -929,7 +973,11 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     pricingService = { calculateCharge: jest.fn() };
     userRepository = { findById: jest.fn() };
     notificationService = { send: jest.fn().mockResolvedValue(undefined) };
-    reputationService = { ghiNhanSuKien: jest.fn() };
+    reputationService = {
+      ghiNhanSuKien: jest.fn(),
+      getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+      awardCleanCheckout: jest.fn().mockResolvedValue(null),
+    };
     userRepository.findById.mockResolvedValue({
       id: 42,
       fullName: 'A',
@@ -1307,7 +1355,10 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
       {} as PaymentService,
       {} as PricingService,
       { send: jest.fn() } as unknown as NotificationService,
-      {} as ReputationService,
+      {
+        getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+        awardCleanCheckout: jest.fn().mockResolvedValue(null),
+      } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
     );
   });
@@ -1454,7 +1505,10 @@ describe('VehicleCheckinService.manualCheckinOverride - chỉ nhập biển số
       {
         send: jest.fn().mockResolvedValue(undefined),
       } as unknown as NotificationService,
-      {} as ReputationService,
+      {
+        getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+        awardCleanCheckout: jest.fn().mockResolvedValue(null),
+      } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
     );
   });
@@ -1552,7 +1606,11 @@ describe('VehicleCheckinService.getMyCurrentSession', () => {
       paymentService as unknown as PaymentService,
       pricingService as unknown as PricingService,
       { send: jest.fn() } as unknown as NotificationService,
-      { ghiNhanSuKien: jest.fn() } as unknown as ReputationService,
+      {
+        ghiNhanSuKien: jest.fn(),
+        getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+        awardCleanCheckout: jest.fn().mockResolvedValue(null),
+      } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
     );
   });

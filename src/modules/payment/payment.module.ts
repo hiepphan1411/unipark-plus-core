@@ -1,3 +1,4 @@
+import { ReputationModule } from '../reputation/reputation.module';
 import { forwardRef, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -43,6 +44,7 @@ import { PackageRefundRequestRepository } from './data-access/package-refund-req
     NotificationModule,
     // SystemParametersService đọc PACKAGE_REFUND_WINDOW_HOURS/PACKAGE_REFUND_ALLOW_IF_USED.
     SystemModule,
+    ReputationModule,
   ],
   controllers: [
     PaymentController,

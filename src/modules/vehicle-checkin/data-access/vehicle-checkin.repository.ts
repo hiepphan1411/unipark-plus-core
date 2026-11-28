@@ -80,7 +80,6 @@ export class VehicleCheckinRepository {
         if (
           !session ||
           session.status !== CheckinStatus.AWAITING_PAYMENT ||
-          session.userId != null ||
           session.paymentTransactionId != null ||
           session.feeCharged == null
         )
@@ -92,7 +91,7 @@ export class VehicleCheckinRepository {
           Transaction,
           manager.create(Transaction, {
             walletId: null,
-            userId: null,
+            userId: session.userId ?? null,
             amount: new Decimal(session.feeCharged).toFixed(2),
             type: TransactionType.PARKING_FEE,
             status: TransactionStatus.SUCCESS,
