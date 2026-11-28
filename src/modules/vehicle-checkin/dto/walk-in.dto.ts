@@ -1,14 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean } from 'class-validator';
+import { PaymentMethod } from '../../payment/util/payment.constants';
 import { CheckoutPaymentMethod } from '../util/vehicle-checkin.constants';
 import type { DevFlowEvent } from './dev-parking-flow.dto';
 
-// ============================================================
-// Luồng khách vãng lai: khuôn mặt + biển số thay cho thẻ RFID.
-// ============================================================
-
 export type WalkInDirection = 'entry' | 'exit';
-export type WalkInTrigger = 'WEB' | 'SENSOR';
+export type WalkInTrigger = 'WEB' | 'BUTTON';
 
 export class WalkInStartResponseDto {
   @ApiProperty({
@@ -17,33 +13,6 @@ export class WalkInStartResponseDto {
       'Lọc sự kiện walkin:* trên WebSocket /ws/gate-monitor theo runId này.',
   })
   runId!: string;
-}
-
-export class WalkInDetectionDto {
-  @ApiProperty({
-    example: false,
-    description: 'Nhận diện siêu âm đang bật (mặc định tắt).',
-  })
-  enabled!: boolean;
-
-  @ApiProperty({
-    example: 12,
-    description: 'Vật dưới khoảng cách này (cm) mới coi là có xe.',
-  })
-  thresholdCm!: number;
-
-  @ApiProperty({
-    example: 3000,
-    description:
-      'Xe phải đứng yên dưới ngưỡng chừng này ms mà không ai quẹt thẻ mới coi là khách vãng lai.',
-  })
-  dwellMs!: number;
-}
-
-export class UpdateWalkInDetectionDto {
-  @ApiProperty({ example: true })
-  @IsBoolean()
-  enabled!: boolean;
 }
 
 export class WalkInCameraDto {
@@ -73,9 +42,6 @@ export class WalkInConfigResponseDto {
 
   @ApiPropertyOptional({ type: WalkInCameraDto, nullable: true })
   exitPlateCamera!: WalkInCameraDto | null;
-
-  @ApiProperty({ type: WalkInDetectionDto })
-  detection!: WalkInDetectionDto;
 
   @ApiProperty({
     type: [String],
@@ -122,4 +88,24 @@ export interface WalkInResultPayload {
       total: number;
     };
   };
+}
+
+export class GuestCashPaymentResponseDto {
+  @ApiProperty({ example: '1024' })
+  sessionId!: string;
+
+  @ApiProperty({ example: 3000 })
+  amount!: number;
+
+  @ApiPropertyOptional({ example: 'UPK1A2B3C', nullable: true })
+  referenceCode!: string | null;
+}
+
+export class GuestPaymentHintDto {
+  @ApiPropertyOptional({
+    enum: PaymentMethod,
+    nullable: true,
+    description: 'Cách trả của lần gửi gần nhất cùng biển số, null nếu chưa từng gửi.',
+  })
+  method!: PaymentMethod | null;
 }

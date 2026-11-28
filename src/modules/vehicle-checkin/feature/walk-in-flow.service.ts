@@ -3,10 +3,8 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  OnApplicationBootstrap,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Interval } from '@nestjs/schedule';
 import { MqttService } from '../../../mqtt/mqtt.service';
 import { CameraConfig } from '../data-access/camera-config.entity';
 import { Vehicle } from '../data-access/vehicle.entity';
@@ -14,7 +12,6 @@ import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.reposit
 import type {
   WalkInCameraDto,
   WalkInConfigResponseDto,
-  WalkInDetectionDto,
   WalkInDirection,
   WalkInResultPayload,
   WalkInTrigger,
@@ -33,8 +30,6 @@ import { CameraCaptureService } from './camera-capture.service';
 import { GateMonitorGateway } from './gate-monitor.gateway';
 import { VehicleCheckinService } from './vehicle-checkin.service';
 
-// Retained trên broker công khai có thể rơi - phát lại định kỳ để devkit luôn đúng trạng thái
-const DETECTION_REPUBLISH_MS = 60_000;
 const PLATE_MAX_ATTEMPTS = 3;
 const PLATE_RETRY_DELAY_MS = 1000;
 // Lượt ra: mặt rõ nhưng không khớp liên tiếp chừng này lần thì dừng, gọi bảo vệ
@@ -91,11 +86,9 @@ function toDataUri(buffer: Buffer): string {
  * Mỗi cổng chỉ chạy 1 lượt tại 1 thời điểm. Tiến trình phát qua /ws/gate-monitor (walkin:*).
  */
 @Injectable()
-export class WalkInFlowService implements OnApplicationBootstrap {
+export class WalkInFlowService {
   private readonly logger = new Logger(WalkInFlowService.name);
   private readonly runs = new Map<WalkInDirection, WalkInRun>();
-  // Mặc định TẮT - chỉ bật từ trang web test; khởi động lại server thì về tắt
-  private detectionEnabled = false;
 
   constructor(
     private readonly repository: VehicleCheckinRepository,
@@ -107,37 +100,6 @@ export class WalkInFlowService implements OnApplicationBootstrap {
     private readonly configService: ConfigService,
   ) {}
 
-  onApplicationBootstrap(): void {
-    this.publishDetectionConfig();
-  }
-
-  @Interval('walkin-detection-republish', DETECTION_REPUBLISH_MS)
-  republishDetectionConfig(): void {
-    this.publishDetectionConfig();
-  }
-
-  // ============================================================
-  // Cấu hình / camera / công tắc siêu âm
-  // ============================================================
-
-  getDetection(): WalkInDetectionDto {
-    return {
-      enabled: this.detectionEnabled,
-      thresholdCm:
-        this.configService.get<number>('WALKIN_DETECT_DISTANCE_CM') ?? 12,
-      dwellMs: this.configService.get<number>('WALKIN_DETECT_DWELL_MS') ?? 3000,
-    };
-  }
-
-  setDetection(enabled: boolean): WalkInDetectionDto {
-    this.detectionEnabled = enabled;
-    this.publishDetectionConfig();
-    this.logger.warn(
-      `Nhan dien sieu am khach vang lai: ${enabled ? 'BAT' : 'TAT'}`,
-    );
-    return this.getDetection();
-  }
-
   async getConfig(): Promise<WalkInConfigResponseDto> {
     const [face, entryPlate, exitPlate] = await Promise.all([
       this.repository.findCameraByType(CameraType.FACE),
@@ -148,24 +110,9 @@ export class WalkInFlowService implements OnApplicationBootstrap {
       faceCamera: toCameraDto(face),
       entryPlateCamera: toCameraDto(entryPlate),
       exitPlateCamera: toCameraDto(exitPlate),
-      detection: this.getDetection(),
       activeDirections: [...this.runs.keys()],
     };
   }
-
-  private publishDetectionConfig(): void {
-    const detection = this.getDetection();
-    this.mqttService.publish(
-      VEHICLE_CHECKIN_MQTT_TOPICS.WALKIN_DETECTION_CONFIG,
-      detection,
-      { retain: true },
-    );
-    this.gateMonitorGateway.broadcastWalkInDetection(detection);
-  }
-
-  // ============================================================
-  // Bắt đầu / huỷ lượt
-  // ============================================================
 
   /** Chạy nền - tiến trình + kết quả đi qua WebSocket, response chỉ trả runId để web lọc sự kiện. */
   start(direction: WalkInDirection, trigger: WalkInTrigger): { runId: string } {
@@ -222,29 +169,17 @@ export class WalkInFlowService implements OnApplicationBootstrap {
     await this.runs.get(direction)?.done;
   }
 
-  /** MQTT vehicle-detected từ devkit: chỉ chạy khi công tắc đang bật và cổng đang rảnh. */
-  handleVehicleDetected(direction: WalkInDirection): void {
-    if (!this.detectionEnabled) {
-      this.logger.log(
-        `[WALK-IN] Bo qua vehicle-detected cong ${direction}: nhan dien sieu am dang tat`,
-      );
-      return;
-    }
-    if (this.runs.has(direction)) {
-      return; // xe đang làm thủ tục vẫn đứng dưới cảm biến - không mở lượt mới
-    }
-    this.start(direction, 'SENSOR');
+  /** Nút nhấn ở cổng: cổng đang chạy lượt thì bỏ qua lần bấm. */
+  handleButtonPressed(direction: WalkInDirection): void {
+    if (this.runs.has(direction)) return;
+    this.start(direction, 'BUTTON');
   }
-
-  // ============================================================
-  // Thực thi
-  // ============================================================
 
   private async execute(run: WalkInRun): Promise<void> {
     const label = run.direction === 'entry' ? 'check-in' : 'check-out';
     run.flow.log(
       'info',
-      `Bắt đầu ${label} khách vãng lai (${run.trigger === 'WEB' ? 'nút trên web' : 'cảm biến siêu âm'})`,
+      `Bắt đầu ${label} khách vãng lai (${run.trigger === 'WEB' ? 'nút trên web' : 'nút nhấn ở cổng'})`,
     );
     try {
       const result =
