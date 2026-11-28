@@ -15,7 +15,6 @@ export const envValidationSchema = Joi.object({
   // Postgres local/docker cu.
   POSTGRES_SSL: Joi.boolean().truthy('true').falsy('false').default(false),
 
-  MONGO_URI: Joi.string().uri().required(),
 
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().port().default(6379),

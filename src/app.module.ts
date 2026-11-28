@@ -5,7 +5,6 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { envValidationSchema } from './config/env.validation';
 import { PostgresModule } from './database/postgres.module';
-import { MongoModule } from './database/mongo.module';
 import { RedisModule } from './database/redis.module';
 import { MqttModule } from './mqtt/mqtt.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -34,7 +33,6 @@ import { ParkingMonitorModule } from './modules/parking-monitor/parking-monitor.
     // chỉ cần khai provider có @Cron() là được (xem NotificationCleanupCron).
     ScheduleModule.forRoot(),
     PostgresModule,
-    MongoModule,
     RedisModule,
     MqttModule,
     AuthModule,
