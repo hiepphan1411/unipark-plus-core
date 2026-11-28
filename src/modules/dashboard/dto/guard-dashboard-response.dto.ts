@@ -22,8 +22,8 @@ export class GuardKpisDto {
   })
   pendingReviews!: number;
 
-  @ApiProperty({ example: 2, description: 'Khách đã đăng ký, chưa vào bãi' })
-  guestsWaiting!: number;
+  @ApiProperty({ example: 2, description: 'Xe khách vãng lai đang gửi trong bãi.' })
+  walkInsParked!: number;
 }
 
 export class HourlyTrafficDto {
