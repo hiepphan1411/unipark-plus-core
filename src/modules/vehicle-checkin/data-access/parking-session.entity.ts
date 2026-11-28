@@ -109,6 +109,9 @@ export class ParkingSession {
   @Column({ name: 'overnight_penalty', type: 'int', nullable: true })
   overnightPenalty?: number | null;
 
+  @Column({ name: 'reputation_discount', type: 'int', nullable: true })
+  reputationDiscount?: number | null;
+
   @Column({ name: 'entry_confirmed_at', type: 'timestamptz', nullable: true })
   entryConfirmedAt?: Date | null;
 

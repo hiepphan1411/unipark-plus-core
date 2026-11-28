@@ -1,3 +1,4 @@
+import { ReputationService } from '../src/modules/reputation/feature/reputation.service';
 import {
   INestApplication,
   NotFoundException,
@@ -132,6 +133,9 @@ describePostgres('Package deletion (isolated PostgreSQL + HTTP)', () => {
       parameters,
       {} as VehicleCheckinService,
       {} as NotificationService,
+      {
+        getBenefits: async () => ({ packageDiscountPercent: 0 }),
+      } as unknown as ReputationService,
     );
     const module = await Test.createTestingModule({
       controllers: [AdminPackagesController],

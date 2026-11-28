@@ -59,7 +59,7 @@ export class AdminReportRepository {
       `SELECT event_type::text AS type, COUNT(*)::int AS count, COALESCE(SUM(points_before - points_after), 0)::int AS points
          FROM reputation_events
         WHERE (occurred_at AT TIME ZONE '${TZ}')::date BETWEEN $1::date AND $2::date
-          AND event_type::text IN ('VIOLATION_MINOR', 'VIOLATION_MODERATE', 'VIOLATION_SEVERE', 'FRAUD_SUSPECTED')
+          AND event_type::text IN ('VIOLATION_MINOR', 'VIOLATION_MODERATE', 'VIOLATION_SEVERE', 'FRAUD_SUSPECTED', 'OVERNIGHT_STAY')
         GROUP BY event_type ORDER BY count DESC`,
       [from, to],
     );

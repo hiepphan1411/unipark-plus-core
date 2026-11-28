@@ -1,3 +1,4 @@
+import { ReputationService } from '../src/modules/reputation/feature/reputation.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -140,6 +141,9 @@ describePostgres(
         parameters,
         checkin,
         {} as NotificationService,
+        {
+        getBenefits: async () => ({ packageDiscountPercent: 0 }),
+      } as unknown as ReputationService,
       );
       finance = new AdminFinanceRepository(db);
       dashboard = new DashboardRepository(db);

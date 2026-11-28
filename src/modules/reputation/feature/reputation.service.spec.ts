@@ -375,7 +375,7 @@ describe('ReputationService', () => {
       [70, ReputationStatusLabel.TOT],
       [50, ReputationStatusLabel.CAN_CAI_THIEN],
       [49, ReputationStatusLabel.CANH_BAO],
-      [0, ReputationStatusLabel.CANH_BAO],
+      [0, ReputationStatusLabel.HAN_CHE],
     ])('điểm %i → nhãn %s', async (points, label) => {
       lookupRepository.findUserById.mockResolvedValue(
         Object.assign(new User(), { id: 1, reputationPoint: points }),
@@ -429,11 +429,7 @@ describe('ReputationService', () => {
       });
       parameters.readPolicy.mockResolvedValue({
         ...defaults(),
-        penaltyRules: defaults().penaltyRules.map((r) =>
-          r.eventType === ReputationEventType.VIOLATION_MINOR
-            ? { ...r, points: -9 }
-            : r,
-        ),
+        minorPenalty: -9,
       });
       await service.ghiNhanSuKien({
         userId: 1,
@@ -450,10 +446,10 @@ describe('ReputationService', () => {
       });
       parameters.readPolicy.mockResolvedValue({
         ...defaults(),
-        penaltyRules: defaults().penaltyRules.map((r) => ({
-          ...r,
-          points: -50,
-        })),
+        minorPenalty: -50,
+        moderatePenalty: -50,
+        severePenalty: -50,
+        fraudPenalty: -50,
       });
       await service.ghiNhanSuKien({
         userId: 1,
@@ -468,6 +464,7 @@ describe('ReputationService', () => {
       parameters.readPolicy.mockResolvedValue({
         ...defaults(),
         cleanCheckinPoints: 2,
+        maxPoints: 200,
       });
       await service.ghiNhanSuKien({
         userId: 1,

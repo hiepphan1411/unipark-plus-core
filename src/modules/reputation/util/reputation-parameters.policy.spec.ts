@@ -3,6 +3,7 @@ import { DataSource, Repository } from 'typeorm';
 import {
   REPUTATION_POLICY,
   reputationLevels,
+  resolveBenefits,
 } from './reputation-parameters.policy';
 import { parseRuntimePolicy } from '../../system/util/runtime-parameter.policy';
 import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
@@ -12,36 +13,23 @@ import { SystemParameterDataType } from '../../system/dto/system-parameters.dto'
 import { AdminUserRepository } from '../../admin/data-access/admin-user.repository';
 import { User } from '../../auth/data-access/user.entity';
 import { toReputationStatusLabel } from './reputation.mapper';
-import { ReputationStatusLabel } from './reputation.constants';
+import { ReputationStatusLabel, ReputationTier } from './reputation.constants';
 
 describe('Reputation parameter validation and consumers', () => {
   const defaults = () => parseRuntimePolicy(REPUTATION_POLICY, new Map());
-  it('preserves the four historical penalties and clean-checkin reward', () => {
+  it('keeps the historical penalties and clean-checkin reward as defaults', () => {
     const policy = defaults();
-    expect(policy.penaltyRules.map((r) => r.points)).toEqual([
-      -3, -7, -15, -20,
-    ]);
+    expect([
+      policy.minorPenalty,
+      policy.moderatePenalty,
+      policy.severePenalty,
+      policy.fraudPenalty,
+      policy.overnightPenalty,
+    ]).toEqual([-3, -7, -15, -20, -3]);
     expect(policy.cleanCheckinPoints).toBe(1);
   });
-  const invalid = [
-    {},
-    [],
-    [{ eventType: 'VIOLATION_MINOR', points: -3 }],
-    'not-json',
-    [
-      ...defaults().penaltyRules.slice(0, 3),
-      { eventType: 'COMPLAINT_ACCEPTED', points: -1 },
-    ],
-    defaults().penaltyRules.map((r, i) => (i === 0 ? { ...r, points: 1 } : r)),
-    defaults().penaltyRules.map((r, i) =>
-      i === 0 ? { ...r, points: -1.5 } : r,
-    ),
-    defaults().penaltyRules.map((r, i) =>
-      i === 0 ? { ...r, eventType: 'VIOLATION_MODERATE' } : r,
-    ),
-  ];
-  it.each(invalid.map(value => [value]))(
-    'rejects invalid/incomplete/duplicate or positive penalty JSON %#',
+  it.each(['1', '-1.5', 'abc', '-2000'])(
+    'rejects invalid penalty value %s',
     async (value) => {
       const save = jest.fn();
       const service = new SystemParametersService(
@@ -55,15 +43,34 @@ describe('Reputation parameter validation and consumers', () => {
       await expect(
         service.create(
           {
-            tag: 'REPUTATION_PENALTY_RULES',
-            value: typeof value === 'string' ? value : JSON.stringify(value),
-            dataType: SystemParameterDataType.STRING,
-            isMulti: true,
+            tag: 'REPUTATION_PENALTY_MINOR',
+            value,
+            dataType: SystemParameterDataType.NUMBER,
+            isMulti: false,
           },
           1,
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(save).not.toHaveBeenCalled();
+    },
+  );
+  it.each([
+    [95, ReputationTier.EXCELLENT, 20, 10, 50000],
+    [75, ReputationTier.GOOD, 10, 5, 30000],
+    [55, ReputationTier.IMPROVEMENT, 0, 0, 20000],
+    [35, ReputationTier.WARNING, 0, 0, 0],
+    [10, ReputationTier.RESTRICTED, 0, 0, 0],
+  ])(
+    'resolves default benefits at %i points',
+    (points, tier, fee, pkg, debt) => {
+      const benefits = resolveBenefits(points, defaults());
+      expect(benefits).toMatchObject({
+        tier,
+        feeDiscountPercent: fee,
+        packageDiscountPercent: pkg,
+        debtLimit: debt,
+        requiresGuardApproval: tier === ReputationTier.RESTRICTED,
+      });
     },
   );
   it('rejects thresholds that are equal or out of order', () => {
@@ -87,6 +94,7 @@ describe('Reputation parameter validation and consumers', () => {
     [79, ReputationStatusLabel.CAN_CAI_THIEN],
     [60, ReputationStatusLabel.CAN_CAI_THIEN],
     [59, ReputationStatusLabel.CANH_BAO],
+    [29, ReputationStatusLabel.HAN_CHE],
   ])('uses new inclusive label boundaries at %i', (points, label) => {
     const levels = reputationLevels({
       ...defaults(),

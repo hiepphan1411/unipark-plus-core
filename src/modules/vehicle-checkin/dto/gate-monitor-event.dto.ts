@@ -23,7 +23,8 @@ export type GateEntryAttemptOutcome =
   | 'AI_LOW_CONFIDENCE'
   | 'PLATE_MISMATCH'
   // Chủ thẻ đang có 1 xe khác chưa ra khỏi bãi - từ chối, màn giám sát bật popup cảnh báo.
-  | 'ALREADY_PARKED';
+  | 'ALREADY_PARKED'
+  | 'LOW_REPUTATION';
 
 export interface GateEntryAttemptPayload {
   cardUid: string | null;
@@ -66,7 +67,8 @@ export interface GateExitAttemptSessionInfo {
     isOvernight: boolean;
     total: number;
   };
-  // Điểm uy tín bị trừ khi gửi qua đêm (null = không trừ)
+  reputationDiscount?: number;
+  // Điểm uy tín thay đổi sau lượt ra: âm khi qua đêm, dương khi lượt sạch, null khi không đổi
   reputationPenalty?: {
     points: number;
     pointsBefore: number;
@@ -79,7 +81,8 @@ export type GateExitAttemptOutcome =
   | 'MATCHED'
   | 'AI_LOW_CONFIDENCE'
   | 'PLATE_MISMATCH'
-  | 'SESSION_NOT_FOUND';
+  | 'SESSION_NOT_FOUND'
+  | 'LOW_REPUTATION';
 
 export interface GateExitAttemptPayload {
   cardUid: string | null;

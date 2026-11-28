@@ -780,6 +780,7 @@ export class VehicleCheckinService {
       paymentMethod,
       coveredByPackage: outcome.coveredByPackage,
       charge: outcome.charge,
+      reputationDiscount: outcome.reputationDiscount ?? 0,
       qrCode,
       referenceCode,
     };
@@ -875,14 +876,27 @@ export class VehicleCheckinService {
         : 'Không có gói tháng - tính phí lượt',
       coveredByPackage ? 'success' : 'info',
     );
+    const benefits = await this.reputationService.getBenefits(session.userId);
+    const reputationDiscount = coveredByPackage
+      ? 0
+      : Math.round((charge.baseFee * benefits.feeDiscountPercent) / 100);
+    if (reputationDiscount > 0) {
+      trace?.(
+        'PACKAGE',
+        `Hạng uy tín ${benefits.label}: giảm ${benefits.feeDiscountPercent}% phí lượt (-${formatVnd(reputationDiscount)})`,
+        'success',
+      );
+    }
     const fee =
-      (coveredByPackage ? 0 : charge.baseFee) + charge.overnightPenalty;
+      (coveredByPackage ? 0 : charge.baseFee - reputationDiscount) +
+      charge.overnightPenalty;
     if (fee === 0) {
       trace?.('PAYMENT', 'Không phải trả gì', 'success');
       return {
         fee: 0,
         charge,
         coveredByPackage,
+        reputationDiscount,
         paymentMethod: CheckoutPaymentMethod.ACTIVE_PACKAGE,
         closeNow: true,
       };
@@ -900,6 +914,7 @@ export class VehicleCheckinService {
         fee,
         charge,
         coveredByPackage,
+        reputationDiscount,
         paymentMethod: CheckoutPaymentMethod.WALLET_DEDUCTED,
         transactionId: transaction.id,
         closeNow: true,
@@ -908,8 +923,30 @@ export class VehicleCheckinService {
       if (!(error instanceof InsufficientBalanceException)) {
         throw error;
       }
-      // Vi khong du: khac voi khach vang lai, khach da dang ky da dinh danh duoc nen KHONG
-      // giu xe lai - dong phien ngay, chi ghi no de xem lai sau (chua tu dong thu hoi).
+      const outstanding = await this.paymentService.getOutstandingParkingDebt(
+        session.userId,
+      );
+      if (outstanding + fee > benefits.debtLimit) {
+        const referenceCode = generateReferenceCode();
+        const { qrDataUrl, emvPayload } =
+          await this.paymentService.generateParkingFeeQr(fee, referenceCode);
+        trace?.(
+          'PAYMENT',
+          `Ví không đủ, hạng ${benefits.label} chỉ được nợ ${formatVnd(benefits.debtLimit)} (đang nợ ${formatVnd(outstanding)}) - thu qua QR`,
+          'warn',
+        );
+        return {
+          fee,
+          charge,
+          coveredByPackage,
+          reputationDiscount,
+          paymentMethod: CheckoutPaymentMethod.SEPAY_PENDING,
+          referenceCode,
+          qrCode: qrDataUrl,
+          qrPayload: emvPayload,
+          closeNow: false,
+        };
+      }
       const transaction = await this.paymentService.recordUnpaidParkingFee(
         session.userId,
         fee,
@@ -921,6 +958,7 @@ export class VehicleCheckinService {
         fee,
         charge,
         coveredByPackage,
+        reputationDiscount,
         paymentMethod: CheckoutPaymentMethod.WALLET_DEBT,
         transactionId: transaction.id,
         closeNow: true,
@@ -1013,6 +1051,7 @@ export class VehicleCheckinService {
     session.exitTime = exitTime;
     session.feeToBePaid = result.fee;
     session.overnightPenalty = result.charge.overnightPenalty || null;
+    session.reputationDiscount = result.reputationDiscount || null;
     session.checkoutPaymentMethod = result.paymentMethod;
     session.paymentTransactionId = result.transactionId ?? null;
     session.durationMinutes = this.calculateDurationMinutes(
@@ -1042,9 +1081,9 @@ export class VehicleCheckinService {
       this.publishExitPaymentDisplay(saved, result);
     }
 
-    const reputationPenalty = await this.penalizeOvernight(
+    const reputationPenalty = await this.updateReputationAfterCheckout(
       saved,
-      result.charge,
+      result,
       trace,
     );
 
@@ -1059,32 +1098,37 @@ export class VehicleCheckinService {
     return { ...result, saved, reputationPenalty };
   }
 
-  /** Qua đêm = vi phạm mức 1. Lỗi ghi điểm không được làm hỏng lượt ra đã trừ tiền xong. */
-  private async penalizeOvernight(
+  /** Qua đêm thì trừ điểm, lượt sạch thì cộng. Lỗi ghi điểm không được làm hỏng lượt ra đã trừ tiền. */
+  private async updateReputationAfterCheckout(
     session: ParkingSession,
-    charge: ParkingCharge,
+    result: CheckoutFeeResult,
     trace?: FlowTrace,
   ): Promise<ReputationPenalty | null> {
-    if (
-      !charge.isOvernight ||
-      !session.userId ||
-      session.status !== CheckinStatus.CHECKED_OUT
-    ) {
-      trace?.('REPUTATION', 'Không trừ điểm uy tín');
+    if (!session.userId || session.status !== CheckinStatus.CHECKED_OUT) {
+      trace?.('REPUTATION', 'Không đổi điểm uy tín');
       return null;
     }
     try {
-      const event = await this.reputationService.ghiNhanSuKien({
-        userId: session.userId,
-        loaiSuKien: ReputationEventType.VIOLATION_MINOR,
-        ghiChu:
-          `Gửi xe qua đêm: vào ${formatDateTime(session.entryTime)}, ` +
-          `ra ${formatDateTime(session.exitTime ?? new Date())}`,
-      });
+      const event = result.charge.isOvernight
+        ? await this.reputationService.ghiNhanSuKien({
+            userId: session.userId,
+            loaiSuKien: ReputationEventType.OVERNIGHT_STAY,
+            ghiChu:
+              `Gửi xe qua đêm: vào ${formatDateTime(session.entryTime)}, ` +
+              `ra ${formatDateTime(session.exitTime ?? new Date())}`,
+          })
+        : result.paymentMethod === CheckoutPaymentMethod.WALLET_DEBT
+          ? null
+          : await this.reputationService.awardCleanCheckout(session.userId);
+      if (!event) {
+        trace?.('REPUTATION', 'Không đổi điểm uy tín');
+        return null;
+      }
+      const delta = event.pointsAfter - event.pointsBefore;
       trace?.(
         'REPUTATION',
-        `Trừ ${Math.abs(event.impactPoints)} điểm uy tín (${event.pointsBefore} → ${event.pointsAfter})`,
-        'warn',
+        `${delta >= 0 ? 'Cộng' : 'Trừ'} ${Math.abs(delta)} điểm uy tín (${event.pointsBefore} → ${event.pointsAfter})`,
+        delta >= 0 ? 'success' : 'warn',
       );
       return {
         points: event.impactPoints,
@@ -1093,7 +1137,7 @@ export class VehicleCheckinService {
       };
     } catch (error) {
       this.logger.error(
-        `Trừ điểm qua đêm thất bại session=${session.id}: ${(error as Error).message}`,
+        `Ghi điểm uy tín thất bại session=${session.id}: ${(error as Error).message}`,
       );
       trace?.('REPUTATION', 'Ghi điểm uy tín thất bại', 'error');
       return null;
@@ -1327,6 +1371,16 @@ export class VehicleCheckinService {
     return result.outcome;
   }
 
+  private async isRestricted(run: FlowRun, userId: number): Promise<boolean> {
+    const benefits = await this.reputationService.getBenefits(userId);
+    if (!benefits.requiresGuardApproval) return false;
+    run.fail(
+      'CARD',
+      `Chủ thẻ ở hạng uy tín ${benefits.label} - bảo vệ kiểm tra rồi xác nhận ở tab Thủ công`,
+    );
+    return true;
+  }
+
   /** Phần chung của lượt VÀO sau khi đã biết thẻ - thẻ RFID thật hoặc thẻ ảo của điện thoại. */
   private async runEntryForCard(
     run: FlowRun,
@@ -1334,6 +1388,18 @@ export class VehicleCheckinService {
     cardOwner: GateMonitorCardOwner | null,
   ): Promise<GateRunResult> {
     const { cardUid } = card;
+    if (await this.isRestricted(run, card.userId)) {
+      this.gateMonitorGateway.broadcastEntryAttempt({
+        cardUid,
+        outcome: 'LOW_REPUTATION',
+        attemptCount: 0,
+        detectedPlate: null,
+        entryImage: null,
+        requiresEmergency: false,
+        cardOwner,
+      });
+      return { outcome: PhoneTapOutcome.LOW_REPUTATION };
+    }
     run.step(
       'SESSION',
       'running',
@@ -1451,6 +1517,18 @@ export class VehicleCheckinService {
     card: RfidCard,
     cardOwner: GateMonitorCardOwner | null,
   ): Promise<GateRunResult> {
+    if (await this.isRestricted(run, card.userId)) {
+      this.gateMonitorGateway.broadcastExitAttempt({
+        cardUid: card.cardUid,
+        outcome: 'LOW_REPUTATION',
+        attemptCount: 0,
+        detectedPlate: null,
+        exitImage: null,
+        requiresEmergency: false,
+        cardOwner,
+      });
+      return { outcome: PhoneTapOutcome.LOW_REPUTATION };
+    }
     run.step('SESSION', 'running', 'Tìm phiên đang gửi của thẻ');
     const session = await this.findExitSession(card);
     if (!session) {
@@ -2454,17 +2532,22 @@ export class VehicleCheckinService {
       return null;
     }
     // Tạm tính theo đúng luật checkout (resolveCheckoutFee): gói miễn phí lượt, phạt qua đêm vẫn thu
-    const coveredByPackage = await this.paymentService.hasActivePackage(userId);
-    const charge = await this.pricingService.calculateCharge(
-      session.entryTime,
-      new Date(),
-    );
+    const [coveredByPackage, charge, benefits] = await Promise.all([
+      this.paymentService.hasActivePackage(userId),
+      this.pricingService.calculateCharge(session.entryTime, new Date()),
+      this.reputationService.getBenefits(userId),
+    ]);
+    const reputationDiscount = coveredByPackage
+      ? 0
+      : Math.round((charge.baseFee * benefits.feeDiscountPercent) / 100);
     const estimatedFee =
-      (coveredByPackage ? 0 : charge.baseFee) + charge.overnightPenalty;
+      (coveredByPackage ? 0 : charge.baseFee - reputationDiscount) +
+      charge.overnightPenalty;
     return {
       ...toParkingSessionResponseDto(session),
       estimatedFee,
       coveredByPackage,
+      reputationDiscount,
     };
   }
 
@@ -2497,6 +2580,7 @@ interface CheckoutFeeResult {
   fee: number;
   charge: ParkingCharge;
   coveredByPackage: boolean;
+  reputationDiscount?: number;
   paymentMethod: CheckoutPaymentMethod;
   referenceCode?: string;
   qrCode?: string;
@@ -2535,6 +2619,7 @@ function toExitSessionInfo(
     referenceCode: outcome.referenceCode,
     coveredByPackage: outcome.coveredByPackage,
     charge: outcome.charge,
+    reputationDiscount: outcome.reputationDiscount ?? 0,
     reputationPenalty: outcome.reputationPenalty,
   };
 }
