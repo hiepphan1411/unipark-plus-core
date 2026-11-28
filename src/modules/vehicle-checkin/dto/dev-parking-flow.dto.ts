@@ -11,10 +11,6 @@ import {
 } from 'class-validator';
 import type { FlowTraceLevel, ParkingFlowStep } from '../util/flow-trace';
 
-// ============================================================
-// Trang "Test luồng gửi xe" của web (chỉ ADMIN, bị chặn ở production).
-// ============================================================
-
 export class DevCheckinDto {
   @ApiProperty({ example: 42, description: 'Tài khoản test gửi xe.' })
   @Type(() => Number)

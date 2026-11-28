@@ -37,10 +37,10 @@ describe('SystemSettingsService', () => {
   });
 
   it('cập nhật hợp lệ: làm tròn, lưu và ghi nhật ký', async () => {
-    await service.update({ 'parking.guestFee': 7000.4 }, 1);
+    await service.update({ 'parking.totalSlots': 600.4 }, 1);
 
     expect(repository.upsertMany).toHaveBeenCalledWith(
-      [{ key: 'parking.guestFee', value: 7000 }],
+      [{ key: 'parking.totalSlots', value: 600 }],
       1,
     );
     expect(systemService.record).toHaveBeenCalled();

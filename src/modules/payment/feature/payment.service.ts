@@ -538,10 +538,6 @@ export class PaymentService {
     return active;
   }
 
-  // ============================================================
-  // Hoàn tiền gói vào ví. Chính sách đọc từ system_parameters (cache 30s).
-  // ============================================================
-
   async checkPackageRefundEligibility(
     userId: number,
     userPackageId: number,

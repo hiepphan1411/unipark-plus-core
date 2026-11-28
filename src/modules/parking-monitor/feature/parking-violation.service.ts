@@ -45,7 +45,6 @@ export class ParkingViolationService {
     private readonly lifecycle: ViolationLifecycleService,
   ) {}
 
-  // ------------------------------------------------------------------ bảo vệ / admin
 
   async list(query: ViolationQueryDto): Promise<ParkingViolationListDto> {
     const [rows, total] = await this.violations.list({
@@ -128,7 +127,6 @@ export class ParkingViolationService {
     };
   }
 
-  // ------------------------------------------------------------------ SV/GV
 
   async listMine(
     userId: number,

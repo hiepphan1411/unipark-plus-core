@@ -11,7 +11,6 @@ import { ParkingMonitorErrorMessage } from '../util/parking-monitor.constants';
 
 export type CaptureSize = 'svga' | 'uxga';
 
-// --- Hợp đồng với AI service (snake_case như các endpoint /plate, /face sẵn có) ---
 
 export interface AiCellConfig {
   index: number;

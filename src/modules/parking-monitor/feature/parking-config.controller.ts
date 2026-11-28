@@ -40,7 +40,6 @@ import type { AiZoneConfig } from './surveillance-clients.service';
 export class ParkingConfigController {
   constructor(private readonly service: ParkingConfigService) {}
 
-  // ------------------------------------------------------------------ nhà xe
 
   @Get('areas')
   @ApiOperation({
@@ -90,7 +89,6 @@ export class ParkingConfigController {
     return this.service.removeArea(id);
   }
 
-  // ------------------------------------------------------------------ vùng giám sát
 
   @Get('zones')
   @ApiOperation({

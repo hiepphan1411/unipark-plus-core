@@ -85,10 +85,6 @@ export class ReputationService {
     return { status: 'ok', module: REPUTATION_MODULE_NAME };
   }
 
-  // ---------------------------------------------------------------------------
-  // API nội bộ - VehicleCheckinModule, webhook AI gọi
-  // ---------------------------------------------------------------------------
-
   // Ghi 1 sự kiện trong transaction riêng rồi mới báo cho user (không chặn transaction)
   async ghiNhanSuKien(params: GhiNhanSuKienParams): Promise<ReputationEvent> {
     const event = await this.runInTransaction((manager) =>
@@ -222,10 +218,6 @@ export class ReputationService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Webhook AI Service
-  // ---------------------------------------------------------------------------
-
   async handleViolationWebhook(
     dto: ViolationWebhookDto,
   ): Promise<{ eventId: string; complaintId: string }> {
@@ -304,10 +296,6 @@ export class ReputationService {
     return ownerId;
   }
 
-  // ---------------------------------------------------------------------------
-  // SV/GV
-  // ---------------------------------------------------------------------------
-
   async getMySummary(userId: number): Promise<ReputationSummaryResponseDto> {
     const user = await this.lookupRepository.findUserById(userId);
     if (!user) {
@@ -364,10 +352,6 @@ export class ReputationService {
       },
     };
   }
-
-  // ---------------------------------------------------------------------------
-  // Admin - chỉ đọc
-  // ---------------------------------------------------------------------------
 
   async listAllEvents(
     query: ListReputationEventsQueryDto,

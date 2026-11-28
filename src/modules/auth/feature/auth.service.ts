@@ -308,11 +308,6 @@ export class AuthService {
     await this.emailService.sendPasswordChangedConfirmation(user.email);
   }
 
-  // ============================================================
-  // Luồng quên mật khẩu trên mobile
-  // tìm tài khoản -> chọn tài khoản -> nhận OTP -> đổi mật khẩu -> đăng nhập luôn
-  // ============================================================
-
   /**
    * Tìm tài khoản theo email và trả về danh sách thẻ chọn tài khoản.
    *
@@ -406,11 +401,6 @@ export class AuthService {
       ...tokens,
     };
   }
-
-  // ============================================================
-  // Luồng đăng ký nhiều bước trên mobile
-  // thông tin cá nhân -> OTP email -> đặt mật khẩu (-> khai xe, mua gói ở client)
-  // ============================================================
 
   /**
    * Bước 1: lưu hồ sơ ở trạng thái chưa xác thực và gửi OTP tạo tài khoản.

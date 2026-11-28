@@ -60,10 +60,6 @@ export class RfidCardIssuanceService {
     private readonly parameters: SystemParametersService,
   ) {}
 
-  // ---------------------------------------------------------------------------
-  // Đợt đăng ký
-  // ---------------------------------------------------------------------------
-
   async listBatches(
     query: AdminPageQueryDto,
   ): Promise<Paginated<AdminRfidCardBatchDto>> {
@@ -169,10 +165,6 @@ export class RfidCardIssuanceService {
     void this.audit(actor, `xoá đợt đăng ký thẻ RFID "${batch.name}"`);
     return { status: 'deleted' };
   }
-
-  // ---------------------------------------------------------------------------
-  // Yêu cầu cấp thẻ
-  // ---------------------------------------------------------------------------
 
   async listRequests(
     query: ListRfidCardRequestsQueryDto,

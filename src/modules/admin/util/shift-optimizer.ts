@@ -1,15 +1,5 @@
 import { MINUTES_PER_DAY } from './shift-time.util';
 
-// ============================================================
-// Bộ tối ưu xếp ca tự động - bài toán Nurse Rostering (NP-khó), không vét cạn được ở quy mô thật.
-// Dựng lời giải khả thi bằng tham lam rồi cải thiện bằng Simulated Annealing, cùng seed cho cùng
-// kết quả để tái lập được khi đối chiếu.
-//
-// Ràng buộc cứng không bao giờ bị vi phạm trong lúc tìm kiếm: trùng giờ, nghỉ tối thiểu giữa hai
-// ca, trần giờ mỗi tuần, số ngày làm liên tiếp, ngày nghỉ đăng ký. Ca không ai nhận được thì để
-// trống và phạt nặng, nhờ vậy thiếu người vẫn ra lịch phủ được nhiều nhất thay vì báo vô nghiệm.
-// ============================================================
-
 export interface RosterShift {
   day: number;
   start: number;

@@ -102,16 +102,6 @@ export enum WalkInDenyCode {
   SYSTEM_ERROR = 'SYSTEM_ERROR',
 }
 
-// ============================================================
-// Điện thoại Android làm thẻ ở đầu đọc RFID (xem feature/phone-tap.service.ts)
-//
-// Điện thoại phát UID ngẫu nhiên mỗi lần chạm nên KHÔNG nhận diện người bằng UID. App giả lập
-// một thẻ ISO 14443-4 (HCE) có ứng dụng riêng PHONE_HCE_AID: khách bấm "Bắt đầu chạm" thì app
-// xin một MÃ LƯỢT CHẠM dùng một lần, đầu đọc MFRC522 hỏi ứng dụng đó và nhận lại mã, rồi gửi lên
-// cùng topic RFID. BE đổi mã ra tài khoản; ứng dụng của tài khoản được đại diện bằng "thẻ ảo"
-// PHONE-<userId> để đi đúng luồng camera + AI + đối chiếu biển số của thẻ RFID.
-// ============================================================
-
 /**
  * Mã ứng dụng UniPark+ trên điện thoại (ISO 7816 AID): F0 (dải mã riêng) + "UNIPARK".
  * Phải khớp firmware (HCE_SELECT_UNIPARK) và aid-filter của app (modules/unipark-hce).

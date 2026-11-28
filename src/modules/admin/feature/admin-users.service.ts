@@ -1,3 +1,4 @@
+import { REPUTATION_POLICY } from '../../reputation/util/reputation-parameters.policy';
 import {
   BadRequestException,
   ConflictException,
@@ -41,9 +42,8 @@ export class AdminUsersService {
   ) {}
 
   async list(query: ListUsersQueryDto): Promise<Paginated<AdminUserItemDto>> {
-    const threshold = await this.settingsService.getNumber(
-      'reputation.warningThreshold',
-    );
+    const threshold = (await this.parameters.readPolicy(REPUTATION_POLICY))
+      .improvementThreshold;
     const [users, total] = await this.repository.findPage(
       query,
       query.page,
@@ -66,9 +66,8 @@ export class AdminUsersService {
 
   async detail(id: number): Promise<AdminUserDetailDto> {
     const user = await this.requireUser(id);
-    const threshold = await this.settingsService.getNumber(
-      'reputation.warningThreshold',
-    );
+    const threshold = (await this.parameters.readPolicy(REPUTATION_POLICY))
+      .improvementThreshold;
     const extras = await this.repository.detailExtras(id);
     return {
       ...toAdminUserItem(user, threshold),

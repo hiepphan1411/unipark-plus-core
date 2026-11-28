@@ -366,10 +366,6 @@ export class PaymentController {
     );
   }
 
-  // ============================================================
-  // Hoàn tiền gói dịch vụ
-  // ============================================================
-
   @ApiBearerAuth('access-token')
   @Get('packages/:userPackageId/refund-eligibility')
   @ApiOperation({
