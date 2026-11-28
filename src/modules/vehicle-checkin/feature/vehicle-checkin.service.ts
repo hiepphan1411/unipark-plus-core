@@ -166,10 +166,6 @@ export class VehicleCheckinService {
     return { status: 'ok', module: VEHICLE_CHECKIN_MODULE_NAME };
   }
 
-  // ============================================================
-  // Phương tiện của chủ xe (app mobile: bước 3 đăng ký & màn "Xe của tôi")
-  // ============================================================
-
   listMyVehicles(userId: number): Promise<VehicleResponseDto[]> {
     return this.vehicleCheckinRepository
       .findVehiclesByUserId(userId)

@@ -105,7 +105,6 @@ export class ViolationLifecycleService {
     private readonly gateway: ParkingMonitorGateway,
   ) {}
 
-  // ------------------------------------------------------------------ đồng bộ track ↔ DB
 
   /**
    * Trước mỗi lần cập nhật tracker: lấy trạng thái thật của các vi phạm đang gắn với track
@@ -158,7 +157,6 @@ export class ViolationLifecycleService {
     }
   }
 
-  // ------------------------------------------------------------------ xác nhận vi phạm
 
   private async onConfirmed(track: Track, ctx: ZoneRunContext): Promise<void> {
     const { zone, rules } = ctx;
@@ -255,7 +253,6 @@ export class ViolationLifecycleService {
     return null;
   }
 
-  // ------------------------------------------------------------------ tự khắc phục / rời đi
 
   private async onCompliant(track: Track, ctx: ZoneRunContext): Promise<void> {
     if (!track.violationId) return;
@@ -299,7 +296,6 @@ export class ViolationLifecycleService {
     this.gateway.emitViolation(toViolationDto(v));
   }
 
-  // ------------------------------------------------------------------ hết ân hạn
 
   async finalizeDue(ctx: ZoneRunContext): Promise<void> {
     const open = await this.violations.findOpenByZone(ctx.zone.id);
@@ -418,7 +414,6 @@ export class ViolationLifecycleService {
     v.resolvedAt = new Date();
   }
 
-  // ------------------------------------------------------------------ việc định kỳ
 
   async housekeeping(now: Date): Promise<void> {
     // Lấy rộng rồi lọc theo ngưỡng nhắc của từng vùng (mỗi vùng cấu hình khác nhau)
@@ -461,7 +456,6 @@ export class ViolationLifecycleService {
     }
   }
 
-  // ------------------------------------------------------------------ bảo vệ duyệt
 
   async review(
     id: string,
@@ -555,7 +549,6 @@ export class ViolationLifecycleService {
     v.userId = dto.userId;
   }
 
-  // ------------------------------------------------------------------ thông báo
 
   private async notifyWarning(
     v: ParkingViolation,

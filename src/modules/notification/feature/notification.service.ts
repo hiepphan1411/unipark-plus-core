@@ -58,10 +58,6 @@ export class NotificationService {
     return { status: 'ok', module: NOTIFICATION_MODULE_NAME };
   }
 
-  // ---------------------------------------------------------------------------
-  // API nội bộ - module nghiệp vụ khác import NotificationModule rồi gọi trực tiếp
-  // ---------------------------------------------------------------------------
-
   /**
    * Gửi thông báo cho 1 user qua cả 3 kênh: lưu DB (in-app), push FCM, phát WebSocket.
    *
@@ -121,10 +117,6 @@ export class NotificationService {
     return userIds.length;
   }
 
-  // ---------------------------------------------------------------------------
-  // FCM token
-  // ---------------------------------------------------------------------------
-
   /**
    * Đăng ký/cập nhật FCM token của thiết bị đang đăng nhập: token cũ của chính user thì chỉ
    * chạm lastUsedAt (tránh tạo trùng), token đang thuộc user khác thì chuyển chủ (cùng thiết bị
@@ -182,10 +174,6 @@ export class NotificationService {
     return removed;
   }
 
-  // ---------------------------------------------------------------------------
-  // Thông báo in-app
-  // ---------------------------------------------------------------------------
-
   async listForUser(
     userId: number,
     query: ListNotificationsQueryDto,
@@ -237,10 +225,6 @@ export class NotificationService {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Dọn thông báo cũ (CronJob gọi)
-  // ---------------------------------------------------------------------------
-
   get retentionDays(): number {
     return (
       this.configService.get<number>('NOTIFICATION_RETENTION_DAYS') ??
@@ -254,8 +238,6 @@ export class NotificationService {
     );
     return this.notificationRepository.deleteCreatedBefore(threshold);
   }
-
-  // ---------------------------------------------------------------------------
 
   private async persistAndBroadcast(
     params: SendNotificationParams,

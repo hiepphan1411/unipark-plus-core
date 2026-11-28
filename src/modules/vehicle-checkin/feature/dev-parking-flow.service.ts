@@ -29,11 +29,6 @@ function aiFailureHint(detected: boolean): string {
 /** Lỗi nghiệp vụ dừng luồng - khác lỗi hệ thống, message được hiện nguyên cho dev đọc. */
 class FlowStopped extends Error {}
 
-// ============================================================
-// Trang "Test luồng gửi xe" (web, chỉ ADMIN). Chạy ĐÚNG logic của cổng thật - nhận diện AI,
-// VehicleCheckinService.openSession/closeSession (tính phí, gói, ví, phạt qua đêm, uy tín,
-// thông báo) - chỉ khác là cho chọn giờ vào/ra giả lập và báo lại từng bước.
-// ============================================================
 @Injectable()
 export class DevParkingFlowService {
   private readonly logger = new Logger(DevParkingFlowService.name);

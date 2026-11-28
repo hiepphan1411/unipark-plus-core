@@ -89,7 +89,6 @@ export class GateMonitorGateway
     }
   }
 
-  // ===== Khách vãng lai (màn "Khách vãng lai" dùng chung namespace với giám sát cổng) =====
   broadcastWalkInFlowEvent(payload: WalkInFlowEventPayload): void {
     for (const socket of this.sockets) {
       socket.emit('walkin:flow-event', payload);

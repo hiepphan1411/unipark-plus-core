@@ -40,7 +40,6 @@ import { ParkingViolationService } from './parking-violation.service';
 export class ParkingMonitorController {
   constructor(private readonly service: ParkingViolationService) {}
 
-  // ------------------------------------------------------------------ bảo vệ / admin
 
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @Get('matrix')
@@ -122,7 +121,6 @@ export class ParkingMonitorController {
     return this.service.stats(query);
   }
 
-  // ------------------------------------------------------------------ SV/GV
 
   @Roles(UserRole.STUDENT, UserRole.LECTURER)
   @Get('me/violations/open')

@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule as PricingConfigModule } from '../config/config.module';
+import { BusinessConfigController } from './feature/business-config/business-config.controller';
+import { BusinessConfigService } from './feature/business-config/business-config.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SystemController } from './feature/system/system.controller';
 import { SystemService } from './feature/system/system.service';
@@ -20,11 +23,13 @@ import { SystemSettingRepository } from './data-access/system-setting.repository
       SystemSetting,
       SystemParameterEntity,
     ]),
+    PricingConfigModule,
   ],
   controllers: [
     SystemController,
     SystemSettingsController,
     SystemParametersController,
+    BusinessConfigController,
   ],
   providers: [
     SystemService,
@@ -33,6 +38,7 @@ import { SystemSettingRepository } from './data-access/system-setting.repository
     SystemSettingRepository,
     SystemParametersService,
     SystemParameterRepository,
+    BusinessConfigService,
   ],
   exports: [SystemService, SystemSettingsService, SystemParametersService],
 })
