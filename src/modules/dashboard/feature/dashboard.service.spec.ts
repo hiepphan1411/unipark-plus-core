@@ -64,7 +64,7 @@ describe('DashboardService', () => {
         entriesToday: 12,
         exitsToday: 8,
         pendingReviews: 2,
-        guestsWaiting: 1,
+        walkInsParked: 1,
       }),
       hourlyTrafficToday: jest.fn().mockResolvedValue([]),
       recentSessions: jest.fn().mockResolvedValue([]),
@@ -121,14 +121,15 @@ describe('DashboardService', () => {
     expect(() => service.resolveRange(query(q))).toThrow(BadRequestException);
   });
 
-  it('chia điểm uy tín theo đúng ngưỡng nhãn 90/70/50', async () => {
+  it('chia điểm uy tín theo đúng ngưỡng nhãn 90/70/50/30', async () => {
     const result = await service.getAdminStats(query({ days: 7 }));
 
     expect(result.reputationDistribution).toEqual([
       { label: 'Xuất sắc', min: 90, count: 4 },
       { label: 'Tốt', min: 70, count: 2 },
       { label: 'Cần cải thiện', min: 50, count: 1 },
-      { label: 'Cảnh báo', min: 0, count: 6 },
+      { label: 'Cảnh báo', min: 30, count: 4 },
+      { label: 'Hạn chế', min: 0, count: 2 },
     ]);
   });
 
@@ -155,10 +156,10 @@ describe('DashboardService', () => {
     );
     const response = await service.getAdminStats(query({ days: 7 }));
     expect(response.reputationDistribution.map((b) => b.min)).toEqual([
-      95, 80, 60, 0,
+      95, 80, 60, 30, 0,
     ]);
     expect(response.reputationDistribution.map((b) => b.count)).toEqual([
-      3, 1, 2, 7,
+      3, 1, 2, 5, 2,
     ]);
   });
 
