@@ -24,10 +24,6 @@ import { DevSimulateTransferDto } from '../dto/dev-simulate-transfer.dto';
 import { TransactionResponseDto } from '../dto/transaction-response.dto';
 import { PaymentService } from './payment.service';
 
-// ============================================================
-// Trang "Test nạp tiền" của web (chỉ ADMIN, chặn production): tạo yêu cầu nạp + QR cho 1 tài
-// khoản bất kỳ, giả lập SePay báo có. Realtime đi qua /ws/wallet (lệnh wallet:watch).
-// ============================================================
 @ApiTags('Dev / Test nạp tiền')
 @ApiBearerAuth('access-token')
 @Roles(UserRole.ADMIN)

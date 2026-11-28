@@ -623,9 +623,6 @@ describe('AuthService', () => {
       ).rejects.toThrow(NotFoundException);
     });
   });
-  // ============================================================
-  // Luồng quên mật khẩu và đăng ký nhiều bước của mobile
-  // ============================================================
 
   describe('lookupAccounts', () => {
     it('returns an empty list without leaking anything for an unknown email', async () => {

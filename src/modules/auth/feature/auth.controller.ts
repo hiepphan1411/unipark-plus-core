@@ -307,10 +307,6 @@ export class AuthController {
     return { message: 'Đặt lại mật khẩu thành công.' };
   }
 
-  // ============================================================
-  // Luồng quên mật khẩu của mobile (3 bước, có màn chọn tài khoản)
-  // ============================================================
-
   @Public()
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
@@ -333,10 +329,6 @@ export class AuthController {
   lookupAccounts(@Body() dto: AccountLookupDto) {
     return this.authService.lookupAccounts(dto.email);
   }
-
-  // ============================================================
-  // Bảo vệ gán thẻ RFID thủ công (chưa có mạch quét RFID riêng cho chức năng này)
-  // ============================================================
 
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @ApiBearerAuth('access-token')
@@ -406,10 +398,6 @@ export class AuthController {
     this.setAuthCookies(res, result);
     return result;
   }
-
-  // ============================================================
-  // Luồng đăng ký nhiều bước của mobile
-  // ============================================================
 
   @Public()
   @UseGuards(ThrottlerGuard)

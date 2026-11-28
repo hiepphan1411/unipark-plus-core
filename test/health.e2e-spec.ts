@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { getConnectionToken } from '@nestjs/mongoose';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -13,7 +12,6 @@ interface HealthResponseBody {
   status: string;
   info: {
     postgres: { status: string };
-    mongo: { status: string };
     redis: { status: string };
     mqtt: { status: string };
   };
@@ -33,10 +31,6 @@ describe('Health (e2e)', () => {
             isInitialized: true,
             query: jest.fn().mockResolvedValue([{ result: 1 }]),
           },
-        },
-        {
-          provide: getConnectionToken(),
-          useValue: { readyState: 1 },
         },
         {
           provide: REDIS_CLIENT,
@@ -65,7 +59,6 @@ describe('Health (e2e)', () => {
         const body = res.body as HealthResponseBody;
         expect(body.status).toBe('ok');
         expect(body.info.postgres.status).toBe('up');
-        expect(body.info.mongo.status).toBe('up');
         expect(body.info.redis.status).toBe('up');
         expect(body.info.mqtt.status).toBe('up');
       });

@@ -18,6 +18,16 @@ tar -xzf "$BUNDLE" -C "$APP_DIR"
 rm -f "$BUNDLE"
 chmod 600 .env firebase-service-account.json 2>/dev/null || true
 
+# Mật khẩu Postgres/Redis tự host chỉ nằm trên máy (setup-data-services.sh sinh ra), không lưu trên GitHub
+LOCAL_ENV=/etc/unipark/local.env
+if [ -r "$LOCAL_ENV" ]; then
+  KEYS=$(cut -d= -f1 "$LOCAL_ENV" | grep -v '^\s*$' | paste -sd'|')
+  grep -vE "^($KEYS)=" .env > .env.tmp || true
+  cat "$LOCAL_ENV" >> .env.tmp
+  mv .env.tmp .env
+  chmod 600 .env
+fi
+
 echo "=== Cài dependencies ==="
 # Chỉ npm ci khi package-lock đổi - tiết kiệm vài phút và RAM trên instance nhỏ
 if [ ! -d node_modules ] || ! cmp -s package-lock.json .deployed-package-lock.json; then

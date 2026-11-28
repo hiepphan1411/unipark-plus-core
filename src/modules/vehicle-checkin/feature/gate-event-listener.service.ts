@@ -52,14 +52,13 @@ export class GateEventListenerService implements OnModuleInit {
       'entry',
     );
 
-    // Khách vãng lai: devkit thấy xe đứng trước cổng mà không ai quẹt thẻ
     this.mqttService.subscribe(
-      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_VEHICLE_DETECTED,
-      () => this.walkInFlowService.handleVehicleDetected('entry'),
+      VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_WALKIN_BUTTON,
+      () => this.walkInFlowService.handleButtonPressed('entry'),
     );
     this.mqttService.subscribe(
-      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_VEHICLE_DETECTED,
-      () => this.walkInFlowService.handleVehicleDetected('exit'),
+      VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_WALKIN_BUTTON,
+      () => this.walkInFlowService.handleButtonPressed('exit'),
     );
     this.subscribeBarrierStatus(
       VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_STATUS,

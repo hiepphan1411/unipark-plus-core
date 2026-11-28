@@ -65,10 +65,6 @@ export class ComplaintService {
     private readonly reputationGateway: ReputationGateway,
   ) {}
 
-  // ---------------------------------------------------------------------------
-  // SV/GV
-  // ---------------------------------------------------------------------------
-
   async createComplaint(
     userId: number,
     dto: TaoKhieuNaiDto,
@@ -118,10 +114,6 @@ export class ComplaintService {
       limit: query.limit,
     };
   }
-
-  // ---------------------------------------------------------------------------
-  // Bảo vệ/Admin
-  // ---------------------------------------------------------------------------
 
   async listComplaints(
     query: ListComplaintsQueryDto,

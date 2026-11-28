@@ -24,7 +24,6 @@ import {
 } from '../util/parking-monitor.constants';
 import { MonitorRulesDto } from './monitor-rules.dto';
 
-// ----------------------------------------------------------------- nhà xe
 
 export class CreateParkingAreaDto {
   @ApiProperty({ example: 'NX-A' })
@@ -74,7 +73,6 @@ export class ParkingAreaResponseDto {
   @ApiProperty() createdAt!: Date;
 }
 
-// ----------------------------------------------------------------- vùng giám sát
 
 export class ZoneGridDto {
   @ApiProperty({ example: 2, minimum: 1, maximum: MAX_GRID_ROWS })

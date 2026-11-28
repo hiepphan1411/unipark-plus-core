@@ -17,7 +17,6 @@ import {
 } from '../dto/gate-monitor-event.dto';
 import { ParkingSlotStatusDto } from '../dto/parking-slot.dto';
 import type {
-  WalkInDetectionDto,
   WalkInFlowEventPayload,
   WalkInResultPayload,
 } from '../dto/walk-in.dto';
@@ -90,7 +89,6 @@ export class GateMonitorGateway
     }
   }
 
-  // ===== Khách vãng lai (màn "Khách vãng lai" dùng chung namespace với giám sát cổng) =====
   broadcastWalkInFlowEvent(payload: WalkInFlowEventPayload): void {
     for (const socket of this.sockets) {
       socket.emit('walkin:flow-event', payload);
@@ -100,12 +98,6 @@ export class GateMonitorGateway
   broadcastWalkInResult(payload: WalkInResultPayload): void {
     for (const socket of this.sockets) {
       socket.emit('walkin:result', payload);
-    }
-  }
-
-  broadcastWalkInDetection(payload: WalkInDetectionDto): void {
-    for (const socket of this.sockets) {
-      socket.emit('walkin:detection', payload);
     }
   }
 

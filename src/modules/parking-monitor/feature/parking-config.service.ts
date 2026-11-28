@@ -75,7 +75,6 @@ export class ParkingConfigService {
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  // ------------------------------------------------------------------ nhà xe
 
   async listAreas(): Promise<ParkingAreaResponseDto[]> {
     const [areas, counts] = await Promise.all([
@@ -135,7 +134,6 @@ export class ParkingConfigService {
     return { status: 'deleted' };
   }
 
-  // ------------------------------------------------------------------ vùng giám sát
 
   async listZones(areaId?: string): Promise<MonitorZoneResponseDto[]> {
     return (await this.repository.findZones(areaId)).map(toZoneDto);
@@ -254,7 +252,6 @@ export class ParkingConfigService {
     return { status: 'deleted' };
   }
 
-  // ------------------------------------------------------------------ hiệu chỉnh
 
   /** Chụp ảnh hiện tại và vẽ thử khung + lưới theo cấu hình đang chỉnh (chưa lưu nếu save=false). */
   async calibrate(
@@ -373,7 +370,6 @@ export class ParkingConfigService {
     );
   }
 
-  // ------------------------------------------------------------------ tiện ích
 
   private async captureOf(zone: MonitorZone): Promise<Buffer> {
     if (!zone.camera?.ipCamera) {

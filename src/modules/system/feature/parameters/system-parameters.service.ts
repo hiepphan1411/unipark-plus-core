@@ -163,6 +163,77 @@ export class SystemParametersService {
     }
   }
 
+  async readValues(): Promise<Map<string, string>> {
+    return new Map(await this.loadValues());
+  }
+
+  /** Ghi nhiều tham số một lần: kiểm tra cả chính sách trước, tag chưa có thì tạo mới. */
+  async setValues(
+    entries: {
+      tag: string;
+      value: string;
+      dataType: SystemParameterDataType;
+      module: string;
+      description: string;
+    }[],
+    actorId: number,
+  ): Promise<void> {
+    if (entries.length === 0) return;
+    const rows = await this.repository.findAll({});
+    const byTag = new Map(rows.map((row) => [row.tag, row]));
+    const proposed = new Map(rows.map((row) => [row.tag, row.value]));
+    for (const entry of entries) proposed.set(entry.tag, entry.value);
+
+    const policies = new Set(
+      entries
+        .map((entry) => registeredPolicy(entry.tag))
+        .filter((policy) => policy !== undefined),
+    );
+    try {
+      for (const policy of policies) parseRuntimePolicy(policy, proposed);
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+
+    const now = new Date();
+    for (const entry of entries) {
+      const stored = byTag.get(entry.tag);
+      const parameter = stored
+        ? Object.assign(new SystemParameterEntity(), stored, {
+            value: entry.value,
+            updatedBy: actorId,
+            updatedAt: now,
+          })
+        : Object.assign(new SystemParameterEntity(), {
+            tag: entry.tag,
+            value: entry.value,
+            defaultValue: entry.value,
+            description: entry.description,
+            module: entry.module,
+            dataType: entry.dataType,
+            isMulti: false,
+            isVisible: true,
+            isConfigWeb: true,
+            sortOrder: 0,
+            isDeleted: false,
+            createdBy: actorId,
+            createdAt: now,
+            updatedBy: null,
+            updatedAt: null,
+            deletedAt: null,
+            deletedBy: null,
+          });
+      await this.repository.save(parameter);
+    }
+    this.valueCache = null;
+    await this.record(
+      actorId,
+      `updated parameters ${entries.map((entry) => entry.tag).join(', ')}`,
+    );
+  }
+
   async list(filter: SystemParameterFilter): Promise<SystemParameterDto[]> {
     const rows = await this.repository.findAll(filter);
     return rows.map((row) => this.toDto(row));

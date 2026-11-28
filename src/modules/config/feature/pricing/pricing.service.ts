@@ -84,6 +84,25 @@ export class PricingService {
     return this.pricingRuleRepo.save(rule);
   }
 
+  async getPrimaryRule(): Promise<PricingRuleEntity | null> {
+    const [rule] = await this.pricingRuleRepo.find({
+      order: { id: 'ASC' },
+      take: 1,
+    });
+    return rule ?? null;
+  }
+
+  async updatePrimaryRule(data: {
+    basePrice?: number;
+    overnightPenalty?: number;
+  }): Promise<PricingRuleEntity> {
+    const rule =
+      (await this.getPrimaryRule()) ??
+      this.pricingRuleRepo.create({ vehicleType: 'motorcycle' });
+    Object.assign(rule, data);
+    return this.pricingRuleRepo.save(rule);
+  }
+
   /**
    * Phí 1 lượt = phí phẳng basePrice; xe còn trong bãi lúc 0h thì cộng thêm overnightPenalty.
    * Luôn lấy DÒNG ĐẦU TIÊN của bảng giá (AI chưa phân loại được loại xe thật - giới hạn tạm

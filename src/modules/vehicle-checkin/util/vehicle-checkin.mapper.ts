@@ -40,6 +40,7 @@ export function toParkingSessionResponseDto(
     paymentTransactionId: session.paymentTransactionId ?? null,
     durationMinutes: getDurationMinutes(session),
     overnightPenalty: session.overnightPenalty ?? null,
+    reputationDiscount: session.reputationDiscount ?? null,
   };
 }
 

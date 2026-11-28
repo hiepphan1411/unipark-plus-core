@@ -70,6 +70,7 @@ import { QrCodeService } from './qr-code.service';
 import { WalletGateway } from './wallet.gateway';
 import { NotificationService } from '../../notification/feature/notification.service';
 import { NotificationType } from '../../notification/util/notification.constants';
+import { ReputationService } from '../../reputation/feature/reputation.service';
 
 /** Kết quả 1 lần tự gia hạn - cron dựa vào đây để báo cho user. */
 export type AutoRenewResult =
@@ -83,6 +84,13 @@ export type AutoRenewResult =
   | { status: 'PACKAGE_UNAVAILABLE' };
 
 const REFERENCE_CODE_GENERATION_MAX_ATTEMPTS = 5;
+
+function applyPercentDiscount(price: string, percent: number): Decimal {
+  return new Decimal(price)
+    .mul(100 - percent)
+    .div(100)
+    .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+}
 
 @Injectable()
 export class PaymentService {
@@ -105,6 +113,7 @@ export class PaymentService {
     @Inject(forwardRef(() => VehicleCheckinService))
     private readonly vehicleCheckinService: VehicleCheckinService,
     private readonly notificationService: NotificationService,
+    private readonly reputationService: ReputationService,
   ) {}
 
   ping(): { status: string; module: string } {
@@ -430,7 +439,7 @@ export class PaymentService {
       return {
         status: 'RENEWED',
         packageName: servicePackage.name,
-        price: servicePackage.price,
+        price: userPackage.pricePaid ?? servicePackage.price,
         expiresAt: userPackage.expiresAt,
       };
     } catch (error) {
@@ -457,9 +466,10 @@ export class PaymentService {
     servicePackage: ServicePackage,
   ): Promise<{ transaction: Transaction; userPackage: UserPackage }> {
     let created: UserPackage | undefined;
+    const price = await this.packagePriceFor(userId, servicePackage.price);
     const { wallet, transaction } = await this.debitWallet(
       userId,
-      new Decimal(servicePackage.price),
+      price,
       TransactionType.PACKAGE_PURCHASE,
       async (manager, purchaseTransaction) => {
         const now = new Date();
@@ -527,10 +537,6 @@ export class PaymentService {
     }
     return active;
   }
-
-  // ============================================================
-  // Hoàn tiền gói vào ví. Chính sách đọc từ system_parameters (cache 30s).
-  // ============================================================
 
   async checkPackageRefundEligibility(
     userId: number,
@@ -770,6 +776,18 @@ export class PaymentService {
     return toTransactionResponseDto(transaction);
   }
 
+  async getOutstandingParkingDebt(userId: number): Promise<number> {
+    const row = await this.dataSource
+      .getRepository(Transaction)
+      .createQueryBuilder('t')
+      .select('COALESCE(SUM(t.amount), 0)', 'total')
+      .where('t.userId = :userId', { userId })
+      .andWhere('t.type = :type', { type: TransactionType.PARKING_FEE })
+      .andWhere('t.status = :status', { status: TransactionStatus.PENDING })
+      .getRawOne<{ total: string }>();
+    return Number(row?.total ?? 0);
+  }
+
   async payParkingFeeDebt(
     userId: number,
     transactionId: number,
@@ -885,11 +903,28 @@ export class PaymentService {
   /** Danh mục gói dịch vụ đang mở bán - dùng ở bước mời mua gói khi đăng ký và màn Ví. */
   async listActivePackages(
     role?: string,
+    userId?: number,
   ): Promise<ServicePackageResponseDto[]> {
-    const packages = await this.servicePackageRepository.findAllActive();
+    const [packages, benefits] = await Promise.all([
+      this.servicePackageRepository.findAllActive(),
+      userId ? this.reputationService.getBenefits(userId) : null,
+    ]);
+    const discountPercent = benefits?.packageDiscountPercent ?? 0;
     return packages
       .filter((p) => isPackageForRole(p.targetRole, role))
-      .map(toServicePackageResponseDto);
+      .map((p) => ({
+        ...toServicePackageResponseDto(p),
+        discountPercent,
+        finalPrice: applyPercentDiscount(p.price, discountPercent).toFixed(2),
+      }));
+  }
+
+  private async packagePriceFor(
+    userId: number,
+    listPrice: string,
+  ): Promise<Decimal> {
+    const benefits = await this.reputationService.getBenefits(userId);
+    return applyPercentDiscount(listPrice, benefits.packageDiscountPercent);
   }
 
   /**

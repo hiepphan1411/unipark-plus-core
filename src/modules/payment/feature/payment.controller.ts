@@ -76,7 +76,7 @@ export class PaymentController {
   })
   @ApiUnauthorizedResponse({ description: 'Chưa đăng nhập.' })
   listPackages(@CurrentUser() user: RequestUser) {
-    return this.paymentService.listActivePackages(user.role);
+    return this.paymentService.listActivePackages(user.role, user.userId);
   }
 
   @ApiBearerAuth('access-token')
@@ -365,10 +365,6 @@ export class PaymentController {
       dto.referenceCode,
     );
   }
-
-  // ============================================================
-  // Hoàn tiền gói dịch vụ
-  // ============================================================
 
   @ApiBearerAuth('access-token')
   @Get('packages/:userPackageId/refund-eligibility')

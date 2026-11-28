@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, EntityManager, In, IsNull, Repository } from 'typeorm';
+import {
+  Between,
+  EntityManager,
+  FindOptionsWhere,
+  In,
+  IsNull,
+  Repository,
+} from 'typeorm';
 import { Vehicle } from './vehicle.entity';
 import { ParkingSession } from './parking-session.entity';
 import { RfidCard } from './rfid-card.entity';
@@ -40,34 +47,55 @@ export class VehicleCheckinRepository {
     sepayTransactionId: string,
     sepayRawPayload: Record<string, unknown>,
   ): Promise<ParkingSession | null> {
+    return this.settleGuestSession(
+      { paymentReferenceCode: referenceCode },
+      (session) =>
+        new Decimal(session.feeCharged!).equals(transferAmount)
+          ? {
+              method: PaymentMethod.BANK_TRANSFER,
+              referenceCode,
+              sepayTransactionId,
+              sepayRawPayload,
+            }
+          : null,
+    );
+  }
+
+  confirmGuestCashPayment(sessionId: string): Promise<ParkingSession | null> {
+    return this.settleGuestSession({ id: sessionId }, () => ({
+      method: PaymentMethod.CASH,
+    }));
+  }
+
+  private settleGuestSession(
+    where: FindOptionsWhere<ParkingSession>,
+    payment: (session: ParkingSession) => Partial<Transaction> | null,
+  ): Promise<ParkingSession | null> {
     return this.parkingSessionRepository.manager.transaction(
       async (manager) => {
         const session = await manager.findOne(ParkingSession, {
-          where: { paymentReferenceCode: referenceCode },
+          where,
           lock: { mode: 'pessimistic_write' },
         });
         if (
           !session ||
           session.status !== CheckinStatus.AWAITING_PAYMENT ||
-          session.userId != null ||
           session.paymentTransactionId != null ||
-          session.feeCharged == null ||
-          !new Decimal(session.feeCharged).equals(transferAmount)
+          session.feeCharged == null
         )
           return null;
+        const details = payment(session);
+        if (!details) return null;
 
         const transaction = await manager.save(
           Transaction,
           manager.create(Transaction, {
             walletId: null,
-            userId: null,
+            userId: session.userId ?? null,
             amount: new Decimal(session.feeCharged).toFixed(2),
             type: TransactionType.PARKING_FEE,
             status: TransactionStatus.SUCCESS,
-            method: PaymentMethod.BANK_TRANSFER,
-            referenceCode,
-            sepayTransactionId,
-            sepayRawPayload,
+            ...details,
           }),
         );
         session.paymentTransactionId = transaction.id;
@@ -75,6 +103,26 @@ export class VehicleCheckinRepository {
         return manager.save(ParkingSession, session);
       },
     );
+  }
+
+  async findLastGuestPaymentMethod(
+    normalizedPlate: string,
+  ): Promise<PaymentMethod | null> {
+    const row = await this.parkingSessionRepository
+      .createQueryBuilder('session')
+      .innerJoin(Transaction, 'tx', 'tx.id = session.paymentTransactionId')
+      .select('tx.method', 'method')
+      .where('session.userId IS NULL')
+      .andWhere('session.status = :status', {
+        status: CheckinStatus.CHECKED_OUT,
+      })
+      .andWhere('UPPER(TRIM(session.entryPlate)) = :normalizedPlate', {
+        normalizedPlate,
+      })
+      .orderBy('session.exitTime', 'DESC')
+      .limit(1)
+      .getRawOne<{ method: PaymentMethod | null }>();
+    return row?.method ?? null;
   }
 
   findVehicleByPlate(plate: string): Promise<Vehicle | null> {

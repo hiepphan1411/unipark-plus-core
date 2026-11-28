@@ -109,10 +109,12 @@ export class ParkingSession {
   @Column({ name: 'overnight_penalty', type: 'int', nullable: true })
   overnightPenalty?: number | null;
 
+  @Column({ name: 'reputation_discount', type: 'int', nullable: true })
+  reputationDiscount?: number | null;
+
   @Column({ name: 'entry_confirmed_at', type: 'timestamptz', nullable: true })
   entryConfirmedAt?: Date | null;
 
-  // ===== Khách vãng lai: khuôn mặt làm "vé" thay thẻ RFID =====
   // Ảnh minh chứng (khung hình gốc có khoanh mặt, data URI) lúc vào / lúc ra
   @Column({ name: 'entry_face_image', type: 'text', nullable: true })
   entryFaceImage?: string | null;
