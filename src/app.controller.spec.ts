@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { getConnectionToken } from '@nestjs/mongoose';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -20,10 +19,6 @@ describe('AppController', () => {
             isInitialized: true,
             query: jest.fn().mockResolvedValue([{ result: 1 }]),
           },
-        },
-        {
-          provide: getConnectionToken(),
-          useValue: { readyState: 1 },
         },
         {
           provide: REDIS_CLIENT,
@@ -51,7 +46,6 @@ describe('AppController', () => {
 
       expect(result.status).toBe('ok');
       expect(result.info.postgres.status).toBe('up');
-      expect(result.info.mongo.status).toBe('up');
       expect(result.info.redis.status).toBe('up');
       expect(result.info.mqtt.status).toBe('up');
     });

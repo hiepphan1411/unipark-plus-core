@@ -1,7 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { InjectConnection } from '@nestjs/mongoose';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { Connection, ConnectionStates } from 'mongoose';
 import { DataSource } from 'typeorm';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from './database/redis.module';
@@ -13,7 +11,6 @@ export interface HealthStatus {
   status: 'ok' | 'error';
   info: {
     postgres: { status: ComponentStatus };
-    mongo: { status: ComponentStatus };
     redis: { status: ComponentStatus };
     mqtt: { status: ComponentStatus };
   };
@@ -23,7 +20,6 @@ export interface HealthStatus {
 export class AppService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    @InjectConnection() private readonly mongoConnection: Connection,
     @Inject(REDIS_CLIENT) private readonly redisClient: Redis,
     private readonly mqttService: MqttService,
   ) {}
@@ -33,21 +29,19 @@ export class AppService {
   }
 
   async getHealth(): Promise<HealthStatus> {
-    const [postgresUp, mongoUp, redisUp] = await Promise.all([
+    const [postgresUp, redisUp] = await Promise.all([
       this.isPostgresUp(),
-      Promise.resolve(this.isMongoUp()),
       this.isRedisUp(),
     ]);
     const mqttUp = this.mqttService.isConnected();
 
     const info: HealthStatus['info'] = {
       postgres: { status: postgresUp ? 'up' : 'down' },
-      mongo: { status: mongoUp ? 'up' : 'down' },
       redis: { status: redisUp ? 'up' : 'down' },
       mqtt: { status: mqttUp ? 'up' : 'down' },
     };
 
-    const allUp = postgresUp && mongoUp && redisUp && mqttUp;
+    const allUp = postgresUp && redisUp && mqttUp;
 
     return { status: allUp ? 'ok' : 'error', info };
   }
@@ -62,10 +56,6 @@ export class AppService {
     } catch {
       return false;
     }
-  }
-
-  private isMongoUp(): boolean {
-    return this.mongoConnection.readyState === ConnectionStates.connected;
   }
 
   private async isRedisUp(): Promise<boolean> {

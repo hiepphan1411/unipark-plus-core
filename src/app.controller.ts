@@ -24,7 +24,7 @@ export class AppController {
   @ApiOperation({
     summary: 'Kiểm tra trạng thái kết nối hạ tầng',
     description:
-      'Trả về trạng thái kết nối tới Postgres, MongoDB, Redis, và MQTT broker — dùng cho healthcheck (Docker/Nginx).',
+      'Trả về trạng thái kết nối tới Postgres, Redis và MQTT broker — dùng cho healthcheck (Docker/Nginx).',
   })
   @ApiOkResponse({
     description: 'Trạng thái kết nối của toàn bộ hạ tầng.',
