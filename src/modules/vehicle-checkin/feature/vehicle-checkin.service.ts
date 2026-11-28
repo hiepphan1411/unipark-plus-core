@@ -57,6 +57,10 @@ import {
 } from '../util/vehicle-checkin.mapper';
 import { GateResponseDto } from '../dto/gate-response.dto';
 import {
+  GuestCashPaymentResponseDto,
+  GuestPaymentHintDto,
+} from '../dto/walk-in.dto';
+import {
   CardCheckinDto,
   CardCheckinResponseDto,
 } from '../dto/card-checkin.dto';
@@ -1096,12 +1100,6 @@ export class VehicleCheckinService {
     }
   }
 
-  /**
-   * Gọi từ PaymentService.handleSepayWebhook khi 1 khoản chuyển khoản khớp
-   * paymentReferenceCode của 1 ParkingSession đang AWAITING_PAYMENT (khách vãng lai quét QR
-   * checkout). Trả false nếu không tìm thấy phiên khớp/số tiền không đúng - PaymentService sẽ
-   * log warn như trường hợp không nhận diện được giao dịch.
-   */
   async confirmSepayPayment(
     referenceCode: string,
     transferAmount: number,
@@ -1114,16 +1112,47 @@ export class VehicleCheckinService {
       payload as unknown as Record<string, unknown>,
     );
     if (!saved) return false;
+    this.releaseGuestExit(saved);
+    return true;
+  }
 
-    // The transaction and session have committed. A failed side effect must not
-    // turn a completed payment into an HTTP failure or block the other effects.
+  async confirmCashPayment(
+    sessionId: string,
+    actorId: number,
+  ): Promise<GuestCashPaymentResponseDto> {
+    const saved =
+      await this.vehicleCheckinRepository.confirmGuestCashPayment(sessionId);
+    if (!saved) {
+      throw new ConflictException(
+        VehicleCheckinErrorMessage.GUEST_SESSION_NOT_AWAITING_PAYMENT,
+      );
+    }
+    this.logger.log(
+      `Bảo vệ #${actorId} xác nhận thu tiền mặt phiên #${saved.id}`,
+    );
+    this.releaseGuestExit(saved);
+    return {
+      sessionId: saved.id,
+      amount: Number(saved.feeCharged ?? 0),
+      referenceCode: saved.paymentReferenceCode ?? null,
+    };
+  }
+
+  async findLastGuestPaymentMethod(
+    plate: string,
+  ): Promise<GuestPaymentHintDto> {
+    const method =
+      await this.vehicleCheckinRepository.findLastGuestPaymentMethod(
+        normalizePlate(plate),
+      );
+    return { method };
+  }
+
+  private releaseGuestExit(saved: ParkingSession): void {
     void this.parkingSlotService
       .publish()
       .catch((error: unknown) =>
-        this.logger.warn(
-          'Không cập nhật được chỗ trống sau thanh toán SePay',
-          error,
-        ),
+        this.logger.warn('Không cập nhật được chỗ trống sau thanh toán', error),
       );
     const effects = [
       () =>
@@ -1131,12 +1160,13 @@ export class VehicleCheckinService {
           sessionId: saved.id,
           plate: saved.exitPlate ?? saved.entryPlate,
           cardUid: saved.cardUid ?? undefined,
+          // Super Mini v1 chỉ tắt mã QR khi thấy nguồn này, dùng chung cho cả tiền mặt
           source: 'SEPAY_CONFIRMED',
         }),
       () =>
         this.gateMonitorGateway.broadcastCheckoutPaymentConfirmed({
           sessionId: saved.id,
-          referenceCode,
+          referenceCode: saved.paymentReferenceCode ?? '',
           exitPlate: saved.exitPlate ?? saved.entryPlate,
         }),
     ];
@@ -1144,13 +1174,9 @@ export class VehicleCheckinService {
       try {
         effect();
       } catch (error) {
-        this.logger.warn('Không phát được sự kiện sau thanh toán SePay', error);
+        this.logger.warn('Không phát được sự kiện sau thanh toán', error);
       }
     }
-    this.logger.warn(
-      `[SEPAY CHECKOUT] Da xac nhan thanh toan session ${saved.id}, referenceCode=${referenceCode}`,
-    );
-    return true;
   }
 
   /**

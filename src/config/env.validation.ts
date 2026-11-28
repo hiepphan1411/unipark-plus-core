@@ -55,9 +55,6 @@ export const envValidationSchema = Joi.object({
   EXIT_CAMERA_CAPTURE_URL: Joi.string().uri().allow('').optional(),
   FACE_CAMERA_CAPTURE_URL: Joi.string().uri().allow('').optional(),
   FACE_CAMERA_STREAM_URL: Joi.string().uri().allow('').optional(),
-  // HC-SR04 dưới ngưỡng này (cm) liên tục WALKIN_DETECT_DWELL_MS mà không quẹt thẻ = khách vãng lai
-  WALKIN_DETECT_DISTANCE_CM: Joi.number().min(2).max(400).default(12),
-  WALKIN_DETECT_DWELL_MS: Joi.number().min(500).default(3000),
   // Thời gian tối đa chờ chụp/xác minh được khuôn mặt, và nhịp giữa 2 lần chụp
   WALKIN_FACE_TIMEOUT_MS: Joi.number().min(5000).default(30000),
   WALKIN_FACE_INTERVAL_MS: Joi.number().min(0).default(700),

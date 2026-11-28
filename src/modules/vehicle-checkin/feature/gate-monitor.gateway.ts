@@ -17,7 +17,6 @@ import {
 } from '../dto/gate-monitor-event.dto';
 import { ParkingSlotStatusDto } from '../dto/parking-slot.dto';
 import type {
-  WalkInDetectionDto,
   WalkInFlowEventPayload,
   WalkInResultPayload,
 } from '../dto/walk-in.dto';
@@ -100,12 +99,6 @@ export class GateMonitorGateway
   broadcastWalkInResult(payload: WalkInResultPayload): void {
     for (const socket of this.sockets) {
       socket.emit('walkin:result', payload);
-    }
-  }
-
-  broadcastWalkInDetection(payload: WalkInDetectionDto): void {
-    for (const socket of this.sockets) {
-      socket.emit('walkin:detection', payload);
     }
   }
 

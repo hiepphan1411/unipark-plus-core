@@ -86,7 +86,6 @@ describe('WalkInFlowService', () => {
       GateMonitorGateway,
       | 'broadcastWalkInFlowEvent'
       | 'broadcastWalkInResult'
-      | 'broadcastWalkInDetection'
     >
   >;
   let mqtt: jest.Mocked<Pick<MqttService, 'publish'>>;
@@ -139,7 +138,6 @@ describe('WalkInFlowService', () => {
     gateway = {
       broadcastWalkInFlowEvent: jest.fn(),
       broadcastWalkInResult: jest.fn(),
-      broadcastWalkInDetection: jest.fn(),
     };
     mqtt = { publish: jest.fn() };
     env = {
@@ -222,7 +220,7 @@ describe('WalkInFlowService', () => {
         return faceOk();
       });
 
-      service.start('entry', 'SENSOR');
+      service.start('entry', 'BUTTON');
       await service.whenIdle('entry');
 
       expect(checkin.openSession).not.toHaveBeenCalled();
@@ -355,25 +353,10 @@ describe('WalkInFlowService', () => {
     });
   });
 
-  describe('nhận diện siêu âm', () => {
-    it('mặc định tắt: bỏ qua vehicle-detected', () => {
-      service.handleVehicleDetected('entry');
-      expect(cameraCapture.capturePhoto).not.toHaveBeenCalled();
-      expect(service.getDetection()).toMatchObject({ enabled: false });
-    });
-
-    it('bật lên: publish retained cho devkit và chạy lượt khi có xe', async () => {
-      service.setDetection(true);
-
-      expect(mqtt.publish).toHaveBeenCalledWith(
-        'unipark/gate/walkin-detection',
-        expect.objectContaining({ enabled: true }),
-        { retain: true },
-      );
-
-      service.handleVehicleDetected('entry');
-      // Xe vẫn đứng dưới cảm biến - tín hiệu lặp lại không mở lượt thứ 2
-      service.handleVehicleDetected('entry');
+  describe('nút nhấn ở cổng', () => {
+    it('chạy lượt và bỏ qua lần bấm lặp khi cổng đang bận', async () => {
+      service.handleButtonPressed('entry');
+      service.handleButtonPressed('entry');
       await service.whenIdle('entry');
       expect(checkin.openSession).toHaveBeenCalledTimes(1);
     });

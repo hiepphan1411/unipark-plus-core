@@ -41,6 +41,7 @@ export enum VehicleCheckinErrorMessage {
   CARD_UID_NOT_FOUND = 'Không tìm thấy thẻ RFID với UID này',
   WALKIN_RUN_IN_PROGRESS = 'Cổng này đang xử lý 1 lượt khách vãng lai khác',
   WALKIN_NO_RUN = 'Không có lượt khách vãng lai nào đang chạy ở cổng này',
+  GUEST_SESSION_NOT_AWAITING_PAYMENT = 'Phiên này không còn chờ thanh toán',
   FACE_SERVICE_UNAVAILABLE = 'Không gọi được AI service để nhận diện khuôn mặt',
   CAMERA_NOT_CONFIGURED = 'Chưa cấu hình camera (camera_configs.ip_camera)',
   CARD_ALREADY_PARKED = 'Thẻ RFID này đang gắn với 1 xe chưa ra khỏi bãi - mỗi thẻ chỉ có 1 phiên gửi xe tại 1 thời điểm',
@@ -76,12 +77,9 @@ export const VEHICLE_CHECKIN_MQTT_TOPICS = {
   ENTRY_EMERGENCY_SCAN: 'unipark/gate/entry/emergency-scan',
   EXIT_EMERGENCY_SCAN: 'unipark/gate/exit/emergency-scan',
   ALERT_MANUAL_OVERRIDE: 'unipark/alert/manual-override',
-  // Khách vãng lai: HC-SR04 thấy xe đứng trước cổng mà không ai quẹt thẻ -> BE chạy luồng
-  // khuôn mặt + biển số. Chỉ xử lý khi công tắc trên web đang bật.
-  ENTRY_VEHICLE_DETECTED: 'unipark/gate/entry/vehicle-detected',
-  EXIT_VEHICLE_DETECTED: 'unipark/gate/exit/vehicle-detected',
-  // Retained - bật/tắt + ngưỡng nhận diện siêu âm cho devkit (mặc định tắt)
-  WALKIN_DETECTION_CONFIG: 'unipark/gate/walkin-detection',
+  // Nút nhấn khách vãng lai đặt ở mỗi cổng
+  ENTRY_WALKIN_BUTTON: 'unipark/gate/entry/walkin-button',
+  EXIT_WALKIN_BUTTON: 'unipark/gate/exit/walkin-button',
   // Retained - số chỗ trống chuẩn của BE cho LED 4 số / LED ô đỗ trên ESP32
   PARKING_SLOTS: 'unipark/parking/slots',
   // Khách vãng lai chờ chuyển khoản ở cổng ra: màn TFT của Super Mini vẽ mã VietQR từ chuỗi EMV.

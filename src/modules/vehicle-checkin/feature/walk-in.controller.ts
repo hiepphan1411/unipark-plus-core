@@ -1,5 +1,4 @@
 import {
-  Body,
   Controller,
   Get,
   HttpCode,
@@ -7,25 +6,28 @@ import {
   Param,
   ParseEnumPipe,
   Post,
-  Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UserRole } from '../../auth/util/auth.constants';
 import {
-  UpdateWalkInDetectionDto,
+  GuestCashPaymentResponseDto,
+  GuestPaymentHintDto,
   WalkInConfigResponseDto,
-  WalkInDetectionDto,
   type WalkInDirection,
   WalkInStartResponseDto,
 } from '../dto/walk-in.dto';
+import { VehicleCheckinService } from './vehicle-checkin.service';
 import { WalkInFlowService } from './walk-in-flow.service';
 
 enum WalkInDirectionParam {
@@ -40,31 +42,51 @@ const DIRECTION_PIPE = new ParseEnumPipe(WalkInDirectionParam);
 @Roles(UserRole.SECURITY, UserRole.ADMIN)
 @Controller('vehicle-checkin/walk-in')
 export class WalkInController {
-  constructor(private readonly walkInFlowService: WalkInFlowService) {}
+  constructor(
+    private readonly walkInFlowService: WalkInFlowService,
+    private readonly vehicleCheckinService: VehicleCheckinService,
+  ) {}
 
   @Get('config')
   @ApiOperation({
-    summary: 'Camera + trạng thái nhận diện siêu âm của luồng khách vãng lai',
+    summary: 'Camera của luồng khách vãng lai',
     description:
-      'Trả URL chụp/stream của camera khuôn mặt và 2 camera biển số (đọc từ camera_configs), ' +
-      'trạng thái công tắc siêu âm và cổng nào đang có lượt chạy dở. Không có tác dụng phụ.',
+      'Trả URL chụp/stream của camera khuôn mặt và 2 camera biển số (đọc từ camera_configs) ' +
+      'và cổng nào đang có lượt chạy dở. Không có tác dụng phụ.',
   })
   @ApiOkResponse({ type: WalkInConfigResponseDto })
   getConfig(): Promise<WalkInConfigResponseDto> {
     return this.walkInFlowService.getConfig();
   }
 
-  @Put('detection')
+  @Post('sessions/:id/cash')
   @ApiOperation({
-    summary: 'Bật/tắt nhận diện xe bằng cảm biến siêu âm (mặc định tắt)',
+    summary: 'Xác nhận đã thu tiền mặt của khách vãng lai',
     description:
-      'Publish MQTT retained unipark/gate/walkin-detection để devkit bật/tắt việc tự phát hiện ' +
-      'xe khách vãng lai (HC-SR04 < ngưỡng cm trong dwellMs mà không ai quẹt thẻ). Khi tắt, BE ' +
-      'cũng bỏ qua mọi tín hiệu vehicle-detected. Trạng thái về TẮT khi khởi động lại server.',
+      'Dùng khi khách trả tiền mặt thay vì quét QR. Ghi giao dịch tiền mặt, đóng phiên đang chờ ' +
+      'thanh toán, gửi lệnh mở barrier cổng ra và phát checkout:payment-confirmed như khi SePay báo đủ tiền.',
   })
-  @ApiOkResponse({ type: WalkInDetectionDto })
-  setDetection(@Body() dto: UpdateWalkInDetectionDto): WalkInDetectionDto {
-    return this.walkInFlowService.setDetection(dto.enabled);
+  @ApiParam({ name: 'id', description: 'Mã phiên gửi xe' })
+  @ApiOkResponse({ type: GuestCashPaymentResponseDto })
+  @ApiResponse({ status: 409, description: 'Phiên không còn chờ thanh toán.' })
+  confirmCash(
+    @Param('id') id: string,
+    @CurrentUser('userId') actorId: number,
+  ): Promise<GuestCashPaymentResponseDto> {
+    return this.vehicleCheckinService.confirmCashPayment(id, actorId);
+  }
+
+  @Get('payment-hint')
+  @ApiOperation({
+    summary: 'Cách trả lần trước của một biển số',
+    description:
+      'Trả phương thức (cash/bank_transfer) của lần gửi khách vãng lai gần nhất cùng biển số để ' +
+      'màn cổng ra mở sẵn đúng cách trả. Không có tác dụng phụ.',
+  })
+  @ApiQuery({ name: 'plate', example: '59X1-123.45' })
+  @ApiOkResponse({ type: GuestPaymentHintDto })
+  paymentHint(@Query('plate') plate = ''): Promise<GuestPaymentHintDto> {
+    return this.vehicleCheckinService.findLastGuestPaymentMethod(plate);
   }
 
   @Post(':direction/start')
