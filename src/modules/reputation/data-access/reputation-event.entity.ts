@@ -16,6 +16,10 @@ import { ReputationComplaint } from './reputation-complaint.entity';
 // FK dùng RESTRICT vì CASCADE/SET NULL đều là DELETE/UPDATE ngầm lên sổ
 @Entity('reputation_events')
 @Index('IDX_reputation_events_user_id_occurred_at', ['userId', 'occurredAt'])
+@Index('UQ_reputation_events_chain_seq', ['chainSeq'], {
+  unique: true,
+  where: '"chain_seq" IS NOT NULL',
+})
 @Check('CHK_reputation_events_points_after_non_negative', '"points_after" >= 0')
 export class ReputationEvent {
   @PrimaryGeneratedColumn('uuid')
@@ -126,6 +130,15 @@ export class ReputationEvent {
   set khieuNaiId(val: string | null) {
     this.complaintId = val;
   }
+
+  @Column({ name: 'chain_seq', type: 'bigint', nullable: true })
+  chainSeq!: string | null;
+
+  @Column({ name: 'prev_hash', type: 'char', length: 64, nullable: true })
+  prevHash!: string | null;
+
+  @Column({ name: 'row_hash', type: 'char', length: 64, nullable: true })
+  rowHash!: string | null;
 
   @ManyToOne(() => User, (user) => user.reputationEvents, {
     onDelete: 'RESTRICT',
