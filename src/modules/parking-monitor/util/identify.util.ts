@@ -61,11 +61,11 @@ export function plateSimilarity(ocr: string, plate: string): number {
  * Xe thường xuất hiện ở vùng đậu vài phút sau khi qua cổng. Vào cổng ngay trước lúc xuất hiện
  * → điểm cao; vào từ lâu (hoặc backend vừa khởi động lại nên mốc xuất hiện bị muộn) → điểm thấp.
  */
+export const TIME_FLOOR = 0.2;
 export function timeScore(entryTime: Date, firstSeenAt: number): number {
   const minutes = (firstSeenAt - entryTime.getTime()) / 60000;
   if (minutes < -1) return 0;
-  if (minutes <= 15) return 1 - Math.max(0, minutes) / 30;
-  return 0.2;
+  return Math.max(TIME_FLOOR, 1 - Math.max(0, minutes) / 30);
 }
 
 export interface OpenSessionCandidate {

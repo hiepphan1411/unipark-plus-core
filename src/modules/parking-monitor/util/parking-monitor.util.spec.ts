@@ -10,6 +10,7 @@ import { solveAssignment } from './hungarian.util';
 import {
   plateSimilarity,
   rankCandidates,
+  timeScore,
   votePlate,
   weightedLevenshtein,
 } from './identify.util';
@@ -286,5 +287,52 @@ describe('định danh chủ xe', () => {
     );
     expect(ranked[0].sessionId).toBe('b');
     expect(ranked[0].score).toBeGreaterThan(0.75);
+  });
+
+  describe('g(Δt) - điểm thời gian (R2-07)', () => {
+    const entry = new Date('2026-10-24T08:00:00Z');
+    const at = (min: number) => entry.getTime() + min * 60000;
+
+    it('giảm tuyến tính từ 1 rồi giữ mức sàn 0.2 từ phút 24', () => {
+      expect(timeScore(entry, at(0))).toBeCloseTo(1);
+      expect(timeScore(entry, at(15))).toBeCloseTo(0.5);
+      expect(timeScore(entry, at(24))).toBeCloseTo(0.2);
+      expect(timeScore(entry, at(90))).toBeCloseTo(0.2);
+    });
+
+    it('liên tục - không còn bước nhảy 0.5 → 0.2 tại phút 15', () => {
+      const before = timeScore(entry, at(15 - 1 / 60));
+      const after = timeScore(entry, at(15 + 1 / 60));
+      expect(Math.abs(before - after)).toBeLessThan(0.01);
+      for (let m = -1; m < 60; m += 0.25) {
+        const d = Math.abs(
+          timeScore(entry, at(m + 0.25)) - timeScore(entry, at(m)),
+        );
+        expect(d).toBeLessThanOrEqual(0.25 / 30 + 1e-9);
+      }
+    });
+
+    it('xuất hiện trước lúc vào cổng hơn 1 phút → 0', () => {
+      expect(timeScore(entry, at(-1.5))).toBe(0);
+      expect(timeScore(entry, at(-0.5))).toBeCloseTo(1);
+    });
+
+    it('không đọc được biển → điểm = 0.5·g ≤ 0.5, không bao giờ tự định danh (< 0.75)', () => {
+      const ranked = rankCandidates(
+        null,
+        [
+          {
+            sessionId: 'a',
+            vehicleId: 1,
+            userId: 1,
+            plate: '59B1-234.56',
+            entryTime: entry,
+          },
+        ],
+        at(0),
+      );
+      expect(ranked[0].score).toBeCloseTo(0.5);
+      expect(ranked[0].score).toBeLessThan(0.75);
+    });
   });
 });

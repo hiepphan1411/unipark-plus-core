@@ -1,7 +1,19 @@
-/** ' 59f1-987.65 ' -> '59F1-987.65': bỏ khoảng trắng và viết hoa để so khớp biển số ổn định. */
 export function normalizePlate(plate: string): string {
-  // Trước mắt comment phần format lại ở core, dùng trực tiếp dữ liệu từ ai-service:
-  // return plate.toUpperCase().replace(/[^A-Z0-9]/g, '');
   return plate.trim().toUpperCase();
 }
 
+export function plateKey(plate: string | null | undefined): string {
+  return (plate ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export function samePlate(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const ka = plateKey(a);
+  return ka.length > 0 && ka === plateKey(b);
+}
+
+export function plateKeySql(column: string): string {
+  return `REGEXP_REPLACE(UPPER(${column}), '[^A-Z0-9]', '', 'g')`;
+}

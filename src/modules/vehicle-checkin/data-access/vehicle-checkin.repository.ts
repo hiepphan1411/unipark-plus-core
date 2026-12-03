@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { plateKey, plateKeySql } from '../util/plate-normalizer.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   Between,
@@ -116,8 +117,8 @@ export class VehicleCheckinRepository {
       .andWhere('session.status = :status', {
         status: CheckinStatus.CHECKED_OUT,
       })
-      .andWhere('UPPER(TRIM(session.entryPlate)) = :normalizedPlate', {
-        normalizedPlate,
+      .andWhere(`${plateKeySql('session.entryPlate')} = :normalizedPlate`, {
+        normalizedPlate: plateKey(normalizedPlate),
       })
       .orderBy('session.exitTime', 'DESC')
       .limit(1)
@@ -129,19 +130,14 @@ export class VehicleCheckinRepository {
     return this.vehicleRepository.findOne({ where: { plate } });
   }
 
-  /** Tìm xe kèm chủ xe theo biển số đã chuẩn hoá - dùng cho màn giám sát cổng vào để hiển thị
-   * "chủ xe đã đăng ký biển số này" khi bảo vệ gõ/sửa biển số. Chuẩn hoá khớp đúng với
-   * plate-normalizer.util.ts (chỉ trim + uppercase, GIỮ NGUYÊN dấu "-"/"." vì AI/nhập tay đều
-   * trả biển số đã đúng định dạng) - KHÔNG dùng REGEXP_REPLACE strip ký tự nữa, vì sẽ lệch với
-   * chuẩn hoá phía JS. */
   findVehicleByNormalizedPlateWithOwner(
     normalizedPlate: string,
   ): Promise<Vehicle | null> {
     return this.vehicleRepository
       .createQueryBuilder('vehicle')
       .leftJoinAndSelect('vehicle.user', 'user')
-      .where(`UPPER(TRIM(vehicle.plate)) = :normalizedPlate`, {
-        normalizedPlate,
+      .where(`${plateKeySql('vehicle.plate')} = :normalizedPlate`, {
+        normalizedPlate: plateKey(normalizedPlate),
       })
       .getOne();
   }
@@ -153,8 +149,8 @@ export class VehicleCheckinRepository {
   ): Promise<Vehicle | null> {
     return this.vehicleRepository
       .createQueryBuilder('vehicle')
-      .where(`UPPER(TRIM(vehicle.plate)) = :normalizedPlate`, {
-        normalizedPlate,
+      .where(`${plateKeySql('vehicle.plate')} = :normalizedPlate`, {
+        normalizedPlate: plateKey(normalizedPlate),
       })
       .getOne();
   }
@@ -201,8 +197,8 @@ export class VehicleCheckinRepository {
         status: CheckinStatus.CHECKED_IN,
       })
       .andWhere(
-        '(UPPER(TRIM(vehicle.plate)) = :normalizedPlate OR UPPER(TRIM(session.entryPlate)) = :normalizedPlate)',
-        { normalizedPlate },
+        `(${plateKeySql('vehicle.plate')} = :normalizedPlate OR ${plateKeySql('session.entryPlate')} = :normalizedPlate)`,
+        { normalizedPlate: plateKey(normalizedPlate) },
       )
       .orderBy('session.entryTime', 'DESC')
       .getOne();
@@ -345,8 +341,8 @@ export class VehicleCheckinRepository {
       .where('session.status = :status', { status: CheckinStatus.CHECKED_IN })
       .andWhere('session.userId IS NULL')
       .andWhere('session.faceEmbedding IS NOT NULL')
-      .andWhere('UPPER(TRIM(session.entryPlate)) = :normalizedPlate', {
-        normalizedPlate,
+      .andWhere(`${plateKeySql('session.entryPlate')} = :normalizedPlate`, {
+        normalizedPlate: plateKey(normalizedPlate),
       })
       .orderBy('session.entryTime', 'DESC')
       .getOne();

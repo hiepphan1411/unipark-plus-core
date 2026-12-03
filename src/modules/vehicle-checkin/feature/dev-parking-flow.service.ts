@@ -14,7 +14,7 @@ import { VehicleCheckinRepository } from '../data-access/vehicle-checkin.reposit
 import type { ParkingFlowStep } from '../util/flow-trace';
 import { FlowRun } from '../util/flow-run';
 import { toParkingSessionResponseDto } from '../util/vehicle-checkin.mapper';
-import { normalizePlate } from '../util/plate-normalizer.util';
+import { samePlate } from '../util/plate-normalizer.util';
 import { AiRecognitionService } from './ai-recognition.service';
 import { DevParkingFlowGateway } from './dev-parking-flow.gateway';
 import { VehicleCheckinService } from './vehicle-checkin.service';
@@ -131,9 +131,8 @@ export class DevParkingFlowService {
       const vehicles = await this.repository.findVehiclesByUserId(
         params.userId,
       );
-      const vehicle = vehicles.find(
-        (item) =>
-          normalizePlate(item.plate) === normalizePlate(recognition.plate),
+      const vehicle = vehicles.find((item) =>
+        samePlate(item.plate, recognition.plate),
       );
       if (!vehicle) {
         throw new FlowStopped(
@@ -233,9 +232,7 @@ export class DevParkingFlowService {
       const recognition = await this.recognize(run, params.image);
 
       run.step('MATCH', 'running', 'Đối chiếu biển số lúc vào');
-      if (
-        normalizePlate(recognition.plate) !== normalizePlate(session.entryPlate)
-      ) {
+      if (!samePlate(recognition.plate, session.entryPlate)) {
         throw new FlowStopped(
           `Biển ra ${recognition.plate} khác biển lúc vào ${session.entryPlate}`,
           { cause: 'MATCH' },

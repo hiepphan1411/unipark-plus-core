@@ -99,7 +99,7 @@ export const DEFAULT_MONITOR_RULES: MonitorRules = {
   outsideTolerance: 0.2,
   pdiLevel2: 1.6,
   pdiLevel3: 2.5,
-  twoSlotRatio: 0.4,
+  twoSlotRatio: 0.35,
   aisleTolerance: 0.15,
   settleSeconds: 60,
   confirmM: 4,
