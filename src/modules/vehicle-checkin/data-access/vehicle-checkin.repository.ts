@@ -348,6 +348,30 @@ export class VehicleCheckinRepository {
       .getOne();
   }
 
+  async purgeFaceData(
+    exitedBefore: Date,
+  ): Promise<{ embeddings: number; images: number }> {
+    const embeddings = await this.parkingSessionRepository
+      .createQueryBuilder()
+      .update(ParkingSession)
+      .set({ faceEmbedding: null })
+      .where('status != :status', { status: CheckinStatus.CHECKED_IN })
+      .andWhere('face_embedding IS NOT NULL')
+      .execute();
+    const images = await this.parkingSessionRepository
+      .createQueryBuilder()
+      .update(ParkingSession)
+      .set({ entryFaceImage: null, exitFaceImage: null })
+      .where('status != :status', { status: CheckinStatus.CHECKED_IN })
+      .andWhere('exit_time < :before', { before: exitedBefore })
+      .andWhere('(entry_face_image IS NOT NULL OR exit_face_image IS NOT NULL)')
+      .execute();
+    return {
+      embeddings: embeddings.affected ?? 0,
+      images: images.affected ?? 0,
+    };
+  }
+
   /** Phiên chưa kết thúc (kể cả chờ SePay) đang gắn với thẻ - dùng để chặn 1 thẻ 2 phiên. */
   findOpenSessionByCardUid(cardUid: string): Promise<ParkingSession | null> {
     return this.parkingSessionRepository.findOne({

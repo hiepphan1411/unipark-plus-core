@@ -15,7 +15,6 @@ export const envValidationSchema = Joi.object({
   // Postgres local/docker cu.
   POSTGRES_SSL: Joi.boolean().truthy('true').falsy('false').default(false),
 
-
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().port().default(6379),
   // Chi can khi Redis yeu cau AUTH (vd Redis Cloud) - Redis local thuong khong can.
@@ -99,6 +98,7 @@ export const envValidationSchema = Joi.object({
 
   // Notification
   NOTIFICATION_RETENTION_DAYS: Joi.number().min(1).default(90),
+  FACE_EVIDENCE_RETENTION_DAYS: Joi.number().min(1).default(30),
   NOTIFICATION_BALANCE_LOW_THRESHOLD: Joi.number().min(0).default(20000),
 
   // OTP (xác thực email, quên mật khẩu, thiết bị mới)

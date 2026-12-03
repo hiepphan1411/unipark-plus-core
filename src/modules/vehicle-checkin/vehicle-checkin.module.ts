@@ -11,6 +11,7 @@ import { ConfigModule as AppConfigModule } from '../config/config.module';
 import { VehicleCheckinController } from './feature/vehicle-checkin.controller';
 import { VehicleCheckinService } from './feature/vehicle-checkin.service';
 import { ParkingSlotService } from './feature/parking-slot.service';
+import { FaceEvidenceCleanupCron } from './feature/face-evidence-cleanup.cron';
 import { WalkInFlowService } from './feature/walk-in-flow.service';
 import { WalkInController } from './feature/walk-in.controller';
 import { SystemModule } from '../system/system.module';
@@ -84,6 +85,7 @@ import { User } from '../auth/data-access/user.entity';
     GateEventListenerService,
     GateMonitorGateway,
     VehicleCheckinSeederService,
+    FaceEvidenceCleanupCron,
   ],
   exports: [VehicleCheckinService, GateMonitorGateway],
 })
