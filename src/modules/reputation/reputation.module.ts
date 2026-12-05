@@ -1,3 +1,4 @@
+import { LedgerIntegrityCron } from './feature/ledger-integrity.cron';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -43,6 +44,7 @@ import { SystemModule } from '../system/system.module';
     ReputationComplaintRepository,
     ReputationLookupRepository,
     ReputationEventAppendOnlySubscriber,
+    LedgerIntegrityCron,
   ],
   // VehicleCheckinModule inject để ghi CHECKIN_CLEAN sau mỗi lượt ra
   exports: [ReputationService],

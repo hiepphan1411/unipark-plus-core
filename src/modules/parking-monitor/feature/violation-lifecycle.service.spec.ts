@@ -8,6 +8,7 @@ import { buildCells } from '../util/grid.util';
 import {
   DEFAULT_MONITOR_RULES,
   ParkingViolationStatus,
+  ReviewAction,
   TrackState,
   ViolationReason,
 } from '../util/parking-monitor.constants';
@@ -132,6 +133,7 @@ describe('ViolationLifecycleService', () => {
       | 'hasPenaltyForSession'
       | 'create'
       | 'findById'
+      | 'userExists'
     >
   >;
   let reputation: jest.Mocked<
@@ -152,6 +154,7 @@ describe('ViolationLifecycleService', () => {
         Promise.resolve({ id: 'v-new', ...v } as ParkingViolation),
       ),
       findById: jest.fn(),
+      userExists: jest.fn().mockResolvedValue(true),
     };
     reputation = {
       recordSystemViolation: jest
@@ -300,6 +303,123 @@ describe('ViolationLifecycleService', () => {
       ParkingViolationStatus.PENDING_REVIEW,
     );
     expect(notifications.send).not.toHaveBeenCalled();
+  });
+
+  describe('review: bảo vệ gán chủ xe (R2-08 - không phạt khi chưa cảnh báo)', () => {
+    const actor = { userId: 99 } as never;
+    const NOW = 1_000_000;
+    const GRACE_MS = rules.graceSeconds * 1000;
+
+    beforeEach(() => {
+      jest.spyOn(Date, 'now').mockReturnValue(NOW);
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    function pendingAfterDeadline(): ParkingViolation {
+      return violation({
+        status: ParkingViolationStatus.PENDING_REVIEW,
+        userId: null,
+        warnedAt: null,
+        deadlineAt: new Date(300_000),
+        metrics: {
+          detected: null,
+          final: { pdi: 2.0, level: 2, samples: 3 },
+        },
+        zone,
+      } as unknown as Partial<ParkingViolation>);
+    }
+
+    it('gán chủ xe sau hạn → chuyển WARNED với đủ ân hạn, KHÔNG trừ điểm ngay', async () => {
+      const v = pendingAfterDeadline();
+      repo.findById.mockResolvedValue(v);
+
+      await service.review(
+        'v-1',
+        { action: ReviewAction.ASSIGN, userId: 7 },
+        actor,
+      );
+
+      expect(reputation.recordSystemViolation).not.toHaveBeenCalled();
+      expect(reputation.ghiNhanSuKien).not.toHaveBeenCalled();
+      expect(v.status).toBe(ParkingViolationStatus.WARNED);
+      expect(v.userId).toBe(7);
+      expect(v.metrics.final).toBeNull();
+      expect(v.warnedAt?.getTime()).toBe(NOW);
+      expect(v.deadlineAt?.getTime()).toBe(NOW + GRACE_MS);
+      expect(notifications.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 7,
+          title: 'Xe của bạn đang đậu sai vị trí',
+        }),
+      );
+    });
+
+    it('sau khi được cảnh báo, chủ xe chỉnh lại trong ân hạn → không trừ điểm', async () => {
+      const v = pendingAfterDeadline();
+      repo.findById.mockResolvedValue(v);
+      await service.review(
+        'v-1',
+        { action: ReviewAction.ASSIGN, userId: 7 },
+        actor,
+      );
+
+      const t = track(
+        't1',
+        1,
+        [sample(200_000, 30, 2), sample(NOW + 60_000, 2, 0)],
+        { violationId: 'v-1' },
+      );
+      repo.findOpenByZone.mockResolvedValue([v]);
+      await service.finalizeDue(ctx([t], NOW + GRACE_MS + 1));
+
+      expect(reputation.recordSystemViolation).not.toHaveBeenCalled();
+      expect(v.status).toBe(ParkingViolationStatus.RESOLVED_BY_USER);
+    });
+
+    it('hết ân hạn mới mà vẫn lệch → lúc đó mới trừ điểm (đi qua WARNED)', async () => {
+      const v = pendingAfterDeadline();
+      repo.findById.mockResolvedValue(v);
+      await service.review(
+        'v-1',
+        { action: ReviewAction.ASSIGN, userId: 7 },
+        actor,
+      );
+
+      const t = track(
+        't1',
+        1,
+        [sample(NOW + 60_000, 30, 2), sample(NOW + 200_000, 31, 2)],
+        { violationId: 'v-1' },
+      );
+      repo.findOpenByZone.mockResolvedValue([v]);
+      await service.finalizeDue(ctx([t], NOW + GRACE_MS + 1));
+
+      expect(reputation.recordSystemViolation).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 7, violationLevel: 2 }),
+      );
+      expect(v.status).toBe(ParkingViolationStatus.PENALIZED);
+    });
+
+    it('chưa hết ân hạn mới thì không chốt dù đã có kết quả chốt cũ', async () => {
+      const v = pendingAfterDeadline();
+      repo.findById.mockResolvedValue(v);
+      await service.review(
+        'v-1',
+        { action: ReviewAction.ASSIGN, userId: 7 },
+        actor,
+      );
+      const t = track('t1', 1, [sample(NOW + 60_000, 30, 2)], {
+        violationId: 'v-1',
+      });
+      repo.findOpenByZone.mockResolvedValue([v]);
+
+      await service.finalizeDue(ctx([t], NOW + GRACE_MS - 1));
+
+      expect(reputation.recordSystemViolation).not.toHaveBeenCalled();
+      expect(v.status).toBe(ParkingViolationStatus.WARNED);
+    });
   });
 
   it('xe bên trái đến trước, lấn sang ô → xe sau được coi là bị ép', () => {

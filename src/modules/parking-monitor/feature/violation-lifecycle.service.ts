@@ -48,8 +48,6 @@ import { ParkingMonitorGateway } from './parking-monitor.gateway';
 import type { AiAnalysis, AiVehicle } from './surveillance-clients.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// Bảo vệ xác định chủ xe khi đã sát hạn: cho người dùng ít nhất từng ấy thời gian để chỉnh
-const MIN_GRACE_AFTER_REVIEW_MS = 2 * 60 * 1000;
 
 /** Những gì 1 lần phân tích vùng có trong tay - truyền xuống để xử lý sự kiện của tracker. */
 export interface ZoneRunContext {
@@ -105,7 +103,6 @@ export class ViolationLifecycleService {
     private readonly gateway: ParkingMonitorGateway,
   ) {}
 
-
   /**
    * Trước mỗi lần cập nhật tracker: lấy trạng thái thật của các vi phạm đang gắn với track
    * (bảo vệ có thể vừa duyệt/bỏ qua trên web) để track không mở lại vi phạm đã đóng.
@@ -156,7 +153,6 @@ export class ViolationLifecycleService {
       );
     }
   }
-
 
   private async onConfirmed(track: Track, ctx: ZoneRunContext): Promise<void> {
     const { zone, rules } = ctx;
@@ -253,7 +249,6 @@ export class ViolationLifecycleService {
     return null;
   }
 
-
   private async onCompliant(track: Track, ctx: ZoneRunContext): Promise<void> {
     if (!track.violationId) return;
     const v = await this.violations.findById(track.violationId);
@@ -295,7 +290,6 @@ export class ViolationLifecycleService {
     await this.violations.save(v);
     this.gateway.emitViolation(toViolationDto(v));
   }
-
 
   async finalizeDue(ctx: ZoneRunContext): Promise<void> {
     const open = await this.violations.findOpenByZone(ctx.zone.id);
@@ -359,7 +353,6 @@ export class ViolationLifecycleService {
       await this.penalize(v, level, null);
       track.state = TrackState.CLOSED;
     }
-    // PENDING_REVIEW: giữ nguyên trạng thái, đã có kết quả chốt để bảo vệ trừ điểm khi xác định được chủ xe
     await this.violations.save(v);
     this.gateway.emitViolation(toViolationDto(v));
   }
@@ -414,7 +407,6 @@ export class ViolationLifecycleService {
     v.resolvedAt = new Date();
   }
 
-
   async housekeeping(now: Date): Promise<void> {
     // Lấy rộng rồi lọc theo ngưỡng nhắc của từng vùng (mỗi vùng cấu hình khác nhau)
     for (const v of await this.violations.findDueReminders(now, 3600)) {
@@ -456,7 +448,6 @@ export class ViolationLifecycleService {
     }
   }
 
-
   async review(
     id: string,
     dto: ReviewViolationDto,
@@ -495,24 +486,19 @@ export class ViolationLifecycleService {
     }
     await this.assignOwner(v, dto);
 
-    if (v.metrics.final && v.level) {
-      // Đã quá hạn mà vẫn đậu sai (đã có kết quả chốt) → bảo vệ xác nhận thì trừ ngay
-      await this.penalize(v, v.level as ViolationLevel, actor);
-    } else {
-      const now = Date.now();
-      v.status = ParkingViolationStatus.WARNED;
-      v.warnedAt = new Date(now);
-      v.deadlineAt = new Date(
-        Math.max(v.deadlineAt?.getTime() ?? 0, now + MIN_GRACE_AFTER_REVIEW_MS),
+    const now = Date.now();
+    const rules = resolveRules(v.zone?.area, v.zone);
+    v.metrics = { ...v.metrics, final: null };
+    v.status = ParkingViolationStatus.WARNED;
+    v.warnedAt = new Date(now);
+    v.deadlineAt = new Date(now + rules.graceSeconds * 1000);
+    v.remindedAt = null;
+    if (v.zone) {
+      await this.notifyWarning(
+        v,
+        v.zone,
+        Math.max(1, Math.round(rules.graceSeconds / 60)),
       );
-      v.remindedAt = null;
-      if (v.zone) {
-        await this.notifyWarning(
-          v,
-          v.zone,
-          Math.max(1, Math.round((v.deadlineAt.getTime() - now) / 60000)),
-        );
-      }
     }
     await this.violations.save(v);
     this.gateway.emitViolation(toViolationDto(v));
@@ -548,7 +534,6 @@ export class ViolationLifecycleService {
     }
     v.userId = dto.userId;
   }
-
 
   private async notifyWarning(
     v: ParkingViolation,

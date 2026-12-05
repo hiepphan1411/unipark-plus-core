@@ -338,6 +338,7 @@ export class WalkInFlowService {
     // Ghi minh chứng lúc ra cùng lần lưu đóng phiên
     session.exitFaceImage = face.evidenceImage;
     session.faceMatchScore = face.matchScore ?? null;
+    session.faceEmbedding = null;
     const outcome = await this.vehicleCheckinService.closeSession(session, {
       exitTime: new Date(),
       exitPlate: plate.plate,

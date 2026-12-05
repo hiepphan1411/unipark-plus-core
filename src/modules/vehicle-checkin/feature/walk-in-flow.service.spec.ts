@@ -84,8 +84,7 @@ describe('WalkInFlowService', () => {
   let gateway: jest.Mocked<
     Pick<
       GateMonitorGateway,
-      | 'broadcastWalkInFlowEvent'
-      | 'broadcastWalkInResult'
+      'broadcastWalkInFlowEvent' | 'broadcastWalkInResult'
     >
   >;
   let mqtt: jest.Mocked<Pick<MqttService, 'publish'>>;
@@ -285,6 +284,8 @@ describe('WalkInFlowService', () => {
       expect(ai.verifyFace).toHaveBeenCalledTimes(2);
       expect(checkin.closeSession).toHaveBeenCalledTimes(1);
       expect(session.exitFaceImage).toBe('data:image/jpeg;base64,FRAME');
+      expect(session.faceEmbedding).toBeNull();
+      expect(checkin.closeSession.mock.calls[0][0].faceEmbedding).toBeNull();
       expect(session.faceMatchScore).toBe(0.82);
       // Chưa trả tiền thì chưa mở barrier - confirmSepayPayment sẽ mở
       expect(mqtt.publish).not.toHaveBeenCalledWith(
