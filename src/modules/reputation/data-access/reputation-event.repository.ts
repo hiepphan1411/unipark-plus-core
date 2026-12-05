@@ -85,13 +85,17 @@ export class ReputationEventRepository {
       .getOne();
   }
 
-  async verifyChain(): Promise<ChainVerification> {
+  async verifyChain(): Promise<ChainVerification & { unchainedCount: number }> {
+    const unchainedCount = await this.repository
+      .createQueryBuilder('event')
+      .where('event.chainSeq IS NULL')
+      .getCount();
     const rows = await this.repository
       .createQueryBuilder('event')
       .where('event.chainSeq IS NOT NULL')
       .orderBy('event.chainSeq', 'ASC')
       .getMany();
-    return verifyChainRows(
+    const result = verifyChainRows(
       rows.map((row): ChainedRow => ({
         id: row.id,
         chainSeq: Number(row.chainSeq),
@@ -110,6 +114,7 @@ export class ReputationEventRepository {
         complaintId: row.complaintId,
       })),
     );
+    return { ...result, unchainedCount };
   }
 
   findById(id: string): Promise<ReputationEvent | null> {

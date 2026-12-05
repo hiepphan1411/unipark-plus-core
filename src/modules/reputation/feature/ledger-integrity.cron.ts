@@ -17,7 +17,7 @@ export class LedgerIntegrityCron {
       const result = await this.eventRepository.verifyChain();
       if (result.ok) {
         this.logger.log(
-          `Sổ uy tín toàn vẹn: ${result.checked} sự kiện, đầu chuỗi #${result.headSeq ?? 0} ${result.headHash ?? '-'}`,
+          `Sổ uy tín toàn vẹn: ${result.checked} sự kiện, đầu chuỗi #${result.headSeq ?? 0} ${result.headHash ?? '-'}, ${result.unchainedCount} sự kiện ngoài chuỗi`,
         );
       } else {
         this.logger.error(

@@ -29,9 +29,13 @@ describe('LedgerIntegrityCron', () => {
       checked: 3,
       headSeq: 3,
       headHash: 'abc',
+      unchainedCount: 31,
     });
     await expect(cron.handleVerify()).resolves.toBe(true);
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('#3 abc'));
+    expect(logSpy).toHaveBeenCalledWith(
+      expect.stringContaining('31 sự kiện ngoài chuỗi'),
+    );
   });
 
   it('chuỗi gãy: báo lỗi kèm dòng bị can thiệp', async () => {

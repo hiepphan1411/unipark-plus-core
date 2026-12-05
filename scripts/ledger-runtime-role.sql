@@ -16,9 +16,13 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO unipark_runtime;
 REVOKE ALL ON TABLE reputation_events FROM unipark_runtime;
 GRANT SELECT, INSERT ON TABLE reputation_events TO unipark_runtime;
 
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
+\if :{?owner_role}
+\else
+  \set owner_role :USER
+\endif
+ALTER DEFAULT PRIVILEGES FOR ROLE :"owner_role" IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO unipark_runtime;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
+ALTER DEFAULT PRIVILEGES FOR ROLE :"owner_role" IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO unipark_runtime;
 
 SELECT privilege_type
