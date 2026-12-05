@@ -35,8 +35,8 @@
 #define FLASH_LED_NUM 4 // Den Flash LED tro sang
 
 // ===== Cau hinh mang that - CAN CHINH DUNG WiFi that =====
-const char *ssid = "LUMIERE COFFEE 1";
-const char *password = "Camonquykhach";
+const char *ssid = "PPH";
+const char *password = "14112004";
 
 WebServer server(80);
 
