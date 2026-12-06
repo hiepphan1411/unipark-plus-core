@@ -395,6 +395,51 @@ describe('ReputationService', () => {
       });
     });
 
+    it.each([
+      {
+        counts: { [ReputationEventType.OVERNIGHT_STAY]: 1 },
+        expectedModerate: 1,
+      },
+      {
+        counts: {
+          [ReputationEventType.VIOLATION_MODERATE]: 1,
+          [ReputationEventType.OVERNIGHT_STAY]: 1,
+        },
+        expectedModerate: 2,
+      },
+    ])(
+      'tính gửi xe qua đêm vào mức trung bình trên mobile và quản trị ($expectedModerate)',
+      async ({ counts, expectedModerate }) => {
+        lookupRepository.findUserById.mockResolvedValue(
+          Object.assign(new User(), { id: 1, reputationPoint: 97 }),
+        );
+        eventRepository.countByTypeSince.mockResolvedValue(counts);
+        eventRepository.findPage.mockResolvedValue([[], 0]);
+
+        const mobileSummary = await service.getMySummary(1);
+        const adminSummary = await service.getUserScore(1, {
+          page: 1,
+          limit: 20,
+        });
+
+        const expected = {
+          diemUyTin: 97,
+          viPham: {
+            mucNhe: 0,
+            mucTrungBinh: expectedModerate,
+            mucNghiemTrong: 0,
+          },
+        };
+        expect(mobileSummary).toMatchObject(expected);
+        expect(adminSummary).toMatchObject(expected);
+        expect(eventRepository.countByTypeSince).toHaveBeenCalledWith(
+          1,
+          expect.any(Date),
+          expect.arrayContaining([ReputationEventType.OVERNIGHT_STAY]),
+        );
+      },
+    );
+
     it('lịch sử không lộ cameraId/nguoiXuLy', async () => {
       const event = Object.assign(new ReputationEvent(), {
         id: 'e1',
