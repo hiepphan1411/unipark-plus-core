@@ -30,8 +30,28 @@ export class SystemService {
     }));
   }
 
+  async getLogsByContext(context: string, limit = 200) {
+    const rows = await this.systemLogRepository.findByContext(context, limit);
+    return rows.map(({ log, userName, userEmail }) => ({
+      id: log.id,
+      time: log.timestamp,
+      message: log.message,
+      userId: log.userId ?? null,
+      userName: userName ?? userEmail,
+      ipAddress: log.ipAddress ?? null,
+    }));
+  }
+
   // Module khác gọi để ghi nhật ký "ai làm gì lúc nào" - không throw để không chặn nghiệp vụ chính
   async record(params: RecordSystemLogParams): Promise<void> {
+    try {
+      await this.recordOrThrow(params);
+    } catch (error) {
+      this.logger.error(`Ghi system log thất bại: ${(error as Error).message}`);
+    }
+  }
+
+  async recordOrThrow(params: RecordSystemLogParams): Promise<void> {
     const log = Object.assign(new SystemLogEntity(), {
       level: params.level ?? 'INFO',
       context: params.context,
@@ -39,11 +59,7 @@ export class SystemService {
       userId: params.userId ?? null,
       ipAddress: params.ipAddress ?? null,
     });
-    try {
-      await this.systemLogRepository.save(log);
-    } catch (error) {
-      this.logger.error(`Ghi system log thất bại: ${(error as Error).message}`);
-    }
+    await this.systemLogRepository.save(log);
   }
 
   getExportUrl() {

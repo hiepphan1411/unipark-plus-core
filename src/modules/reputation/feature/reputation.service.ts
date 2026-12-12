@@ -327,11 +327,10 @@ export class ReputationService {
   ): Promise<ReputationSummaryResponseDto> {
     const policy = await this.parameters.readPolicy(REPUTATION_POLICY);
     const since = new Date(Date.now() - policy.summaryWindowDays * DAY_MS);
-    const counts = await this.eventRepository.countByTypeSince(
-      userId,
-      since,
-      VIOLATION_EVENT_TYPES,
-    );
+    const counts = await this.eventRepository.countByTypeSince(userId, since, [
+      ...VIOLATION_EVENT_TYPES,
+      ReputationEventType.OVERNIGHT_STAY,
+    ]);
     const benefits = resolveBenefits(points, policy);
     return {
       diemUyTin: points,
@@ -347,7 +346,9 @@ export class ReputationService {
       soNgayThongKe: policy.summaryWindowDays,
       viPham: {
         mucNhe: counts[ReputationEventType.VIOLATION_MINOR] ?? 0,
-        mucTrungBinh: counts[ReputationEventType.VIOLATION_MODERATE] ?? 0,
+        mucTrungBinh:
+          (counts[ReputationEventType.VIOLATION_MODERATE] ?? 0) +
+          (counts[ReputationEventType.OVERNIGHT_STAY] ?? 0),
         mucNghiemTrong: counts[ReputationEventType.VIOLATION_SEVERE] ?? 0,
       },
     };

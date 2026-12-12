@@ -99,6 +99,8 @@ export const envValidationSchema = Joi.object({
   // Notification
   NOTIFICATION_RETENTION_DAYS: Joi.number().min(1).default(90),
   FACE_EVIDENCE_RETENTION_DAYS: Joi.number().min(1).default(30),
+  PLATE_IMAGE_RETENTION_DAYS: Joi.number().min(1).default(30),
+  WALK_IN_PLATE_RETENTION_DAYS: Joi.number().min(1).default(365),
   NOTIFICATION_BALANCE_LOW_THRESHOLD: Joi.number().min(0).default(20000),
 
   // OTP (xác thực email, quên mật khẩu, thiết bị mới)

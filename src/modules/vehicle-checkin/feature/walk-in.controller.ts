@@ -1,6 +1,9 @@
 import {
+  Body,
   Controller,
   Get,
+  Headers,
+  Ip,
   HttpCode,
   HttpStatus,
   Param,
@@ -21,12 +24,16 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UserRole } from '../../auth/util/auth.constants';
 import {
+  FaceImageAccessDto,
+  FaceImageAccessLogDto,
+  FaceImageAccessResponseDto,
   GuestCashPaymentResponseDto,
   GuestPaymentHintDto,
   WalkInConfigResponseDto,
   type WalkInDirection,
   WalkInStartResponseDto,
 } from '../dto/walk-in.dto';
+import { FaceAccessLogService } from './face-access-log.service';
 import { VehicleCheckinService } from './vehicle-checkin.service';
 import { WalkInFlowService } from './walk-in-flow.service';
 
@@ -45,7 +52,40 @@ export class WalkInController {
   constructor(
     private readonly walkInFlowService: WalkInFlowService,
     private readonly vehicleCheckinService: VehicleCheckinService,
+    private readonly faceAccessLogService: FaceAccessLogService,
   ) {}
+
+  @Post('face-access')
+  @ApiOperation({
+    summary: 'Ghi nhật ký trước khi xem rõ ảnh khuôn mặt',
+    description:
+      'Màn cổng chỉ hiện ảnh khuôn mặt đã làm mờ. Muốn xem rõ, bảo vệ phải chọn lý do; ' +
+      'endpoint ghi người xem, lượt, phiên, lý do và IP vào system_logs. Ghi thất bại thì trả lỗi ' +
+      'và web giữ ảnh mờ.',
+  })
+  @ApiOkResponse({ type: FaceImageAccessResponseDto })
+  recordFaceAccess(
+    @Body() dto: FaceImageAccessDto,
+    @CurrentUser('userId') userId: number,
+    @Ip() ip: string,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+  ): Promise<FaceImageAccessResponseDto> {
+    const clientIp = forwardedFor?.split(',')[0]?.trim() || ip || null;
+    return this.faceAccessLogService.record(dto, userId, clientIp);
+  }
+
+  @Get('face-access')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Nhật ký xem ảnh khuôn mặt',
+    description:
+      '200 lượt xem rõ ảnh khuôn mặt gần nhất: ai xem, lúc nào, phiên nào, lý do. Chỉ admin. ' +
+      'Không có tác dụng phụ.',
+  })
+  @ApiOkResponse({ type: [FaceImageAccessLogDto] })
+  listFaceAccess(): Promise<FaceImageAccessLogDto[]> {
+    return this.faceAccessLogService.list();
+  }
 
   @Get('config')
   @ApiOperation({
