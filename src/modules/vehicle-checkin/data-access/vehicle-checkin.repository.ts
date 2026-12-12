@@ -25,6 +25,7 @@ import {
   CheckinStatus,
   CameraType,
   CheckoutPaymentMethod,
+  MASKED_PLATE_SUFFIX,
 } from '../util/vehicle-checkin.constants';
 
 @Injectable()
@@ -370,6 +371,36 @@ export class VehicleCheckinRepository {
       embeddings: embeddings.affected ?? 0,
       images: images.affected ?? 0,
     };
+  }
+
+  async purgePlateData(
+    imagesExitedBefore: Date,
+    walkInPlatesExitedBefore: Date,
+  ): Promise<{ images: number; plates: number }> {
+    const images = await this.parkingSessionRepository
+      .createQueryBuilder()
+      .update(ParkingSession)
+      .set({ entryImage: null, exitImage: null })
+      .where('status = :status', { status: CheckinStatus.CHECKED_OUT })
+      .andWhere('exit_time < :before', { before: imagesExitedBefore })
+      .andWhere('(entry_image IS NOT NULL OR exit_image IS NOT NULL)')
+      .execute();
+    const plates = await this.parkingSessionRepository
+      .createQueryBuilder()
+      .update(ParkingSession)
+      .set({
+        entryPlate: () => `LEFT(entry_plate, 3) || '${MASKED_PLATE_SUFFIX}'`,
+        exitPlate: () =>
+          `CASE WHEN exit_plate IS NULL THEN NULL ELSE LEFT(exit_plate, 3) || '${MASKED_PLATE_SUFFIX}' END`,
+      })
+      .where('status = :status', { status: CheckinStatus.CHECKED_OUT })
+      .andWhere('user_id IS NULL')
+      .andWhere('exit_time < :before', { before: walkInPlatesExitedBefore })
+      .andWhere('entry_plate NOT LIKE :masked', {
+        masked: `%${MASKED_PLATE_SUFFIX}`,
+      })
+      .execute();
+    return { images: images.affected ?? 0, plates: plates.affected ?? 0 };
   }
 
   /** Phiên chưa kết thúc (kể cả chờ SePay) đang gắn với thẻ - dùng để chặn 1 thẻ 2 phiên. */

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PaymentMethod } from '../../payment/util/payment.constants';
 import { CheckoutPaymentMethod } from '../util/vehicle-checkin.constants';
 import type { DevFlowEvent } from './dev-parking-flow.dto';
@@ -105,7 +106,62 @@ export class GuestPaymentHintDto {
   @ApiPropertyOptional({
     enum: PaymentMethod,
     nullable: true,
-    description: 'Cách trả của lần gửi gần nhất cùng biển số, null nếu chưa từng gửi.',
+    description:
+      'Cách trả của lần gửi gần nhất cùng biển số, null nếu chưa từng gửi.',
   })
   method!: PaymentMethod | null;
+}
+
+export enum FaceAccessReason {
+  COMPLAINT = 'complaint',
+  FACE_MISMATCH = 'face_mismatch',
+  INCIDENT = 'incident',
+}
+
+export class FaceImageAccessDto {
+  @ApiProperty({ example: 'walkin-exit-lx9a2-3f1c' })
+  @IsString()
+  @MaxLength(80)
+  runId!: string;
+
+  @ApiPropertyOptional({ example: '5b1f0c1e-0a4e-4c55-9d6f-1f2a3b4c5d6e' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  sessionId?: string;
+
+  @ApiProperty({ enum: ['entry', 'exit'] })
+  @IsIn(['entry', 'exit'])
+  direction!: WalkInDirection;
+
+  @ApiProperty({ enum: FaceAccessReason })
+  @IsEnum(FaceAccessReason)
+  reason!: FaceAccessReason;
+}
+
+export class FaceImageAccessResponseDto {
+  @ApiProperty({ example: '2026-12-12T08:30:00.000Z' })
+  viewedAt!: string;
+}
+
+export class FaceImageAccessLogDto {
+  @ApiProperty({ example: 12 })
+  id!: number;
+
+  @ApiProperty({ example: '2026-12-12T08:30:00.000Z' })
+  time!: Date;
+
+  @ApiProperty({
+    example: 'Phiên 5b1f... | cổng ra | lý do: Khuôn mặt không khớp',
+  })
+  message!: string;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  userId!: number | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  userName!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  ipAddress!: string | null;
 }
