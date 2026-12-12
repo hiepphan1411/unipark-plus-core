@@ -65,7 +65,16 @@ describe('Append-only enforcement - reputation_events', () => {
   });
 
   it('create() chỉ INSERT, không bao giờ gọi save()/update()', async () => {
+    const headQb = {
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue(null),
+    };
     const manager = {
+      query: jest.fn().mockResolvedValue([]),
+      createQueryBuilder: jest.fn(() => headQb),
       insert: jest.fn().mockResolvedValue({
         generatedMaps: [{ id: 'new-id', occurredAt: new Date() }],
       }),

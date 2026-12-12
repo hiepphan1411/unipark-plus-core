@@ -15,7 +15,7 @@ import {
 } from '../dto/admin-finance.dto';
 import type { Paginated } from '../dto/admin-common.dto';
 import { AdminErrorMessage } from '../util/admin.constants';
-import { normalizePlate } from '../../vehicle-checkin/util/plate-normalizer.util';
+import { samePlate } from '../../vehicle-checkin/util/plate-normalizer.util';
 import { CheckinStatus } from '../../vehicle-checkin/util/vehicle-checkin.constants';
 import {
   TransactionStatus,
@@ -64,9 +64,7 @@ function toSession(row: SessionRow): AdminSessionDto {
     cardUid: row.cardUid,
     durationMinutes,
     // Biển số lúc ra khác lúc vào là dấu hiệu cần bảo vệ xem lại ảnh
-    plateMismatch:
-      !!row.exitPlate &&
-      normalizePlate(row.exitPlate) !== normalizePlate(row.entryPlate),
+    plateMismatch: !!row.exitPlate && !samePlate(row.exitPlate, row.entryPlate),
     hasImages: row.hasImages,
     user: row.userId
       ? {

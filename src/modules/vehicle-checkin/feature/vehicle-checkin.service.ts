@@ -82,7 +82,7 @@ import {
   GateExitAttemptSessionInfo,
   GateMonitorCardOwner,
 } from '../dto/gate-monitor-event.dto';
-import { normalizePlate } from '../util/plate-normalizer.util';
+import { normalizePlate, samePlate } from '../util/plate-normalizer.util';
 import {
   CameraType,
   CheckinStatus,
@@ -455,9 +455,8 @@ export class VehicleCheckinService {
 
     run.step('AI', 'skipped', 'Bảo vệ nhập tay biển số - bỏ qua AI');
     run.step('MATCH', 'running', 'Đối chiếu với xe đã đăng ký');
-    const normalizedTyped = normalizePlate(plate);
-    const matchedVehicle = vehicles.find(
-      (vehicle) => normalizePlate(vehicle.plate) === normalizedTyped,
+    const matchedVehicle = vehicles.find((vehicle) =>
+      samePlate(vehicle.plate, plate),
     );
     if (!matchedVehicle) {
       run.fail(
@@ -1918,8 +1917,7 @@ export class VehicleCheckinService {
     );
 
     run.step('MATCH', 'running', 'Đối chiếu biển số lúc vào');
-    const normalizedDetected = normalizePlate(result.plate_text);
-    if (normalizePlate(session.entryPlate) !== normalizedDetected) {
+    if (!samePlate(session.entryPlate, result.plate_text)) {
       const capturedImage =
         result.annotated_image ?? this.bufferToDataUri(image.buffer);
       const attemptCount =
@@ -2350,9 +2348,8 @@ export class VehicleCheckinService {
     );
 
     run?.step('MATCH', 'running', 'Đối chiếu với xe đã đăng ký');
-    const normalizedDetected = normalizePlate(result.plate_text);
-    const matchedVehicle = vehicles.find(
-      (vehicle) => normalizePlate(vehicle.plate) === normalizedDetected,
+    const matchedVehicle = vehicles.find((vehicle) =>
+      samePlate(vehicle.plate, result.plate_text),
     );
     if (!matchedVehicle) {
       const capturedImage =

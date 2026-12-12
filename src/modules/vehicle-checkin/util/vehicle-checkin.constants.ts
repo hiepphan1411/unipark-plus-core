@@ -106,6 +106,10 @@ export enum WalkInDenyCode {
  * Mã ứng dụng UniPark+ trên điện thoại (ISO 7816 AID): F0 (dải mã riêng) + "UNIPARK".
  * Phải khớp firmware (HCE_SELECT_UNIPARK) và aid-filter của app (modules/unipark-hce).
  */
+export const MASKED_PLATE_SUFFIX = '***';
+
+export const FACE_IMAGE_ACCESS_LOG_CONTEXT = 'FaceImageAccess';
+
 export const PHONE_HCE_AID = 'F0554E495041524B';
 
 /** Thời gian mã lượt chạm còn hiệu lực kể từ lúc khách bấm "Bắt đầu chạm". */

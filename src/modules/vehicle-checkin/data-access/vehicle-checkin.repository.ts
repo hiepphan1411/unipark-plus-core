@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { plateKey, plateKeySql } from '../util/plate-normalizer.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   Between,
@@ -24,6 +25,7 @@ import {
   CheckinStatus,
   CameraType,
   CheckoutPaymentMethod,
+  MASKED_PLATE_SUFFIX,
 } from '../util/vehicle-checkin.constants';
 
 @Injectable()
@@ -116,8 +118,8 @@ export class VehicleCheckinRepository {
       .andWhere('session.status = :status', {
         status: CheckinStatus.CHECKED_OUT,
       })
-      .andWhere('UPPER(TRIM(session.entryPlate)) = :normalizedPlate', {
-        normalizedPlate,
+      .andWhere(`${plateKeySql('session.entryPlate')} = :normalizedPlate`, {
+        normalizedPlate: plateKey(normalizedPlate),
       })
       .orderBy('session.exitTime', 'DESC')
       .limit(1)
@@ -129,19 +131,14 @@ export class VehicleCheckinRepository {
     return this.vehicleRepository.findOne({ where: { plate } });
   }
 
-  /** Tìm xe kèm chủ xe theo biển số đã chuẩn hoá - dùng cho màn giám sát cổng vào để hiển thị
-   * "chủ xe đã đăng ký biển số này" khi bảo vệ gõ/sửa biển số. Chuẩn hoá khớp đúng với
-   * plate-normalizer.util.ts (chỉ trim + uppercase, GIỮ NGUYÊN dấu "-"/"." vì AI/nhập tay đều
-   * trả biển số đã đúng định dạng) - KHÔNG dùng REGEXP_REPLACE strip ký tự nữa, vì sẽ lệch với
-   * chuẩn hoá phía JS. */
   findVehicleByNormalizedPlateWithOwner(
     normalizedPlate: string,
   ): Promise<Vehicle | null> {
     return this.vehicleRepository
       .createQueryBuilder('vehicle')
       .leftJoinAndSelect('vehicle.user', 'user')
-      .where(`UPPER(TRIM(vehicle.plate)) = :normalizedPlate`, {
-        normalizedPlate,
+      .where(`${plateKeySql('vehicle.plate')} = :normalizedPlate`, {
+        normalizedPlate: plateKey(normalizedPlate),
       })
       .getOne();
   }
@@ -153,8 +150,8 @@ export class VehicleCheckinRepository {
   ): Promise<Vehicle | null> {
     return this.vehicleRepository
       .createQueryBuilder('vehicle')
-      .where(`UPPER(TRIM(vehicle.plate)) = :normalizedPlate`, {
-        normalizedPlate,
+      .where(`${plateKeySql('vehicle.plate')} = :normalizedPlate`, {
+        normalizedPlate: plateKey(normalizedPlate),
       })
       .getOne();
   }
@@ -201,8 +198,8 @@ export class VehicleCheckinRepository {
         status: CheckinStatus.CHECKED_IN,
       })
       .andWhere(
-        '(UPPER(TRIM(vehicle.plate)) = :normalizedPlate OR UPPER(TRIM(session.entryPlate)) = :normalizedPlate)',
-        { normalizedPlate },
+        `(${plateKeySql('vehicle.plate')} = :normalizedPlate OR ${plateKeySql('session.entryPlate')} = :normalizedPlate)`,
+        { normalizedPlate: plateKey(normalizedPlate) },
       )
       .orderBy('session.entryTime', 'DESC')
       .getOne();
@@ -345,11 +342,65 @@ export class VehicleCheckinRepository {
       .where('session.status = :status', { status: CheckinStatus.CHECKED_IN })
       .andWhere('session.userId IS NULL')
       .andWhere('session.faceEmbedding IS NOT NULL')
-      .andWhere('UPPER(TRIM(session.entryPlate)) = :normalizedPlate', {
-        normalizedPlate,
+      .andWhere(`${plateKeySql('session.entryPlate')} = :normalizedPlate`, {
+        normalizedPlate: plateKey(normalizedPlate),
       })
       .orderBy('session.entryTime', 'DESC')
       .getOne();
+  }
+
+  async purgeFaceData(
+    exitedBefore: Date,
+  ): Promise<{ embeddings: number; images: number }> {
+    const embeddings = await this.parkingSessionRepository
+      .createQueryBuilder()
+      .update(ParkingSession)
+      .set({ faceEmbedding: null })
+      .where('status != :status', { status: CheckinStatus.CHECKED_IN })
+      .andWhere('face_embedding IS NOT NULL')
+      .execute();
+    const images = await this.parkingSessionRepository
+      .createQueryBuilder()
+      .update(ParkingSession)
+      .set({ entryFaceImage: null, exitFaceImage: null })
+      .where('status != :status', { status: CheckinStatus.CHECKED_IN })
+      .andWhere('exit_time < :before', { before: exitedBefore })
+      .andWhere('(entry_face_image IS NOT NULL OR exit_face_image IS NOT NULL)')
+      .execute();
+    return {
+      embeddings: embeddings.affected ?? 0,
+      images: images.affected ?? 0,
+    };
+  }
+
+  async purgePlateData(
+    imagesExitedBefore: Date,
+    walkInPlatesExitedBefore: Date,
+  ): Promise<{ images: number; plates: number }> {
+    const images = await this.parkingSessionRepository
+      .createQueryBuilder()
+      .update(ParkingSession)
+      .set({ entryImage: null, exitImage: null })
+      .where('status = :status', { status: CheckinStatus.CHECKED_OUT })
+      .andWhere('exit_time < :before', { before: imagesExitedBefore })
+      .andWhere('(entry_image IS NOT NULL OR exit_image IS NOT NULL)')
+      .execute();
+    const plates = await this.parkingSessionRepository
+      .createQueryBuilder()
+      .update(ParkingSession)
+      .set({
+        entryPlate: () => `LEFT(entry_plate, 3) || '${MASKED_PLATE_SUFFIX}'`,
+        exitPlate: () =>
+          `CASE WHEN exit_plate IS NULL THEN NULL ELSE LEFT(exit_plate, 3) || '${MASKED_PLATE_SUFFIX}' END`,
+      })
+      .where('status = :status', { status: CheckinStatus.CHECKED_OUT })
+      .andWhere('user_id IS NULL')
+      .andWhere('exit_time < :before', { before: walkInPlatesExitedBefore })
+      .andWhere('entry_plate NOT LIKE :masked', {
+        masked: `%${MASKED_PLATE_SUFFIX}`,
+      })
+      .execute();
+    return { images: images.affected ?? 0, plates: plates.affected ?? 0 };
   }
 
   /** Phiên chưa kết thúc (kể cả chờ SePay) đang gắn với thẻ - dùng để chặn 1 thẻ 2 phiên. */
