@@ -2538,7 +2538,7 @@ export class VehicleCheckinService {
   }
 
   /** Hết chỗ theo đúng số đang hiện trên LED cổng và màn giám sát. */
-  private async isLotFull(): Promise<boolean> {
+  async isLotFull(): Promise<boolean> {
     const { availableSlots } = await this.parkingSlotService.getStatus();
     return availableSlots <= 0;
   }

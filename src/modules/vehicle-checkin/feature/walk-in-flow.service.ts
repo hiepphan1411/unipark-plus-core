@@ -214,6 +214,14 @@ export class WalkInFlowService {
   private async runCheckin(
     run: WalkInRun,
   ): Promise<Omit<WalkInResultPayload, 'runId' | 'direction'>> {
+    if (await this.vehicleCheckinService.isLotFull()) {
+      run.flow.step('SESSION', 'running', 'Kiểm tra bãi còn chỗ');
+      throw new WalkInStopped(
+        VehicleCheckinErrorMessage.LOT_FULL,
+        WalkInDenyCode.LOT_FULL,
+      );
+    }
+
     const faceCamera = await this.requireCamera(run, 'FACE', CameraType.FACE);
     const face = await this.captureFace(run, faceCamera, null);
 

@@ -10,6 +10,7 @@ import {
   CameraType,
   CheckinStatus,
   CheckoutPaymentMethod,
+  VehicleCheckinErrorMessage,
 } from '../util/vehicle-checkin.constants';
 import {
   AiRecognitionService,
@@ -78,7 +79,7 @@ describe('WalkInFlowService', () => {
   let checkin: jest.Mocked<
     Pick<
       VehicleCheckinService,
-      'openSession' | 'closeSession' | 'getMinPlateConfidence'
+      'openSession' | 'closeSession' | 'getMinPlateConfidence' | 'isLotFull'
     >
   >;
   let gateway: jest.Mocked<
@@ -133,6 +134,7 @@ describe('WalkInFlowService', () => {
       ),
       closeSession: jest.fn(),
       getMinPlateConfidence: jest.fn().mockReturnValue(0.8),
+      isLotFull: jest.fn().mockResolvedValue(false),
     };
     gateway = {
       broadcastWalkInFlowEvent: jest.fn(),
@@ -185,6 +187,31 @@ describe('WalkInFlowService', () => {
         plate: '51H-123.45',
       });
     });
+
+    it.each(['WEB', 'BUTTON'] as const)(
+      'bãi đầy (nguồn %s): từ chối ngay, không chụp mặt, không mở phiên',
+      async (trigger) => {
+        checkin.isLotFull.mockResolvedValue(true);
+
+        service.start('entry', trigger);
+        await service.whenIdle('entry');
+
+        expect(cameraCapture.capturePhoto).not.toHaveBeenCalled();
+        expect(ai.analyzeFace).not.toHaveBeenCalled();
+        expect(checkin.openSession).not.toHaveBeenCalled();
+        expect(mqtt.publish).toHaveBeenCalledWith(
+          'unipark/gate/entry/barrier/command',
+          expect.objectContaining({ action: 'DENY', code: 'LOT_FULL' }),
+        );
+        expect(lastResult()).toMatchObject({
+          outcome: 'FAILED',
+          message: VehicleCheckinErrorMessage.LOT_FULL,
+        });
+        expect(gateway.broadcastWalkInFlowEvent).toHaveBeenCalledWith(
+          expect.objectContaining({ step: 'SESSION', status: 'error' }),
+        );
+      },
+    );
 
     it('biển số đã có phiên trong bãi: không mở phiên, báo DENY', async () => {
       repo.findActiveSessionByNormalizedPlate.mockResolvedValue(
@@ -246,6 +273,7 @@ describe('WalkInFlowService', () => {
       });
 
     it('khuôn mặt khớp 2 khung liên tiếp: đóng phiên kèm ảnh mặt lúc ra, trả QR chờ thanh toán', async () => {
+      checkin.isLotFull.mockResolvedValue(true);
       const session = openSession();
       repo.findOpenWalkInSessionByPlate.mockResolvedValue(session);
       ai.verifyFace.mockResolvedValue({
