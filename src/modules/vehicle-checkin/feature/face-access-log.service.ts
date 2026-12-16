@@ -12,6 +12,7 @@ const REASON_LABELS: Record<FaceAccessReason, string> = {
   [FaceAccessReason.COMPLAINT]: 'Khách khiếu nại',
   [FaceAccessReason.FACE_MISMATCH]: 'Khuôn mặt không khớp',
   [FaceAccessReason.INCIDENT]: 'Xử lý sự cố',
+  [FaceAccessReason.AUDIT]: 'Đối soát lượt gửi xe',
 };
 
 @Injectable()
@@ -26,16 +27,29 @@ export class FaceAccessLogService {
     const viewedAt = new Date().toISOString();
     await this.systemService.recordOrThrow({
       context: FACE_IMAGE_ACCESS_LOG_CONTEXT,
-      message: [
-        `Phiên ${dto.sessionId ?? '-'}`,
-        `lượt ${dto.runId}`,
-        dto.direction === 'entry' ? 'cổng vào' : 'cổng ra',
-        `lý do: ${REASON_LABELS[dto.reason]}`,
-      ].join(' | '),
+      message: this.describe(dto),
       userId,
       ipAddress,
     });
     return { viewedAt };
+  }
+
+  private describe(dto: FaceImageAccessDto): string {
+    const reason = `lý do: ${REASON_LABELS[dto.reason]}`;
+    if (dto.source === 'history') {
+      return [
+        'Lượt gửi xe',
+        `Phiên ${dto.sessionId ?? '-'}`,
+        dto.direction === 'entry' ? 'ảnh lúc vào' : 'ảnh lúc ra',
+        reason,
+      ].join(' | ');
+    }
+    return [
+      `Phiên ${dto.sessionId ?? '-'}`,
+      `lượt ${dto.runId ?? '-'}`,
+      dto.direction === 'entry' ? 'cổng vào' : 'cổng ra',
+      reason,
+    ].join(' | ');
   }
 
   list(): Promise<FaceImageAccessLogDto[]> {
