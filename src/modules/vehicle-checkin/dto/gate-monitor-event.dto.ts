@@ -25,7 +25,8 @@ export type GateEntryAttemptOutcome =
   // Chủ thẻ đang có 1 xe khác chưa ra khỏi bãi - từ chối, màn giám sát bật popup cảnh báo.
   | 'ALREADY_PARKED'
   | 'LOW_REPUTATION'
-  | 'ACCOUNT_INVALID';
+  | 'ACCOUNT_INVALID'
+  | 'LOT_FULL';
 
 export interface GateEntryAttemptPayload {
   cardUid: string | null;

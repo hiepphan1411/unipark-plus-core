@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { VehicleCheckinService } from './vehicle-checkin.service';
@@ -38,6 +39,7 @@ import { TransactionResponseDto } from '../../payment/dto/transaction-response.d
 // Đẩy số chỗ trống là việc phụ chạy nền - spec nghiệp vụ vào/ra chỉ cần nó không ném lỗi
 const parkingSlotService = {
   publish: jest.fn().mockResolvedValue(undefined),
+  getStatus: jest.fn().mockResolvedValue({ availableSlots: 10 }),
 };
 
 /** Phí trong ngày, không qua đêm. */
@@ -1669,93 +1671,99 @@ describe('VehicleCheckinService.getMyCurrentSession', () => {
   });
 });
 
-describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá không tự qua cổng', () => {
-  const ENTRY_COMMAND = VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND;
-  const EXIT_COMMAND = VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND;
+/** Service đầy đủ cho các ca đi qua cổng: thẻ, biển 51H-123.45, camera và AI đều hoạt động. */
+function buildGateService(user: object, availableSlots = 10) {
   const card = Object.assign(new RfidCard(), {
     cardUid: 'RFID_STD_102',
     userId: 42,
     isActive: true,
   });
+  const slots = {
+    publish: jest.fn().mockResolvedValue(undefined),
+    getStatus: jest.fn().mockResolvedValue({ availableSlots }),
+  };
+  const repo = {
+    findActiveCardByUid: jest.fn().mockResolvedValue(card),
+    findOpenSessionByCardUid: jest.fn().mockResolvedValue(null),
+    findCurrentSessionByUserId: jest.fn().mockResolvedValue(null),
+    findActiveSessionByCardUid: jest.fn().mockResolvedValue(null),
+    findVehiclesByUserId: jest
+      .fn()
+      .mockResolvedValue([{ id: 7, plate: '51H-123.45' }]),
+    findVehicleByNormalizedPlate: jest.fn().mockResolvedValue({ id: 7 }),
+    findVehicleByNormalizedPlateWithOwner: jest.fn().mockResolvedValue({
+      id: 7,
+      plate: '51H-123.45',
+      userId: 42,
+      user: { id: 42, isDelete: false },
+    }),
+    findActiveSessionByNormalizedPlate: jest.fn().mockResolvedValue(null),
+    findActiveSessionByVehicleId: jest
+      .fn()
+      .mockResolvedValue(buildSession({ userId: 42 })),
+    findCameraByType: jest
+      .fn()
+      .mockResolvedValue({ ipCamera: 'http://localhost:9092/capture' }),
+    saveSession: jest.fn((session: ParkingSession) =>
+      Promise.resolve(Object.assign(session, { id: 'sess-new' })),
+    ),
+  };
+  const camera = {
+    capturePhoto: jest.fn().mockResolvedValue(Buffer.from('fake-jpeg')),
+  };
+  const ai = {
+    recognizePlate: jest.fn().mockResolvedValue({
+      success: true,
+      plate_text: '51H-123.45',
+      confidence: 0.95,
+      annotated_image: 'data:image/jpeg;base64,fake',
+    }),
+  };
+  const gateway = {
+    broadcastEntryAttempt: jest.fn(),
+    broadcastExitAttempt: jest.fn(),
+    broadcastFlowEvent: jest.fn(),
+  };
+  const mqtt = { publish: jest.fn() };
+  const payment = {
+    hasActivePackage: jest.fn().mockResolvedValue(true),
+  };
+  const service = new VehicleCheckinService(
+    mqtt as unknown as MqttService,
+    ai as unknown as AiRecognitionService,
+    camera as unknown as CameraCaptureService,
+    repo as unknown as VehicleCheckinRepository,
+    {
+      findById: jest.fn().mockResolvedValue(user),
+    } as unknown as UserRepository,
+    { get: jest.fn() } as unknown as ConfigService,
+    {
+      clear: jest.fn(),
+      getLastImage: jest.fn(),
+      registerFailure: jest.fn(),
+    } as unknown as RfidRecognitionAttemptRepository,
+    gateway as unknown as GateMonitorGateway,
+    payment as unknown as PaymentService,
+    {
+      calculateCharge: jest.fn().mockResolvedValue(flatCharge(0)),
+    } as unknown as PricingService,
+    {
+      send: jest.fn().mockResolvedValue(undefined),
+    } as unknown as NotificationService,
+    {
+      getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
+      awardCleanCheckout: jest.fn().mockResolvedValue(null),
+    } as unknown as ReputationService,
+    slots as unknown as ParkingSlotService,
+  );
+  return { service, repo, camera, ai, gateway, mqtt };
+}
+
+describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá không tự qua cổng', () => {
+  const ENTRY_COMMAND = VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND;
+  const EXIT_COMMAND = VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND;
   const locked = { id: 42, isDelete: false, status: UserStatus.LOCKED };
   const deleted = { id: 42, isDelete: true, status: UserStatus.ACTIVE };
-
-  function build(user: object) {
-    const repo = {
-      findActiveCardByUid: jest.fn().mockResolvedValue(card),
-      findOpenSessionByCardUid: jest.fn().mockResolvedValue(null),
-      findCurrentSessionByUserId: jest.fn().mockResolvedValue(null),
-      findVehiclesByUserId: jest
-        .fn()
-        .mockResolvedValue([{ id: 7, plate: '51H-123.45' }]),
-      findVehicleByNormalizedPlate: jest.fn().mockResolvedValue({ id: 7 }),
-      findVehicleByNormalizedPlateWithOwner: jest.fn().mockResolvedValue({
-        id: 7,
-        plate: '51H-123.45',
-        userId: 42,
-        user: { id: 42, isDelete: false },
-      }),
-      findActiveSessionByNormalizedPlate: jest.fn().mockResolvedValue(null),
-      findActiveSessionByVehicleId: jest
-        .fn()
-        .mockResolvedValue(buildSession({ userId: 42 })),
-      findCameraByType: jest
-        .fn()
-        .mockResolvedValue({ ipCamera: 'http://localhost:9092/capture' }),
-      saveSession: jest.fn((session: ParkingSession) =>
-        Promise.resolve(Object.assign(session, { id: 'sess-new' })),
-      ),
-    };
-    const camera = {
-      capturePhoto: jest.fn().mockResolvedValue(Buffer.from('fake-jpeg')),
-    };
-    const ai = {
-      recognizePlate: jest.fn().mockResolvedValue({
-        success: true,
-        plate_text: '51H-123.45',
-        confidence: 0.95,
-        annotated_image: 'data:image/jpeg;base64,fake',
-      }),
-    };
-    const gateway = {
-      broadcastEntryAttempt: jest.fn(),
-      broadcastExitAttempt: jest.fn(),
-      broadcastFlowEvent: jest.fn(),
-    };
-    const mqtt = { publish: jest.fn() };
-    const payment = {
-      hasActivePackage: jest.fn().mockResolvedValue(true),
-    };
-    const service = new VehicleCheckinService(
-      mqtt as unknown as MqttService,
-      ai as unknown as AiRecognitionService,
-      camera as unknown as CameraCaptureService,
-      repo as unknown as VehicleCheckinRepository,
-      {
-        findById: jest.fn().mockResolvedValue(user),
-      } as unknown as UserRepository,
-      { get: jest.fn() } as unknown as ConfigService,
-      {
-        clear: jest.fn(),
-        getLastImage: jest.fn(),
-        registerFailure: jest.fn(),
-      } as unknown as RfidRecognitionAttemptRepository,
-      gateway as unknown as GateMonitorGateway,
-      payment as unknown as PaymentService,
-      {
-        calculateCharge: jest.fn().mockResolvedValue(flatCharge(0)),
-      } as unknown as PricingService,
-      {
-        send: jest.fn().mockResolvedValue(undefined),
-      } as unknown as NotificationService,
-      {
-        getBenefits: jest.fn().mockResolvedValue(NO_BENEFITS),
-        awardCleanCheckout: jest.fn().mockResolvedValue(null),
-      } as unknown as ReputationService,
-      parkingSlotService as unknown as ParkingSlotService,
-    );
-    return { service, repo, camera, ai, gateway, mqtt };
-  }
 
   it.each([
     ['bị khoá', locked],
@@ -1763,7 +1771,7 @@ describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá khôn
   ])(
     'quẹt thẻ cổng vào, tài khoản %s: DENY, không chụp, không mở phiên',
     async (_label, user) => {
-      const t = build(user);
+      const t = buildGateService(user);
 
       await t.service.handleRfidScanned('RFID_STD_102');
 
@@ -1784,7 +1792,7 @@ describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá khôn
   );
 
   it('quẹt thẻ cổng ra, tài khoản bị khoá: DENY để bảo vệ kiểm tra', async () => {
-    const t = build(locked);
+    const t = buildGateService(locked);
 
     await t.service.handleExitRfidScanned('RFID_STD_102');
 
@@ -1799,7 +1807,7 @@ describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá khôn
   });
 
   it('bảo vệ nhập tay kèm thẻ: ForbiddenException, không mở phiên', async () => {
-    const t = build(locked);
+    const t = buildGateService(locked);
 
     await expect(
       t.service.manualCheckinOverride({
@@ -1812,7 +1820,7 @@ describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá khôn
   });
 
   it('bảo vệ chỉ nhập biển số của chủ xe bị khoá: ForbiddenException', async () => {
-    const t = build(locked);
+    const t = buildGateService(locked);
 
     await expect(
       t.service.manualCheckinOverride({ plate: '51H-123.45' }),
@@ -1821,7 +1829,7 @@ describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá khôn
   });
 
   it('API check-in bằng thẻ: ForbiddenException trước khi gọi AI', async () => {
-    const t = build(locked);
+    const t = buildGateService(locked);
 
     await expect(
       t.service.checkinByCard({ cardUid: 'RFID_STD_102' }, {
@@ -1832,7 +1840,7 @@ describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá khôn
   });
 
   it('quét khẩn cấp cổng vào: không mở cổng cho xe của tài khoản bị khoá', async () => {
-    const t = build(locked);
+    const t = buildGateService(locked);
 
     await t.service.handleEntryEmergencyScan('req-1');
 
@@ -1844,12 +1852,114 @@ describe('VehicleCheckinService - tài khoản bị khoá hoặc đã xoá khôn
   });
 
   it('bảo vệ vẫn cho xe của tài khoản bị khoá ra được', async () => {
-    const t = build(locked);
+    const t = buildGateService(locked);
 
     await t.service.manualCheckoutOverride({ plate: '51H-123.45' });
 
     expect(t.mqtt.publish).toHaveBeenCalledWith(
       EXIT_COMMAND,
+      expect.objectContaining({ action: 'OPEN' }),
+    );
+  });
+});
+
+describe('VehicleCheckinService - bãi hết chỗ thì không nhận thêm xe', () => {
+  const ENTRY_COMMAND = VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND;
+  const EXIT_COMMAND = VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND;
+  const active = { id: 42, isDelete: false, status: UserStatus.ACTIVE };
+  const full = () => buildGateService(active, 0);
+
+  function expectNothingOpened(t: ReturnType<typeof buildGateService>) {
+    expect(t.repo.saveSession).not.toHaveBeenCalled();
+    expect(t.mqtt.publish).not.toHaveBeenCalledWith(
+      ENTRY_COMMAND,
+      expect.objectContaining({ action: 'OPEN' }),
+    );
+  }
+
+  it('quẹt thẻ: DENY LOT_FULL, không chụp ảnh, báo màn giám sát', async () => {
+    const t = full();
+
+    await t.service.handleRfidScanned('RFID_STD_102');
+
+    expectNothingOpened(t);
+    expect(t.camera.capturePhoto).not.toHaveBeenCalled();
+    expect(t.gateway.broadcastEntryAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'LOT_FULL' }),
+    );
+    expect(t.mqtt.publish).toHaveBeenCalledWith(
+      ENTRY_COMMAND,
+      expect.objectContaining({ action: 'DENY', reason: 'LOT_FULL' }),
+    );
+  });
+
+  it('điện thoại chạm đầu đọc: trả LOT_FULL', async () => {
+    const t = full();
+
+    const result = await t.service.handlePhoneAtGate(
+      'entry',
+      42,
+      'HCE-3F9A1C07',
+    );
+
+    expect(result.outcome).toBe(PhoneTapOutcome.LOT_FULL);
+    expectNothingOpened(t);
+  });
+
+  it.each([
+    ['kèm thẻ', { cardUid: 'RFID_STD_102', plate: '51H-123.45' }],
+    ['chỉ biển số', { plate: '51H-123.45' }],
+  ])('bảo vệ nhập tay %s: 422, không mở phiên', async (_label, dto) => {
+    const t = full();
+
+    await expect(t.service.manualCheckinOverride(dto)).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+    expectNothingOpened(t);
+  });
+
+  it('quét khẩn cấp cổng vào: không mở cổng, không tạo xe mới', async () => {
+    const t = full();
+
+    await t.service.handleEntryEmergencyScan('req-1');
+
+    expectNothingOpened(t);
+    expect(t.repo.findVehicleByNormalizedPlateWithOwner).not.toHaveBeenCalled();
+    expect(t.gateway.broadcastEntryAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'LOT_FULL' }),
+    );
+  });
+
+  it('chốt chặn chung: đường vào không kiểm sớm (API check-in bằng thẻ) vẫn bị chặn', async () => {
+    const t = full();
+
+    await expect(
+      t.service.checkinByCard({ cardUid: 'RFID_STD_102' }, {
+        buffer: Buffer.from('x'),
+      } as Express.Multer.File),
+    ).rejects.toThrow(UnprocessableEntityException);
+    expectNothingOpened(t);
+  });
+
+  it('bãi đầy vẫn cho xe ra', async () => {
+    const t = full();
+
+    await t.service.manualCheckoutOverride({ plate: '51H-123.45' });
+
+    expect(t.mqtt.publish).toHaveBeenCalledWith(
+      EXIT_COMMAND,
+      expect.objectContaining({ action: 'OPEN' }),
+    );
+  });
+
+  it('còn đúng 1 chỗ thì xe vẫn vào được', async () => {
+    const t = buildGateService(active, 1);
+
+    await t.service.handleRfidScanned('RFID_STD_102');
+
+    expect(t.repo.saveSession).toHaveBeenCalled();
+    expect(t.mqtt.publish).toHaveBeenCalledWith(
+      ENTRY_COMMAND,
       expect.objectContaining({ action: 'OPEN' }),
     );
   });

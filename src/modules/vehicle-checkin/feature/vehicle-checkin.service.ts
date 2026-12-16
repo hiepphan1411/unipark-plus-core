@@ -449,6 +449,7 @@ export class VehicleCheckinService {
       'Thẻ và tài khoản đều không có phiên đang mở',
       'success',
     );
+    await this.assertSlotAvailable(run);
 
     const vehicles = await this.vehicleCheckinRepository.findVehiclesByUserId(
       card.userId,
@@ -571,6 +572,7 @@ export class VehicleCheckinService {
       }
     }
     run.trace('SESSION', 'Xe chưa có phiên đang mở', 'success');
+    await this.assertSlotAvailable(run);
     run.step('AI', 'skipped', 'Bảo vệ nhập tay biển số - bỏ qua AI');
 
     if (!vehicle) {
@@ -1006,6 +1008,14 @@ export class VehicleCheckinService {
       session.cardUid = params.cardUid;
     }
     session.status = CheckinStatus.CHECKED_IN;
+
+    // Chốt chặn chung cho mọi đường vào. 422 chứ không 409: web hiểu 409 là "xe đang trong bãi"
+    if (await this.isLotFull()) {
+      params.trace?.('SAVE', VehicleCheckinErrorMessage.LOT_FULL, 'error');
+      throw new UnprocessableEntityException(
+        VehicleCheckinErrorMessage.LOT_FULL,
+      );
+    }
 
     let saved: ParkingSession;
     try {
@@ -1448,6 +1458,19 @@ export class VehicleCheckinService {
       });
       return { outcome: 'ALREADY_PARKED', session: activeSession };
     }
+    if (await this.isLotFull()) {
+      run.fail('SESSION', VehicleCheckinErrorMessage.LOT_FULL);
+      this.gateMonitorGateway.broadcastEntryAttempt({
+        cardUid,
+        outcome: 'LOT_FULL',
+        attemptCount: 0,
+        detectedPlate: null,
+        entryImage: null,
+        requiresEmergency: false,
+        cardOwner,
+      });
+      return { outcome: PhoneTapOutcome.LOT_FULL };
+    }
     run.trace(
       'SESSION',
       'Thẻ và tài khoản đều không có phiên đang mở',
@@ -1681,6 +1704,20 @@ export class VehicleCheckinService {
 
     if (!this.isAcceptedPlate(recognition.result)) {
       this.broadcastEntryEmergencyScanFailed(recognition.image);
+      return;
+    }
+    // Trước khi tra/tạo xe - bãi đầy thì không ghi thêm gì
+    if (await this.isLotFull()) {
+      this.logger.warn('[ENTRY EMERGENCY SCAN] Khong mo cong: bai da het cho');
+      this.gateMonitorGateway.broadcastEntryAttempt({
+        cardUid: null,
+        outcome: 'LOT_FULL',
+        attemptCount: 0,
+        detectedPlate: recognition.result.plate_text,
+        entryImage: recognition.image,
+        requiresEmergency: false,
+        cardOwner: null,
+      });
       return;
     }
 
@@ -2498,6 +2535,21 @@ export class VehicleCheckinService {
   private async isAccountBlocked(userId: number): Promise<boolean> {
     const user = await this.userRepository.findById(userId);
     return !user || user.isDelete || user.status !== UserStatus.ACTIVE;
+  }
+
+  /** Hết chỗ theo đúng số đang hiện trên LED cổng và màn giám sát. */
+  private async isLotFull(): Promise<boolean> {
+    const { availableSlots } = await this.parkingSlotService.getStatus();
+    return availableSlots <= 0;
+  }
+
+  private async assertSlotAvailable(run: FlowRun): Promise<void> {
+    if (await this.isLotFull()) {
+      run.fail('SESSION', VehicleCheckinErrorMessage.LOT_FULL);
+      throw new UnprocessableEntityException(
+        VehicleCheckinErrorMessage.LOT_FULL,
+      );
+    }
   }
 
   private async getCardOwnerInfo(
