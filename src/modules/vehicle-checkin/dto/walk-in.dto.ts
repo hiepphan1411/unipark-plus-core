@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 import { PaymentMethod } from '../../payment/util/payment.constants';
 import { CheckoutPaymentMethod } from '../util/vehicle-checkin.constants';
 import type { DevFlowEvent } from './dev-parking-flow.dto';
@@ -116,13 +123,29 @@ export enum FaceAccessReason {
   COMPLAINT = 'complaint',
   FACE_MISMATCH = 'face_mismatch',
   INCIDENT = 'incident',
+  AUDIT = 'audit',
 }
 
+/** gate: ảnh khuôn mặt của lượt vãng lai trên màn cổng; history: ảnh camera trong Lượt gửi xe. */
+export type FaceAccessSource = 'gate' | 'history';
+
 export class FaceImageAccessDto {
-  @ApiProperty({ example: 'walkin-exit-lx9a2-3f1c' })
+  @ApiPropertyOptional({
+    enum: ['gate', 'history'],
+    description: 'Mặc định gate. history = ảnh lúc vào/ra trong màn Lượt gửi xe.',
+  })
+  @IsOptional()
+  @IsIn(['gate', 'history'])
+  source?: FaceAccessSource;
+
+  @ApiPropertyOptional({
+    example: 'walkin-exit-lx9a2-3f1c',
+    description: 'Bắt buộc khi source=gate.',
+  })
+  @ValidateIf((dto: FaceImageAccessDto) => dto.source !== 'history')
   @IsString()
   @MaxLength(80)
-  runId!: string;
+  runId?: string;
 
   @ApiPropertyOptional({ example: '5b1f0c1e-0a4e-4c55-9d6f-1f2a3b4c5d6e' })
   @IsOptional()
