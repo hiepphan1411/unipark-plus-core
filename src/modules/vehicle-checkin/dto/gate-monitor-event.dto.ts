@@ -24,7 +24,8 @@ export type GateEntryAttemptOutcome =
   | 'PLATE_MISMATCH'
   // Chủ thẻ đang có 1 xe khác chưa ra khỏi bãi - từ chối, màn giám sát bật popup cảnh báo.
   | 'ALREADY_PARKED'
-  | 'LOW_REPUTATION';
+  | 'LOW_REPUTATION'
+  | 'ACCOUNT_INVALID';
 
 export interface GateEntryAttemptPayload {
   cardUid: string | null;
@@ -82,7 +83,8 @@ export type GateExitAttemptOutcome =
   | 'AI_LOW_CONFIDENCE'
   | 'PLATE_MISMATCH'
   | 'SESSION_NOT_FOUND'
-  | 'LOW_REPUTATION';
+  | 'LOW_REPUTATION'
+  | 'ACCOUNT_INVALID';
 
 export interface GateExitAttemptPayload {
   cardUid: string | null;

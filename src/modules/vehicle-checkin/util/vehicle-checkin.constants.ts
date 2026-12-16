@@ -49,6 +49,7 @@ export enum VehicleCheckinErrorMessage {
   PLATE_ALREADY_IN_LOT = 'Biển số này đang có phiên gửi xe trong bãi - phải check-out trước khi vào lượt mới',
   PLATE_RECOGNITION_FAILED = 'Không nhận diện được biển số đủ tin cậy sau nhiều lần thử, vui lòng chụp lại ảnh rõ nét hơn',
   PHONE_ACCOUNT_INVALID = 'Tài khoản không còn hoạt động nên không dùng được điện thoại ở cổng',
+  ACCOUNT_BLOCKED = 'Tài khoản chủ thẻ đã bị khoá hoặc đã xoá - bảo vệ kiểm tra',
   PHONE_TAP_NOT_FOUND = 'Lượt chạm không tồn tại hoặc đã hết hạn - bấm Bắt đầu chạm lại',
   PHONE_TAP_TOKEN_INVALID = 'Mã lượt chạm không hợp lệ, đã dùng hoặc đã hết hạn',
   LOT_FULL = 'Bãi đã hết chỗ',

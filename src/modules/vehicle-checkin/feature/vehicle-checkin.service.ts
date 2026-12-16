@@ -361,6 +361,9 @@ export class VehicleCheckinService {
     if (!card) {
       throw new NotFoundException(VehicleCheckinErrorMessage.CARD_NOT_FOUND);
     }
+    if (await this.isAccountBlocked(card.userId)) {
+      throw new ForbiddenException(VehicleCheckinErrorMessage.ACCOUNT_BLOCKED);
+    }
 
     const vehicles = await this.vehicleCheckinRepository.findVehiclesByUserId(
       card.userId,
@@ -422,6 +425,10 @@ export class VehicleCheckinService {
     if (!card) {
       run.fail('CARD', VehicleCheckinErrorMessage.CARD_NOT_FOUND);
       throw new NotFoundException(VehicleCheckinErrorMessage.CARD_NOT_FOUND);
+    }
+    if (await this.isAccountBlocked(card.userId)) {
+      run.fail('CARD', VehicleCheckinErrorMessage.ACCOUNT_BLOCKED);
+      throw new ForbiddenException(VehicleCheckinErrorMessage.ACCOUNT_BLOCKED);
     }
     const cardOwner = await this.getCardOwnerInfo(card.userId);
     run.trace('CARD', describeCardOwner(card, cardOwner), 'success');
@@ -547,6 +554,12 @@ export class VehicleCheckinService {
     const ownerUserId =
       vehicle?.user && !vehicle.user.isDelete ? (vehicle.userId ?? null) : null;
     if (ownerUserId) {
+      if (await this.isAccountBlocked(ownerUserId)) {
+        run.fail('SESSION', VehicleCheckinErrorMessage.ACCOUNT_BLOCKED);
+        throw new ForbiddenException(
+          VehicleCheckinErrorMessage.ACCOUNT_BLOCKED,
+        );
+      }
       const byAccount =
         await this.vehicleCheckinRepository.findCurrentSessionByUserId(
           ownerUserId,
@@ -1383,6 +1396,20 @@ export class VehicleCheckinService {
     cardOwner: GateMonitorCardOwner | null,
   ): Promise<GateRunResult> {
     const { cardUid } = card;
+    // Trước isRestricted: tài khoản không còn tồn tại thì tra hạng uy tín sẽ ném lỗi
+    if (await this.isAccountBlocked(card.userId)) {
+      run.fail('CARD', VehicleCheckinErrorMessage.ACCOUNT_BLOCKED);
+      this.gateMonitorGateway.broadcastEntryAttempt({
+        cardUid,
+        outcome: 'ACCOUNT_INVALID',
+        attemptCount: 0,
+        detectedPlate: null,
+        entryImage: null,
+        requiresEmergency: false,
+        cardOwner,
+      });
+      return { outcome: PhoneTapOutcome.ACCOUNT_INVALID };
+    }
     if (await this.isRestricted(run, card.userId)) {
       this.gateMonitorGateway.broadcastEntryAttempt({
         cardUid,
@@ -1512,6 +1539,20 @@ export class VehicleCheckinService {
     card: RfidCard,
     cardOwner: GateMonitorCardOwner | null,
   ): Promise<GateRunResult> {
+    // Chỉ chặn đường tự động - bảo vệ vẫn cho xe ra bằng check-out tay hoặc quét khẩn cấp
+    if (await this.isAccountBlocked(card.userId)) {
+      run.fail('CARD', VehicleCheckinErrorMessage.ACCOUNT_BLOCKED);
+      this.gateMonitorGateway.broadcastExitAttempt({
+        cardUid: card.cardUid,
+        outcome: 'ACCOUNT_INVALID',
+        attemptCount: 0,
+        detectedPlate: null,
+        exitImage: null,
+        requiresEmergency: false,
+        cardOwner,
+      });
+      return { outcome: PhoneTapOutcome.ACCOUNT_INVALID };
+    }
     if (await this.isRestricted(run, card.userId)) {
       this.gateMonitorGateway.broadcastExitAttempt({
         cardUid: card.cardUid,
@@ -1664,6 +1705,21 @@ export class VehicleCheckinService {
     const cardOwner = ownerUserId
       ? await this.getCardOwnerInfo(ownerUserId)
       : null;
+    if (ownerUserId && (await this.isAccountBlocked(ownerUserId))) {
+      this.logger.warn(
+        `[ENTRY EMERGENCY SCAN] Khong mo cong: chu xe ${detectedPlate} bi khoa hoac da xoa`,
+      );
+      this.gateMonitorGateway.broadcastEntryAttempt({
+        cardUid: null,
+        outcome: 'ACCOUNT_INVALID',
+        attemptCount: 0,
+        detectedPlate,
+        entryImage: recognition.image,
+        requiresEmergency: false,
+        cardOwner,
+      });
+      return;
+    }
 
     const saved = await this.openSession({
       vehicleId: vehicle.id,
@@ -2433,6 +2489,15 @@ export class VehicleCheckinService {
 
   private bufferToDataUri(buffer: Buffer, mime = 'image/jpeg'): string {
     return `data:${mime};base64,${buffer.toString('base64')}`;
+  }
+
+  /**
+   * Thẻ còn hiệu lực chưa đủ: chủ thẻ bị khoá hoặc đã xoá thì không được tự qua cổng. Khoá
+   * tài khoản không đụng tới bản ghi thẻ nên phải kiểm ở đây.
+   */
+  private async isAccountBlocked(userId: number): Promise<boolean> {
+    const user = await this.userRepository.findById(userId);
+    return !user || user.isDelete || user.status !== UserStatus.ACTIVE;
   }
 
   private async getCardOwnerInfo(
