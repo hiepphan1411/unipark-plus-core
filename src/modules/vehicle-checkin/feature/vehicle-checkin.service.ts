@@ -227,9 +227,22 @@ export class VehicleCheckinService {
     const existing =
       await this.vehicleCheckinRepository.findVehicleByPlate(plate);
     if (existing && existing.userId && existing.userId !== userId) {
-      throw new ConflictException(
-        VehicleCheckinErrorMessage.PLATE_ALREADY_REGISTERED,
-      );
+      // Chủ cũ đã gỡ xe khỏi tài khoản (bán xe) thì người mua khai lại được. Xe còn gắn với tài
+      // khoản khác thì không tự giành được - phải mang giấy đăng ký xe tới admin chuyển chủ.
+      if (!existing.isDelete) {
+        throw new ConflictException(
+          VehicleCheckinErrorMessage.PLATE_ALREADY_REGISTERED,
+        );
+      }
+      if (
+        await this.vehicleCheckinRepository.findActiveSessionByVehicleId(
+          existing.id,
+        )
+      ) {
+        throw new ConflictException(
+          VehicleCheckinErrorMessage.PLATE_ALREADY_IN_LOT,
+        );
+      }
     }
 
     const ownedVehicles =

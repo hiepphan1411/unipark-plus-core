@@ -6,11 +6,14 @@ import {
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Query,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -19,6 +22,7 @@ import { AdminVehiclesService } from './admin-vehicles.service';
 import {
   AdminVehicleItemDto,
   ListVehiclesQueryDto,
+  TransferVehicleDto,
   UpdateVehicleDto,
 } from '../dto/admin-vehicles.dto';
 import type { Paginated } from '../dto/admin-common.dto';
@@ -61,6 +65,29 @@ export class AdminVehiclesController {
     @CurrentUser() actor: RequestUser,
   ): Promise<AdminVehicleItemDto> {
     return this.vehiclesService.update(id, dto, actor);
+  }
+
+  @Post(':id/transfer')
+  @ApiOperation({
+    summary: 'Chuyển chủ xe',
+    description:
+      'Dùng khi bán xe hoặc tranh chấp biển số, sau khi đã đối chiếu giấy đăng ký xe. Bắt buộc loại giấy tờ + ghi chú xác minh. ' +
+      'Xe đang trong bãi -> 400. Ghi nhật ký hệ thống, gửi thông báo cho chủ cũ và chủ mới. Lịch sử gửi xe cũ vẫn thuộc chủ cũ.',
+  })
+  @ApiOkResponse({ type: AdminVehicleItemDto })
+  @ApiBadRequestResponse({
+    description:
+      'Xe đang trong bãi, đã thuộc tài khoản này, hoặc tài khoản nhận bị khóa.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Không tìm thấy xe hoặc tài khoản nhận.',
+  })
+  transfer(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: TransferVehicleDto,
+    @CurrentUser() actor: RequestUser,
+  ): Promise<AdminVehicleItemDto> {
+    return this.vehiclesService.transferOwner(id, dto, actor);
   }
 
   @Delete(':id')

@@ -2038,3 +2038,87 @@ describe('VehicleCheckinService.getMyCurrentSession', () => {
     });
   });
 });
+
+describe('VehicleCheckinService.registerMyVehicle - bán xe / tranh chấp biển số', () => {
+  let service: VehicleCheckinService;
+  let repo: jest.Mocked<
+    Pick<
+      VehicleCheckinRepository,
+      | 'findVehicleByPlate'
+      | 'findVehiclesByUserId'
+      | 'clearDefaultVehicles'
+      | 'saveVehicle'
+      | 'findActiveSessionByVehicleId'
+    >
+  >;
+
+  const soldVehicle = () =>
+    Object.assign(new Vehicle(), {
+      id: 7,
+      plate: '59F112345',
+      userId: 42,
+      isDefault: false,
+      isDelete: true,
+    });
+
+  beforeEach(() => {
+    repo = {
+      findVehicleByPlate: jest.fn(),
+      findVehiclesByUserId: jest.fn().mockResolvedValue([]),
+      clearDefaultVehicles: jest.fn().mockResolvedValue(undefined),
+      saveVehicle: jest.fn(async (v: Vehicle) => v),
+      findActiveSessionByVehicleId: jest.fn().mockResolvedValue(null),
+    };
+    service = new VehicleCheckinService(
+      {} as MqttService,
+      {} as AiRecognitionService,
+      {} as CameraCaptureService,
+      repo as unknown as VehicleCheckinRepository,
+      {} as UserRepository,
+      { get: jest.fn() } as unknown as ConfigService,
+      {} as RfidRecognitionAttemptRepository,
+      {} as GateMonitorGateway,
+      {} as PaymentService,
+      {} as PricingService,
+      { send: jest.fn() } as unknown as NotificationService,
+      {} as ReputationService,
+      parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
+    );
+  });
+
+  it('chủ cũ đã gỡ xe (bán xe): người mua khai lại được, xe gắn sang tài khoản mới', async () => {
+    repo.findVehicleByPlate.mockResolvedValue(soldVehicle());
+
+    const result = await service.registerMyVehicle(57, { plate: '59F1-12345' });
+
+    expect(repo.saveVehicle).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 7, userId: 57, isDelete: false }),
+    );
+    expect(result.id).toBe(7);
+  });
+
+  it('biển vẫn đang gắn tài khoản khác: 409, hướng dẫn mang giấy đăng ký xe tới admin', async () => {
+    repo.findVehicleByPlate.mockResolvedValue(
+      Object.assign(soldVehicle(), { isDelete: false }),
+    );
+
+    await expect(
+      service.registerMyVehicle(57, { plate: '59F1-12345' }),
+    ).rejects.toThrow(VehicleCheckinErrorMessage.PLATE_ALREADY_REGISTERED);
+    expect(repo.saveVehicle).not.toHaveBeenCalled();
+  });
+
+  it('xe đã gỡ nhưng còn phiên gửi trong bãi: chưa cho khai lại', async () => {
+    repo.findVehicleByPlate.mockResolvedValue(soldVehicle());
+    repo.findActiveSessionByVehicleId.mockResolvedValue(
+      buildSession({ userId: 42 }),
+    );
+
+    await expect(
+      service.registerMyVehicle(57, { plate: '59F1-12345' }),
+    ).rejects.toThrow(ConflictException);
+    expect(repo.saveVehicle).not.toHaveBeenCalled();
+  });
+});

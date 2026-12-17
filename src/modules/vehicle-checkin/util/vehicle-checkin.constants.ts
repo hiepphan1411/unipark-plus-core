@@ -31,7 +31,7 @@ export enum VehicleCheckinErrorMessage {
   IMAGE_REQUIRED = 'Ảnh xe (field "image") là bắt buộc',
   PLATE_CONFIDENCE_TOO_LOW = 'Không nhận diện được biển số với độ tin cậy đủ cao (>= 0.8)',
   AI_SERVICE_UNAVAILABLE = 'Không gọi được AI service để nhận diện biển số',
-  PLATE_ALREADY_REGISTERED = 'Biển số này đã được đăng ký cho một tài khoản khác',
+  PLATE_ALREADY_REGISTERED = 'Biển số này đang thuộc một tài khoản khác. Nếu bạn đã mua lại xe hoặc biển bị khai nhầm, mang giấy đăng ký xe tới quản trị viên để chuyển chủ',
   VEHICLE_NOT_OWNED = 'Phương tiện không thuộc về tài khoản này',
   CARD_NOT_FOUND = 'Thẻ RFID không tồn tại, đang bị chủ thẻ khoá hoặc đã bị vô hiệu hoá',
   NO_REGISTERED_VEHICLE = 'Chủ thẻ chưa đăng ký phương tiện nào',
