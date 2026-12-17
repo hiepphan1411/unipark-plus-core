@@ -83,6 +83,12 @@ export type AutoRenewResult =
   | { status: 'INSUFFICIENT_BALANCE'; packageName: string; price: string }
   | { status: 'PACKAGE_UNAVAILABLE' };
 
+/** Việc phải xong cùng transaction với khoản phí gửi xe (vd: đóng phiên) - ném lỗi là huỷ cả khoản phí. */
+export type ParkingFeeCommit = (
+  manager: EntityManager,
+  transaction: Transaction,
+) => Promise<void>;
+
 const REFERENCE_CODE_GENERATION_MAX_ATTEMPTS = 5;
 
 function applyPercentDiscount(price: string, percent: number): Decimal {
@@ -371,16 +377,21 @@ export class PaymentService {
   /**
    * 4.2 - Trừ tiền khi checkout. Được VehicleCheckinModule gọi nội bộ (function call trong
    * cùng process), KHÔNG qua SePay: tiền đã nằm sẵn trong ví UniPark+ từ bước nạp tiền.
+   *
+   * `onCommit` chạy trong CÙNG transaction với lần trừ ví (đóng phiên gửi xe): đóng phiên lỗi
+   * thì tiền cũng được hoàn tác, không có cảnh trừ ví xong mà phiên vẫn mở rồi quẹt lại bị
+   * trừ lần hai. Thông báo số dư mới chỉ gửi sau khi transaction đã commit.
    */
   async deductFromWallet(
     userId: number,
     amount: number | string,
-    _sessionId?: number,
+    onCommit?: ParkingFeeCommit,
   ): Promise<TransactionResponseDto> {
     const { wallet, transaction } = await this.debitWallet(
       userId,
       new Decimal(amount),
       TransactionType.PARKING_FEE,
+      onCommit,
     );
     this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
     return toTransactionResponseDto(transaction);
@@ -759,12 +770,14 @@ export class PaymentService {
    * gắn với ví của họ, KHÔNG trừ balance - chỉ ghi nhận để xem lại sau (chưa có cơ chế tự
    * động thu hồi ở lần nạp tiếp theo).
    */
+  /** Ghi nợ phí gửi xe. `onCommit` giống deductFromWallet: khoản nợ và việc đóng phiên cùng thành công hoặc cùng huỷ. */
   async recordUnpaidParkingFee(
     userId: number,
     amount: number,
+    onCommit?: ParkingFeeCommit,
   ): Promise<TransactionResponseDto> {
     const wallet = await this.walletRepository.findOrCreateByUserId(userId);
-    const transaction = await this.transactionRepository.create({
+    const data: Partial<Transaction> = {
       walletId: wallet.id,
       userId,
       amount: amount.toFixed(2),
@@ -772,7 +785,17 @@ export class PaymentService {
       status: TransactionStatus.PENDING,
       referenceCode: null,
       method: PaymentMethod.WALLET,
-    });
+    };
+    const transaction = onCommit
+      ? await this.withTransaction(async (manager) => {
+          const created = await this.transactionRepository.createWithManager(
+            manager,
+            data,
+          );
+          await onCommit(manager, created);
+          return created;
+        })
+      : await this.transactionRepository.create(data);
     return toTransactionResponseDto(transaction);
   }
 

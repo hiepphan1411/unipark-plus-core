@@ -274,7 +274,7 @@ describe('PaymentService', () => {
         Promise.resolve(buildTransaction(data)),
       );
 
-      await service.deductFromWallet(wallet.userId, 30000, 999);
+      await service.deductFromWallet(wallet.userId, 30000);
 
       expect(wallet.balance).toBe('70000.00');
       expect(transactionRepository.createWithManager).toHaveBeenCalledWith(
@@ -292,6 +292,31 @@ describe('PaymentService', () => {
         wallet,
         expect.anything(),
       );
+    });
+
+    it('onCommit (đóng phiên) chạy trong cùng transaction; nó lỗi thì rollback cả khoản trừ ví và không báo số dư mới', async () => {
+      const wallet = buildWallet({ balance: '100000.00' });
+      walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
+      walletRepository.lockByUserId.mockResolvedValue(wallet);
+      walletRepository.save.mockImplementation((_m, w) => Promise.resolve(w));
+      transactionRepository.createWithManager.mockImplementation((_m, data) =>
+        Promise.resolve(buildTransaction(data)),
+      );
+      const onCommit = jest
+        .fn()
+        .mockRejectedValue(new Error('phiên đã bị đóng'));
+
+      await expect(
+        service.deductFromWallet(wallet.userId, 30000, onCommit),
+      ).rejects.toThrow('phiên đã bị đóng');
+
+      expect(onCommit).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ amount: '30000.00' }),
+      );
+      expect(fakeQueryRunner.rollbackTransaction).toHaveBeenCalled();
+      expect(fakeQueryRunner.commitTransaction).not.toHaveBeenCalled();
+      expect(walletGateway.emitWalletUpdate).not.toHaveBeenCalled();
     });
 
     it('throws InsufficientBalanceException and leaves the wallet/transactions untouched when balance is too low', async () => {
@@ -700,6 +725,29 @@ describe('PaymentService', () => {
         }),
       );
       expect(wallet.balance).toBe('5000.00'); // không đổi
+    });
+
+    it('có onCommit: ghi nợ bằng manager của transaction rồi mới đóng phiên trong cùng transaction', async () => {
+      const wallet = buildWallet({ balance: '5000.00' });
+      walletRepository.findOrCreateByUserId.mockResolvedValue(wallet);
+      transactionRepository.createWithManager.mockImplementation((_m, data) =>
+        Promise.resolve(buildTransaction({ ...data, id: 88 })),
+      );
+      const onCommit = jest.fn().mockResolvedValue(undefined);
+
+      const result = await service.recordUnpaidParkingFee(
+        wallet.userId,
+        15000,
+        onCommit,
+      );
+
+      expect(transactionRepository.create).not.toHaveBeenCalled();
+      expect(onCommit).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: 88, status: TransactionStatus.PENDING }),
+      );
+      expect(fakeQueryRunner.commitTransaction).toHaveBeenCalled();
+      expect(result.id).toBe(88);
     });
   });
 

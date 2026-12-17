@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { plateKey, plateKeySql } from '../util/plate-normalizer.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -27,6 +27,7 @@ import {
   CameraType,
   CheckoutPaymentMethod,
   MASKED_PLATE_SUFFIX,
+  VehicleCheckinErrorMessage,
 } from '../util/vehicle-checkin.constants';
 
 @Injectable()
@@ -238,6 +239,31 @@ export class VehicleCheckinRepository {
 
   saveSession(session: ParkingSession): Promise<ParkingSession> {
     return this.parkingSessionRepository.save(session);
+  }
+
+  runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
+    return this.parkingSessionRepository.manager.transaction(work);
+  }
+
+  /**
+   * Lưu phiên đang đóng trong transaction của khoản phí. Khoá dòng phiên (FOR UPDATE) rồi mới
+   * kiểm trạng thái: hai đường ra chạy cùng lúc (quẹt thẻ và bảo vệ bấm tay) xếp hàng ở đây,
+   * đường đến sau thấy phiên đã đóng và ném lỗi - transaction huỷ luôn khoản trừ ví của nó.
+   */
+  async saveClosingSession(
+    manager: EntityManager,
+    session: ParkingSession,
+  ): Promise<ParkingSession> {
+    const current = await manager.findOne(ParkingSession, {
+      where: { id: session.id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!current || current.status !== CheckinStatus.CHECKED_IN) {
+      throw new ConflictException(
+        VehicleCheckinErrorMessage.SESSION_ALREADY_CLOSED,
+      );
+    }
+    return manager.save(ParkingSession, session);
   }
 
   // Thẻ chủ đã tự khoá trên app (locked_at) bị cổng coi như không hợp lệ, giống thẻ đã thu hồi

@@ -980,11 +980,21 @@ export class VehicleCheckinService {
     });
   }
 
+  /**
+   * Tính phí rồi thu theo thứ tự gói → ví → nợ → QR. Nhánh nào cũng gọi `commit` (lưu phiên đã
+   * đóng) bên trong transaction của chính khoản phí đó: trừ ví/ghi nợ và đóng phiên cùng thành
+   * công hoặc cùng huỷ, phiên đã bị lượt khác đóng thì khoản phí lần này bị hoàn tác.
+   */
   private async resolveCheckoutFee(
     session: ParkingSession,
     exitTime: Date,
+    commit: CheckoutCommit,
     trace?: FlowTrace,
   ): Promise<CheckoutFeeResult> {
+    const commitAlone = (result: CheckoutFeeResult) =>
+      this.vehicleCheckinRepository.runInTransaction((manager) =>
+        commit(manager, result),
+      );
     const charge = await this.pricingService.calculateCharge(
       session.entryTime,
       exitTime,
@@ -1005,7 +1015,7 @@ export class VehicleCheckinService {
       const { qrDataUrl, emvPayload } =
         await this.paymentService.generateParkingFeeQr(fee, referenceCode);
       trace?.('PAYMENT', `Khách vãng lai - sinh QR SePay ${formatVnd(fee)}`);
-      return {
+      const result: CheckoutFeeResult = {
         fee,
         charge,
         coveredByPackage: false,
@@ -1015,12 +1025,13 @@ export class VehicleCheckinService {
         qrPayload: emvPayload,
         closeNow: false,
       };
+      await commitAlone(result);
+      return result;
     }
+    const userId = session.userId;
 
     // Gói tháng chỉ miễn phí lượt - phạt qua đêm là vi phạm nên vẫn thu
-    const coveredByPackage = await this.paymentService.hasActivePackage(
-      session.userId,
-    );
+    const coveredByPackage = await this.paymentService.hasActivePackage(userId);
     trace?.(
       'PACKAGE',
       coveredByPackage
@@ -1028,7 +1039,7 @@ export class VehicleCheckinService {
         : 'Không có gói tháng - tính phí lượt',
       coveredByPackage ? 'success' : 'info',
     );
-    const benefits = await this.reputationService.getBenefits(session.userId);
+    const benefits = await this.reputationService.getBenefits(userId);
     const reputationDiscount = coveredByPackage
       ? 0
       : Math.round((charge.baseFee * benefits.feeDiscountPercent) / 100);
@@ -1042,79 +1053,80 @@ export class VehicleCheckinService {
     const fee =
       (coveredByPackage ? 0 : charge.baseFee - reputationDiscount) +
       charge.overnightPenalty;
+    const base = { fee, charge, coveredByPackage, reputationDiscount };
     if (fee === 0) {
-      trace?.('PAYMENT', 'Không phải trả gì', 'success');
-      return {
+      const result: CheckoutFeeResult = {
+        ...base,
         fee: 0,
-        charge,
-        coveredByPackage,
-        reputationDiscount,
         paymentMethod: CheckoutPaymentMethod.ACTIVE_PACKAGE,
         closeNow: true,
       };
+      await commitAlone(result);
+      trace?.('PAYMENT', 'Không phải trả gì', 'success');
+      return result;
     }
 
     try {
-      const transaction = await this.paymentService.deductFromWallet(
-        session.userId,
-        fee,
-      );
-      trace?.('PAYMENT', `Đã trừ ví ${formatVnd(fee)}`, 'success', {
-        transactionId: transaction.id,
-      });
-      return {
-        fee,
-        charge,
-        coveredByPackage,
-        reputationDiscount,
+      const result: CheckoutFeeResult = {
+        ...base,
         paymentMethod: CheckoutPaymentMethod.WALLET_DEDUCTED,
-        transactionId: transaction.id,
         closeNow: true,
       };
+      await this.paymentService.deductFromWallet(
+        userId,
+        fee,
+        (manager, transaction) => {
+          result.transactionId = transaction.id;
+          return commit(manager, result);
+        },
+      );
+      trace?.('PAYMENT', `Đã trừ ví ${formatVnd(fee)}`, 'success', {
+        transactionId: result.transactionId,
+      });
+      return result;
     } catch (error) {
       if (!(error instanceof InsufficientBalanceException)) {
         throw error;
       }
-      const outstanding = await this.paymentService.getOutstandingParkingDebt(
-        session.userId,
-      );
+      const outstanding =
+        await this.paymentService.getOutstandingParkingDebt(userId);
       if (outstanding + fee > benefits.debtLimit) {
         const referenceCode = generateReferenceCode();
         const { qrDataUrl, emvPayload } =
           await this.paymentService.generateParkingFeeQr(fee, referenceCode);
-        trace?.(
-          'PAYMENT',
-          `Ví không đủ, hạng ${benefits.label} chỉ được nợ ${formatVnd(benefits.debtLimit)} (đang nợ ${formatVnd(outstanding)}) - thu qua QR`,
-          'warn',
-        );
-        return {
-          fee,
-          charge,
-          coveredByPackage,
-          reputationDiscount,
+        const result: CheckoutFeeResult = {
+          ...base,
           paymentMethod: CheckoutPaymentMethod.SEPAY_PENDING,
           referenceCode,
           qrCode: qrDataUrl,
           qrPayload: emvPayload,
           closeNow: false,
         };
+        await commitAlone(result);
+        trace?.(
+          'PAYMENT',
+          `Ví không đủ, hạng ${benefits.label} chỉ được nợ ${formatVnd(benefits.debtLimit)} (đang nợ ${formatVnd(outstanding)}) - thu qua QR`,
+          'warn',
+        );
+        return result;
       }
-      const transaction = await this.paymentService.recordUnpaidParkingFee(
-        session.userId,
-        fee,
-      );
-      trace?.('PAYMENT', `Ví không đủ - ghi nợ ${formatVnd(fee)}`, 'warn', {
-        transactionId: transaction.id,
-      });
-      return {
-        fee,
-        charge,
-        coveredByPackage,
-        reputationDiscount,
+      const result: CheckoutFeeResult = {
+        ...base,
         paymentMethod: CheckoutPaymentMethod.WALLET_DEBT,
-        transactionId: transaction.id,
         closeNow: true,
       };
+      await this.paymentService.recordUnpaidParkingFee(
+        userId,
+        fee,
+        (manager, transaction) => {
+          result.transactionId = transaction.id;
+          return commit(manager, result);
+        },
+      );
+      trace?.('PAYMENT', `Ví không đủ - ghi nợ ${formatVnd(fee)}`, 'warn', {
+        transactionId: result.transactionId,
+      });
+      return result;
     }
   }
 
@@ -1210,30 +1222,45 @@ export class VehicleCheckinService {
         `${LostVehicleErrorMessage.VEHICLE_HELD} (mã ${hold.code})`,
       );
     }
-    const result = await this.resolveCheckoutFee(session, exitTime, trace);
 
-    session.exitPlate = options.exitPlate;
-    session.exitTime = exitTime;
-    session.feeToBePaid = result.fee;
-    session.overnightPenalty = result.charge.overnightPenalty || null;
-    session.reputationDiscount = result.reputationDiscount || null;
-    session.checkoutPaymentMethod = result.paymentMethod;
-    session.paymentTransactionId = result.transactionId ?? null;
-    session.durationMinutes = this.calculateDurationMinutes(
-      session.entryTime,
+    // Biến chứa thay vì `let`: TypeScript không theo được phép gán bên trong callback
+    const closed: { session?: ParkingSession } = {};
+    const commit: CheckoutCommit = async (manager, result) => {
+      session.exitPlate = options.exitPlate;
+      session.exitTime = exitTime;
+      session.feeToBePaid = result.fee;
+      session.overnightPenalty = result.charge.overnightPenalty || null;
+      session.reputationDiscount = result.reputationDiscount || null;
+      session.checkoutPaymentMethod = result.paymentMethod;
+      session.paymentTransactionId = result.transactionId ?? null;
+      session.durationMinutes = this.calculateDurationMinutes(
+        session.entryTime,
+        exitTime,
+      );
+      session.status = result.closeNow
+        ? CheckinStatus.CHECKED_OUT
+        : CheckinStatus.AWAITING_PAYMENT;
+      if (result.referenceCode) {
+        session.paymentReferenceCode = result.referenceCode;
+      }
+      if (options.exitImage !== undefined) {
+        session.exitImage = options.exitImage;
+      }
+      closed.session = await this.vehicleCheckinRepository.saveClosingSession(
+        manager,
+        session,
+      );
+    };
+    const result = await this.resolveCheckoutFee(
+      session,
       exitTime,
+      commit,
+      trace,
     );
-    session.status = result.closeNow
-      ? CheckinStatus.CHECKED_OUT
-      : CheckinStatus.AWAITING_PAYMENT;
-    if (result.referenceCode) {
-      session.paymentReferenceCode = result.referenceCode;
+    if (!closed.session) {
+      throw new Error(`Phiên ${session.id} chưa được lưu sau khi thu phí`);
     }
-    if (options.exitImage !== undefined) {
-      session.exitImage = options.exitImage;
-    }
-
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    const saved = closed.session;
     void this.parkingSlotService.publish();
     trace?.(
       'SAVE',
@@ -2804,6 +2831,12 @@ export class VehicleCheckinService {
     };
   }
 }
+
+/** Lưu phiên đã đóng - chạy bên trong transaction của khoản phí. */
+type CheckoutCommit = (
+  manager: EntityManager,
+  result: CheckoutFeeResult,
+) => Promise<void>;
 
 interface CheckoutFeeResult {
   fee: number;

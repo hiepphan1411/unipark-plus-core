@@ -53,6 +53,7 @@ export enum VehicleCheckinErrorMessage {
   PHONE_TAP_TOKEN_INVALID = 'Mã lượt chạm không hợp lệ, đã dùng hoặc đã hết hạn',
   LOT_FULL = 'Bãi đã hết chỗ',
   PHONE_TAP_FAILED = 'Lỗi hệ thống khi xử lý lượt chạm điện thoại',
+  SESSION_ALREADY_CLOSED = 'Phiên gửi xe này vừa được đóng ở một lượt ra khác - không thu phí lần nữa',
 }
 
 // Cách xử lý phí khi checkout - trả về cho client biết đã miễn phí, đã trừ ví, đã ghi nợ hay
