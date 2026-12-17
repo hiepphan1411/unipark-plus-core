@@ -5,7 +5,7 @@ import { IncidentEntity } from '../../data-access/incident.entity';
 describe('IncidentController', () => {
   let controller: IncidentController;
   let incidentService: jest.Mocked<
-    Pick<IncidentService, 'getIncidents' | 'resolveIncident' | 'manualOverride'>
+    Pick<IncidentService, 'getIncidents' | 'resolveIncident'>
   >;
 
   const incident = Object.assign(new IncidentEntity(), {
@@ -17,7 +17,6 @@ describe('IncidentController', () => {
     incidentService = {
       getIncidents: jest.fn().mockResolvedValue([incident]),
       resolveIncident: jest.fn().mockResolvedValue(incident),
-      manualOverride: jest.fn().mockResolvedValue(incident),
     };
     controller = new IncidentController(
       incidentService as unknown as IncidentService,
@@ -32,11 +31,5 @@ describe('IncidentController', () => {
   it('resolveIncident truyền đúng id', async () => {
     await expect(controller.resolveIncident(1)).resolves.toBe(incident);
     expect(incidentService.resolveIncident).toHaveBeenCalledWith(1);
-  });
-
-  it('manualOverride truyền nguyên body', async () => {
-    const body = { plate: '51H-123.45', gate: 'EXIT-1' };
-    await expect(controller.manualOverride(body)).resolves.toBe(incident);
-    expect(incidentService.manualOverride).toHaveBeenCalledWith(body);
   });
 });

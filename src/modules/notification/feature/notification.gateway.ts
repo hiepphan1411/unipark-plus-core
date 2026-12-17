@@ -66,6 +66,10 @@ export class NotificationGateway
   }
 
   /** Trả về số socket đã nhận event - 0 nghĩa là user không mở app, chỉ còn trông vào push. */
+  isConnected(userId: number): boolean {
+    return (this.socketsByUserId.get(userId)?.size ?? 0) > 0;
+  }
+
   emitNewNotification(
     userId: number,
     notification: NotificationResponseDto,

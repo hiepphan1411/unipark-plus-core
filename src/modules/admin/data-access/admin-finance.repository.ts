@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { GateAuditLog } from '../../vehicle-checkin/data-access/gate-audit-log.entity';
 import type {
   ListSessionsQueryDto,
   ListTransactionsQueryDto,
@@ -228,5 +229,13 @@ export class AdminFinanceRepository {
       [id],
     );
     return row ?? null;
+  }
+
+  /** Lượt vào/ra bằng tay hoặc nút khẩn cấp của phiên này - để đối chiếu khi có khiếu nại mất xe */
+  findGateAuditBySession(sessionId: string): Promise<GateAuditLog[]> {
+    return this.dataSource.getRepository(GateAuditLog).find({
+      where: { sessionId },
+      order: { chainSeq: 'ASC' },
+    });
   }
 }

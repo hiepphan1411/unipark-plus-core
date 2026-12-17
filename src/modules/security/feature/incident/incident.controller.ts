@@ -1,4 +1,11 @@
-import { Controller, Get, Patch, Post, Param, Body, ParseIntPipe, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Patch,
+  Param,
+  ParseIntPipe,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IncidentService } from './incident.service';
 import { Roles } from '../../../../common/decorators/roles.decorator';
@@ -24,12 +31,5 @@ export class IncidentController {
   @ApiOperation({ summary: 'Xử lý sự cố' })
   async resolveIncident(@Param('id', ParseIntPipe) id: number) {
     return this.incidentService.resolveIncident(id);
-  }
-
-  @Roles(UserRole.SECURITY, UserRole.ADMIN)
-  @Post('manual-override')
-  @ApiOperation({ summary: 'Bảo vệ can thiệp mở cổng thủ công' })
-  async manualOverride(@Body() data: any) {
-    return this.incidentService.manualOverride(data);
   }
 }
