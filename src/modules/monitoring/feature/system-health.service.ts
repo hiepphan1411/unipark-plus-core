@@ -79,11 +79,9 @@ export class SystemHealthService implements OnModuleInit {
     this.mqttService.subscribe(
       GATE_CONTROLLER_STATUS_TOPIC,
       (_payload, meta) => {
-        this.gateController = {
-          state: String(meta.raw).trim(),
-          at: new Date(),
-        };
+        this.gateController = { state: meta.raw.trim(), at: new Date() };
       },
+      { plainText: true },
     );
   }
 
