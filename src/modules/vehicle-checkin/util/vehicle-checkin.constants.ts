@@ -31,7 +31,7 @@ export enum VehicleCheckinErrorMessage {
   IMAGE_REQUIRED = 'Ảnh xe (field "image") là bắt buộc',
   PLATE_CONFIDENCE_TOO_LOW = 'Không nhận diện được biển số với độ tin cậy đủ cao (>= 0.8)',
   AI_SERVICE_UNAVAILABLE = 'Không gọi được AI service để nhận diện biển số',
-  PLATE_ALREADY_REGISTERED = 'Biển số này đã được đăng ký cho một tài khoản khác',
+  PLATE_ALREADY_REGISTERED = 'Biển số này đang thuộc một tài khoản khác. Nếu bạn đã mua lại xe hoặc biển bị khai nhầm, mang giấy đăng ký xe tới quản trị viên để chuyển chủ',
   VEHICLE_NOT_OWNED = 'Phương tiện không thuộc về tài khoản này',
   CARD_NOT_FOUND = 'Thẻ RFID không tồn tại, đang bị chủ thẻ khoá hoặc đã bị vô hiệu hoá',
   NO_REGISTERED_VEHICLE = 'Chủ thẻ chưa đăng ký phương tiện nào',
@@ -53,6 +53,7 @@ export enum VehicleCheckinErrorMessage {
   PHONE_TAP_TOKEN_INVALID = 'Mã lượt chạm không hợp lệ, đã dùng hoặc đã hết hạn',
   LOT_FULL = 'Bãi đã hết chỗ',
   PHONE_TAP_FAILED = 'Lỗi hệ thống khi xử lý lượt chạm điện thoại',
+  SESSION_ALREADY_CLOSED = 'Phiên gửi xe này vừa được đóng ở một lượt ra khác - không thu phí lần nữa',
 }
 
 // Cách xử lý phí khi checkout - trả về cho client biết đã miễn phí, đã trừ ví, đã ghi nợ hay
@@ -138,6 +139,12 @@ export function parsePhoneCredential(
  * Dài hơn thời gian một lượt camera + AI chậm nhất, ngắn hơn thời gian khách chịu đứng chờ.
  */
 export const GATE_LANE_LOCK_TTL_MS = 60_000;
+
+/**
+ * Cửa sổ gửi lại lệnh mở barrier bị mất: firmware chờ BE tối đa 30s, mở rồi tự đóng sau tối đa
+ * 45s khi không có xe, nên quá 2 phút mà vẫn chưa nhận CLOSED thì không còn là lệnh vừa rơi nữa.
+ */
+export const LOST_BARRIER_RESEND_WINDOW_MS = 120_000;
 
 /** Kết quả một lượt chạm điện thoại - app đổi mã này thành câu hướng dẫn. */
 export enum PhoneTapOutcome {

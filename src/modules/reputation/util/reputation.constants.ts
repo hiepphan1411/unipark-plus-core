@@ -91,6 +91,12 @@ export const NGUONG_NHAN_UY_TIN: readonly {
 
 export const SUMMARY_WINDOW_DAYS = 30;
 
+/**
+ * Hạn gửi khiếu nại tính từ lúc bị trừ điểm. Ảnh vào/ra và ảnh vi phạm có hạn lưu (xem các cron
+ * dọn ảnh), quá lâu thì không còn bằng chứng để bảo vệ/admin xét lại.
+ */
+export const COMPLAINT_WINDOW_DAYS = 7;
+
 export enum ComplaintStatus {
   PENDING = 'PENDING',
   ACCEPTED = 'ACCEPTED',
@@ -141,6 +147,7 @@ export enum ReputationErrorMessage {
   EVENT_NOT_COMPLAINABLE = 'Chỉ được khiếu nại sự kiện vi phạm (VIOLATION_*)',
   EVENT_NOT_OWNED = 'Không thể khiếu nại sự kiện của người khác',
   ALREADY_COMPLAINED = 'Sự kiện này đã được khiếu nại',
+  COMPLAINT_WINDOW_EXPIRED = 'Đã quá 7 ngày kể từ lúc bị trừ điểm - không còn gửi khiếu nại được',
   COMPLAINT_NOT_FOUND = 'Không tìm thấy khiếu nại',
   COMPLAINT_NOT_PENDING = 'Khiếu nại không ở trạng thái chờ xử lý',
   COMPLAINT_NOT_ESCALATED = 'Khiếu nại chưa được leo thang lên Admin',

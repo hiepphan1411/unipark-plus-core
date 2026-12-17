@@ -82,6 +82,11 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   /**
    * retain = broker giữ lại bản tin cuối của topic - thiết bị subscribe sau (vd ESP32 vừa khởi
    * động lại) nhận được ngay trạng thái hiện tại thay vì chờ lần publish kế tiếp.
+   *
+   * Cố ý dùng QoS 0 và bỏ hẳn tin khi đang mất kết nối (không xếp hàng, không gửi lại): firmware
+   * nhận lệnh OPEN cả khi cổng đang RẢNH, nên lệnh OPEN đến trễ (QoS 1 được mqtt.js gửi lại sau khi
+   * kết nối lại) có thể mở barrier cho xe khác - mất lệnh an toàn hơn lệnh đến muộn. Lệnh bị mất
+   * thì người dùng chạm lại và backend gửi lại đúng lệnh của phiên đó (resendLostBarrierCommand).
    */
   publish(
     topic: string,
@@ -98,7 +103,7 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     this.client.publish(
       topic,
       serialized,
-      { retain: options.retain ?? false },
+      { qos: 0, retain: options.retain ?? false },
       (error) => {
         if (error) {
           this.logger.error(`MQTT publish failed: ${topic} (${error.message})`);

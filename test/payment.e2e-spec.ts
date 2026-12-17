@@ -273,7 +273,7 @@ describe('Payment (e2e)', () => {
       const { userId } = await registerAndLogin('deduct-insufficient');
 
       await expect(
-        paymentService.deductFromWallet(userId, 10000, 1),
+        paymentService.deductFromWallet(userId, 10000),
       ).rejects.toThrow();
 
       const wallet = await dataSource
@@ -297,8 +297,8 @@ describe('Payment (e2e)', () => {
       );
 
       const results = await Promise.allSettled([
-        paymentService.deductFromWallet(userId, 8000, 1),
-        paymentService.deductFromWallet(userId, 8000, 2),
+        paymentService.deductFromWallet(userId, 8000),
+        paymentService.deductFromWallet(userId, 8000),
       ]);
 
       const fulfilled = results.filter((r) => r.status === 'fulfilled');
@@ -381,7 +381,7 @@ describe('Payment (e2e)', () => {
           },
         );
 
-        await paymentService.deductFromWallet(userId, 2000, 1);
+        await paymentService.deductFromWallet(userId, 2000);
 
         const event = await updateEventPromise;
         expect(event.balance).toBe('3000.00');
