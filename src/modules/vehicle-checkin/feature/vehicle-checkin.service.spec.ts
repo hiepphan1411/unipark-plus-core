@@ -35,6 +35,7 @@ import { UserStatus } from '../../auth/util/auth.constants';
 import { InsufficientBalanceException } from '../../payment/exceptions/insufficient-balance.exception';
 import { TransactionResponseDto } from '../../payment/dto/transaction-response.dto';
 import { GateAuditService } from './gate-audit.service';
+import { LostVehicleService } from './lost-vehicle.service';
 import { GateOverrideReason } from '../util/gate-audit.constants';
 import { NotificationDelivery } from '../../notification/util/notification.constants';
 
@@ -42,6 +43,14 @@ const TEST_OPERATOR = { userId: 99, role: 'security', ipAddress: null };
 const TEST_REASON = { reason: GateOverrideReason.PLATE_UNREADABLE };
 
 // Luật nhật ký can thiệp có spec riêng (gate-audit.service.spec.ts) - ở đây chỉ cho qua
+// Mặc định không có vụ báo mất nào đang giữ xe
+function buildLostVehicleStub() {
+  return {
+    findActiveHold: jest.fn().mockResolvedValue(null),
+    recordBlockedExit: jest.fn().mockResolvedValue(undefined),
+  };
+}
+
 function buildGateAuditStub() {
   return {
     assertOverrideAllowed: jest.fn().mockResolvedValue(undefined),
@@ -199,6 +208,7 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       reputationService as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -243,6 +253,36 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     expect(result.feeToBePaid).toBe(5000);
     expect(session.status).toBe(CheckinStatus.AWAITING_PAYMENT);
     expect(session.paymentReferenceCode).toBe(result.referenceCode);
+  });
+
+  it('xe đang có báo mất: bảo vệ không cho ra bằng tay được, phiên giữ nguyên', async () => {
+    const vehicle = Object.assign(new Vehicle(), {
+      id: 1,
+      plate: '51H-123.45',
+    });
+    const session = buildSession({ userId: 42 });
+    repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
+    repo.findActiveSessionByVehicleId.mockResolvedValue(session);
+    const lost = (
+      service as unknown as {
+        lostVehicleService: ReturnType<typeof buildLostVehicleStub>;
+      }
+    ).lostVehicleService;
+    lost.findActiveHold.mockResolvedValue({ id: 'r1', code: 'BM-0001' });
+
+    await expect(
+      service.manualCheckoutOverride(
+        { ...TEST_REASON, plate: '51H-123.45' },
+        TEST_OPERATOR,
+      ),
+    ).rejects.toThrow('BM-0001');
+    expect(lost.recordBlockedExit).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'BM-0001' }),
+      'manual',
+      expect.objectContaining({ operatorUserId: 99 }),
+    );
+    expect(repo.saveSession).not.toHaveBeenCalled();
+    expect(session.status).toBe(CheckinStatus.CHECKED_IN);
   });
 
   it('quẹt thẻ mình rồi nhập biển xe người khác: từ chối, không đóng phiên', async () => {
@@ -619,6 +659,7 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
       reputationService as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -730,6 +771,7 @@ describe('VehicleCheckinService - thanh toán phiên chờ trả tiền', () => 
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -874,6 +916,7 @@ describe('VehicleCheckinService.handleExitEmergencyScan', () => {
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -1084,6 +1127,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       reputationService as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -1437,6 +1481,7 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -1588,6 +1633,7 @@ describe('VehicleCheckinService.manualCheckinOverride - chỉ nhập biển số
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -1701,6 +1747,7 @@ describe('VehicleCheckinService.getMyCurrentSession', () => {
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 

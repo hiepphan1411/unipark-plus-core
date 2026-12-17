@@ -38,6 +38,8 @@ export interface SendToRoleParams {
   title: string;
   body: string;
   data?: Record<string, string>;
+  /** Mặc định PUSH */
+  delivery?: NotificationDelivery;
 }
 
 export interface MarkReadResult {

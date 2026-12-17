@@ -152,5 +152,7 @@ export enum PhoneTapOutcome {
   AI_LOW_CONFIDENCE = 'AI_LOW_CONFIDENCE',
   PLATE_MISMATCH = 'PLATE_MISMATCH',
   LOW_REPUTATION = 'LOW_REPUTATION',
+  /** Xe đang có báo mất chưa kết luận - giữ ở cổng ra */
+  VEHICLE_HELD = 'VEHICLE_HELD',
   SYSTEM_ERROR = 'SYSTEM_ERROR',
 }

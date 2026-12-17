@@ -15,6 +15,12 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { GateAuditService } from './gate-audit.service';
+import { LostVehicleService } from './lost-vehicle.service';
+import type { LostVehicleReport } from '../data-access/lost-vehicle-report.entity';
+import {
+  LostVehicleErrorMessage,
+  type LostReportExitChannel,
+} from '../util/lost-vehicle.constants';
 import type {
   GateOperator,
   GateOverrideContextDto,
@@ -175,7 +181,24 @@ export class VehicleCheckinService {
     private readonly reputationService: ReputationService,
     private readonly parkingSlotService: ParkingSlotService,
     private readonly gateAuditService: GateAuditService,
+    private readonly lostVehicleService: LostVehicleService,
   ) {}
+
+  /**
+   * Chốt "giữ xe" của báo mất xe: có vụ đang giữ phiên này thì ghi lượt bị chặn, báo bảo vệ và
+   * trả vụ đó để nơi gọi từ chối lượt ra theo cách của luồng mình.
+   */
+  async checkExitHold(
+    sessionId: string,
+    channel: LostReportExitChannel,
+    detail?: { operatorUserId?: number; plate?: string | null },
+  ): Promise<LostVehicleReport | null> {
+    const hold = await this.lostVehicleService.findActiveHold(sessionId);
+    if (hold) {
+      await this.lostVehicleService.recordBlockedExit(hold, channel, detail);
+    }
+    return hold;
+  }
 
   ping(): { status: string; module: string } {
     return { status: 'ok', module: VEHICLE_CHECKIN_MODULE_NAME };
@@ -773,6 +796,17 @@ export class VehicleCheckinService {
     );
     run.step('AI', 'skipped', 'Bảo vệ nhập tay biển số - bỏ qua AI');
 
+    // Xe đang báo mất: kể cả admin cũng phải kết luận báo mất trước, không mở tay được
+    const hold = await this.checkExitHold(session.id, 'manual', {
+      operatorUserId: operator.userId,
+      plate: dto.plate,
+    });
+    if (hold) {
+      const message = `${LostVehicleErrorMessage.VEHICLE_HELD} (mã ${hold.code})`;
+      run.fail('MATCH', message);
+      throw new ForbiddenException(message);
+    }
+
     // Thẻ/điện thoại đi kèm chỉ được đóng phiên của chính chủ - không thì quẹt thẻ mình rồi gõ
     // biển xe người khác là lấy được xe người khác
     const credential = dto.cardUid ? await this.resolveCard(dto.cardUid) : null;
@@ -1168,6 +1202,14 @@ export class VehicleCheckinService {
     },
   ): Promise<CheckoutOutcome> {
     const { exitTime, trace } = options;
+    // Lưới an toàn: mọi đường ra đều đi qua đây, kể cả đường sau này quên kiểm tra giữ xe
+    const hold = await this.lostVehicleService.findActiveHold(session.id);
+    if (hold) {
+      trace?.('SAVE', `Xe đang có báo mất ${hold.code}`, 'error');
+      throw new ForbiddenException(
+        `${LostVehicleErrorMessage.VEHICLE_HELD} (mã ${hold.code})`,
+      );
+    }
     const result = await this.resolveCheckoutFee(session, exitTime, trace);
 
     session.exitPlate = options.exitPlate;
@@ -1669,6 +1711,29 @@ export class VehicleCheckinService {
       'success',
     );
 
+    const hold = await this.checkExitHold(
+      session.id,
+      parsePhoneCredential(card.cardUid) !== null ? 'phone' : 'card',
+      { plate: session.entryPlate },
+    );
+    if (hold) {
+      run.fail(
+        'SESSION',
+        `Xe đang có báo mất ${hold.code} - giữ người lấy xe, bảo vệ tới kiểm tra`,
+      );
+      this.gateMonitorGateway.broadcastExitAttempt({
+        cardUid: card.cardUid,
+        outcome: 'VEHICLE_HELD',
+        attemptCount: 0,
+        detectedPlate: session.entryPlate,
+        exitImage: null,
+        requiresEmergency: false,
+        cardOwner,
+        lostReportCode: hold.code,
+      });
+      return { outcome: PhoneTapOutcome.VEHICLE_HELD };
+    }
+
     const buffer = await this.captureGatePhoto(run, CameraType.EXIT_GATE);
     if (!buffer) {
       return { outcome: 'CAMERA_ERROR' };
@@ -1874,6 +1939,22 @@ export class VehicleCheckinService {
     const cardOwner = session.userId
       ? await this.getCardOwnerInfo(session.userId)
       : null;
+    const hold = await this.checkExitHold(session.id, 'emergency', {
+      plate: detectedPlate,
+    });
+    if (hold) {
+      this.gateMonitorGateway.broadcastExitAttempt({
+        cardUid: null,
+        outcome: 'VEHICLE_HELD',
+        attemptCount: 0,
+        detectedPlate,
+        exitImage: recognition.image,
+        requiresEmergency: false,
+        cardOwner,
+        lostReportCode: hold.code,
+      });
+      return;
+    }
     const outcome = await this.closeSession(session, {
       exitTime: new Date(),
       exitPlate: detectedPlate,
@@ -2158,7 +2239,15 @@ export class VehicleCheckinService {
       direction === 'entry'
         ? VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND
         : VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND,
-      { action: 'DENY', cardUid, reason },
+      {
+        action: 'DENY',
+        cardUid,
+        reason,
+        // Kiosk chỉ hiện "liên hệ bảo vệ" - không cho người đang lấy xe biết xe bị báo mất
+        ...(reason === PhoneTapOutcome.VEHICLE_HELD
+          ? { code: PhoneTapOutcome.SYSTEM_ERROR }
+          : {}),
+      },
     );
   }
 

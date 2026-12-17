@@ -180,6 +180,26 @@ export class VehicleCheckinRepository {
     await this.vehicleRepository.update({ userId }, { isDefault: false });
   }
 
+  /** Các lượt gần nhất của một xe (mới nhất trước) - để bảo vệ xác minh khi có báo mất xe. */
+  findRecentSessionsByVehicleId(
+    vehicleId: number,
+    limit: number,
+  ): Promise<ParkingSession[]> {
+    return this.parkingSessionRepository.find({
+      where: { vehicleId },
+      order: { entryTime: 'DESC' },
+      take: limit,
+    });
+  }
+
+  findSessionById(id: string): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository.findOne({ where: { id } });
+  }
+
+  findVehicleById(id: number): Promise<Vehicle | null> {
+    return this.vehicleRepository.findOne({ where: { id } });
+  }
+
   findActiveSessionByVehicleId(
     vehicleId: number,
   ): Promise<ParkingSession | null> {
