@@ -140,6 +140,12 @@ export function parsePhoneCredential(
  */
 export const GATE_LANE_LOCK_TTL_MS = 60_000;
 
+/**
+ * Cửa sổ gửi lại lệnh mở barrier bị mất: firmware chờ BE tối đa 30s, mở rồi tự đóng sau tối đa
+ * 45s khi không có xe, nên quá 2 phút mà vẫn chưa nhận CLOSED thì không còn là lệnh vừa rơi nữa.
+ */
+export const LOST_BARRIER_RESEND_WINDOW_MS = 120_000;
+
 /** Kết quả một lượt chạm điện thoại - app đổi mã này thành câu hướng dẫn. */
 export enum PhoneTapOutcome {
   MATCHED = 'MATCHED',

@@ -104,20 +104,22 @@ function buildSession(overrides: Partial<ParkingSession> = {}): ParkingSession {
 
 /** Giả lập transaction: callback đóng phiên chạy ngay, như PaymentService làm trong transaction thật. */
 const FAKE_MANAGER = {} as EntityManager;
-function payingWith<T extends { id: number }>(transaction: T) {
+function payingWith(transaction: { id: number }) {
   return async (
     _userId: number,
     _amount: number | string,
     onCommit?: (manager: EntityManager, tx: Transaction) => Promise<void>,
-  ): Promise<T> => {
+  ): Promise<TransactionResponseDto> => {
     await onCommit?.(FAKE_MANAGER, transaction as unknown as Transaction);
-    return transaction;
+    return transaction as unknown as TransactionResponseDto;
   };
 }
 
 /** Thêm 2 hàm transaction của repository, lưu phiên vẫn đi qua mock saveSession sẵn có. */
 function withCheckoutTx<R extends object>(repo: R): R {
-  const saveSession = (repo as { saveSession?: (s: ParkingSession) => Promise<ParkingSession> }).saveSession;
+  const saveSession = (
+    repo as { saveSession?: (s: ParkingSession) => Promise<ParkingSession> }
+  ).saveSession;
   return Object.assign(repo, {
     runInTransaction: jest.fn((work: (m: EntityManager) => Promise<unknown>) =>
       work(FAKE_MANAGER),
@@ -370,16 +372,20 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
     paymentService.hasActivePackage.mockResolvedValue(false);
     pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
-    paymentService.deductFromWallet.mockImplementation(payingWith(
-      {} as TransactionResponseDto,
-    ));
+    paymentService.deductFromWallet.mockImplementation(
+      payingWith({} as TransactionResponseDto),
+    );
 
     const result = await service.manualCheckoutOverride(
       { ...TEST_REASON, plate: '51H-123.45' },
       TEST_OPERATOR,
     );
 
-    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(42, 9000, expect.any(Function));
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(
+      42,
+      9000,
+      expect.any(Function),
+    );
     expect(paymentService.recordUnpaidParkingFee).not.toHaveBeenCalled();
     expect(result.paymentMethod).toBe(CheckoutPaymentMethod.WALLET_DEDUCTED);
     expect(result.feeToBePaid).toBe(9000);
@@ -397,9 +403,9 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
     paymentService.hasActivePackage.mockResolvedValue(false);
     pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
-    paymentService.deductFromWallet.mockImplementation(payingWith(
-      {} as TransactionResponseDto,
-    ));
+    paymentService.deductFromWallet.mockImplementation(
+      payingWith({} as TransactionResponseDto),
+    );
     rfidRecognitionAttemptRepository.getExitScanImage.mockResolvedValue(
       'data:image/jpeg;base64,emergency-exit',
     );
@@ -444,9 +450,11 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       new InsufficientBalanceException(),
     );
     // Giao dịch ghi nợ được gắn vào phiên qua paymentTransactionId
-    paymentService.recordUnpaidParkingFee.mockImplementation(payingWith({
-      id: 77,
-    } as TransactionResponseDto));
+    paymentService.recordUnpaidParkingFee.mockImplementation(
+      payingWith({
+        id: 77,
+      } as TransactionResponseDto),
+    );
 
     const result = await service.manualCheckoutOverride(
       { ...TEST_REASON, plate: '51H-123.45' },
@@ -502,9 +510,9 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.findActiveCardByUid.mockResolvedValue(card);
     paymentService.hasActivePackage.mockResolvedValue(false);
     pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
-    paymentService.deductFromWallet.mockImplementation(payingWith(
-      {} as TransactionResponseDto,
-    ));
+    paymentService.deductFromWallet.mockImplementation(
+      payingWith({} as TransactionResponseDto),
+    );
     rfidRecognitionAttemptRepository.getLastImage.mockResolvedValue(
       'data:image/jpeg;base64,fake-exit',
     );
@@ -552,9 +560,9 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
     paymentService.hasActivePackage.mockResolvedValue(false);
     pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
-    paymentService.deductFromWallet.mockImplementation(payingWith(
-      {} as TransactionResponseDto,
-    ));
+    paymentService.deductFromWallet.mockImplementation(
+      payingWith({} as TransactionResponseDto),
+    );
 
     await service.manualCheckoutOverride(
       { ...TEST_REASON, plate: '51H-123.45' },
@@ -589,9 +597,11 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     repo.saveSession.mockImplementation((s) => Promise.resolve(s));
     paymentService.hasActivePackage.mockResolvedValue(false);
     pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
-    paymentService.deductFromWallet.mockImplementation(payingWith({
-      id: 5,
-    } as TransactionResponseDto));
+    paymentService.deductFromWallet.mockImplementation(
+      payingWith({
+        id: 5,
+      } as TransactionResponseDto),
+    );
 
     await service.manualCheckoutOverride(
       { ...TEST_REASON, plate: '51H-123.45' },
@@ -704,7 +714,11 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
 
     const outcome = await close();
 
-    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(42, 18000, expect.any(Function));
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(
+      42,
+      18000,
+      expect.any(Function),
+    );
     expect(outcome.saved.feeToBePaid).toBe(18000);
     expect(outcome.saved.overnightPenalty).toBe(15000);
     expect(reputationService.ghiNhanSuKien).toHaveBeenCalledWith(
@@ -726,7 +740,11 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
 
     const outcome = await close();
 
-    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(42, 15000, expect.any(Function));
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(
+      42,
+      15000,
+      expect.any(Function),
+    );
     expect(outcome.paymentMethod).toBe(CheckoutPaymentMethod.WALLET_DEDUCTED);
     expect(reputationService.ghiNhanSuKien).toHaveBeenCalled();
   });
@@ -736,7 +754,11 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
 
     const outcome = await close();
 
-    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(42, 3000, expect.any(Function));
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(
+      42,
+      3000,
+      expect.any(Function),
+    );
     expect(outcome.saved.overnightPenalty).toBeNull();
     expect(reputationService.ghiNhanSuKien).not.toHaveBeenCalled();
     expect(outcome.reputationPenalty).toBeNull();
@@ -754,8 +776,10 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
 
   it('phiên đã bị lượt khác đóng: lỗi nổi lên từ bên trong transaction trừ ví (tiền được hoàn tác), không cộng/trừ điểm', async () => {
     pricingService.calculateCharge.mockResolvedValue(flatCharge(3000));
-    const tracked = withCheckoutTx(repo);
-    (tracked.saveClosingSession as jest.Mock).mockRejectedValue(
+    const tracked = withCheckoutTx(repo) as unknown as {
+      saveClosingSession: jest.Mock;
+    };
+    tracked.saveClosingSession.mockRejectedValue(
       new ConflictException(VehicleCheckinErrorMessage.SESSION_ALREADY_CLOSED),
     );
 
@@ -1023,7 +1047,11 @@ describe('VehicleCheckinService.handleExitEmergencyScan', () => {
     expect(repo.findActiveSessionByNormalizedPlate).toHaveBeenCalledWith(
       '51H-123.45',
     );
-    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(10, 3000, expect.any(Function));
+    expect(paymentService.deductFromWallet).toHaveBeenCalledWith(
+      10,
+      3000,
+      expect.any(Function),
+    );
     expect(repo.saveSession).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'session-exit-1',
@@ -1091,6 +1119,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       | 'findCurrentSessionByUserId'
       | 'findCameraByType'
       | 'saveSession'
+      | 'findRecentUnconfirmedExit'
     >
   >;
   let aiRecognitionService: jest.Mocked<
@@ -1132,6 +1161,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       findCurrentSessionByUserId: jest.fn().mockResolvedValue(null),
       findCameraByType: jest.fn(),
       saveSession: jest.fn(),
+      findRecentUnconfirmedExit: jest.fn().mockResolvedValue(null),
     };
     aiRecognitionService = { recognizePlate: jest.fn() };
     cameraCaptureService = { capturePhoto: jest.fn() };
@@ -1188,6 +1218,76 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       parkingSlotService as unknown as ParkingSlotService,
       buildGateAuditStub() as unknown as GateAuditService,
       buildLostVehicleStub() as unknown as LostVehicleService,
+    );
+  });
+
+  it('vừa đóng phiên mà barrier chưa báo đã đóng (lệnh OPEN bị rơi): chạm lại -> gửi lại OPEN cho đúng phiên, KHÔNG thu phí lần hai', async () => {
+    repo.findActiveCardByUid.mockResolvedValue(card);
+    repo.findActiveSessionByCardUid.mockResolvedValue(null);
+    repo.findRecentUnconfirmedExit.mockResolvedValue(
+      buildSession({
+        id: 'sess-out',
+        userId: 42,
+        status: CheckinStatus.CHECKED_OUT,
+        exitPlate: '51H-123.45',
+        exitTime: new Date(),
+      }),
+    );
+    aiRecognitionService.recognizePlate.mockResolvedValue({
+      success: true,
+      plate_text: '51H12345',
+      confidence: 0.95,
+    } as any);
+
+    await service.handleExitRfidScanned('RFID_STD_102');
+
+    expect(repo.findRecentUnconfirmedExit).toHaveBeenCalledWith(
+      42,
+      expect.any(Date),
+    );
+    expect(paymentService.deductFromWallet).not.toHaveBeenCalled();
+    expect(pricingService.calculateCharge).not.toHaveBeenCalled();
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/exit/barrier/command',
+      expect.objectContaining({
+        action: 'OPEN',
+        sessionId: 'sess-out',
+        source: 'EXIT_RESEND_LOST_COMMAND',
+      }),
+    );
+    expect(mqttService.publish).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'DENY' }),
+    );
+  });
+
+  it('vừa đóng phiên nhưng camera thấy biển khác: không gửi lại OPEN, DENY như không có phiên', async () => {
+    repo.findActiveCardByUid.mockResolvedValue(card);
+    repo.findActiveSessionByCardUid.mockResolvedValue(null);
+    repo.findRecentUnconfirmedExit.mockResolvedValue(
+      buildSession({
+        id: 'sess-out',
+        userId: 42,
+        status: CheckinStatus.CHECKED_OUT,
+        exitPlate: '51H-123.45',
+        exitTime: new Date(),
+      }),
+    );
+    aiRecognitionService.recognizePlate.mockResolvedValue({
+      success: true,
+      plate_text: '59X99999',
+      confidence: 0.95,
+    } as any);
+
+    await service.handleExitRfidScanned('RFID_STD_102');
+
+    expect(mqttService.publish).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'OPEN' }),
+    );
+    expect(mqttService.publish).toHaveBeenCalledWith(
+      'unipark/gate/exit/barrier/command',
+      expect.objectContaining({ action: 'DENY', reason: 'SESSION_NOT_FOUND' }),
     );
   });
 
@@ -1306,9 +1406,9 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     });
     paymentService.hasActivePackage.mockResolvedValue(false);
     pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
-    paymentService.deductFromWallet.mockImplementation(payingWith(
-      {} as TransactionResponseDto,
-    ));
+    paymentService.deductFromWallet.mockImplementation(
+      payingWith({} as TransactionResponseDto),
+    );
 
     const result = await service.handlePhoneAtGate('exit', 42, 'HCE-3F9A1C07');
 
@@ -1418,9 +1518,9 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     });
     paymentService.hasActivePackage.mockResolvedValue(false);
     pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
-    paymentService.deductFromWallet.mockImplementation(payingWith(
-      {} as TransactionResponseDto,
-    ));
+    paymentService.deductFromWallet.mockImplementation(
+      payingWith({} as TransactionResponseDto),
+    );
 
     await service.handleExitRfidScanned('RFID_STD_102');
 
@@ -1487,6 +1587,9 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
     Pick<GateMonitorGateway, 'broadcastEntryAttempt' | 'broadcastFlowEvent'>
   >;
   let mqttService: jest.Mocked<Pick<MqttService, 'publish'>>;
+  let aiRecognitionService: jest.Mocked<
+    Pick<AiRecognitionService, 'recognizePlate'>
+  >;
 
   const card = Object.assign(new RfidCard(), {
     cardUid: 'RFID_STD_102',
@@ -1513,10 +1616,11 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
       broadcastFlowEvent: jest.fn(),
     };
     mqttService = { publish: jest.fn() };
+    aiRecognitionService = { recognizePlate: jest.fn() };
 
     service = new VehicleCheckinService(
       mqttService as unknown as MqttService,
-      {} as AiRecognitionService,
+      aiRecognitionService as unknown as AiRecognitionService,
       cameraCaptureService as unknown as CameraCaptureService,
       withCheckoutTx(repo) as unknown as VehicleCheckinRepository,
       {
@@ -1529,7 +1633,11 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
           status: UserStatus.ACTIVE,
         }),
       } as unknown as UserRepository,
-      { get: jest.fn() } as unknown as ConfigService,
+      {
+        get: jest.fn((key: string) =>
+          key === 'AI_MIN_PLATE_CONFIDENCE' ? 0.8 : undefined,
+        ),
+      } as unknown as ConfigService,
       {} as RfidRecognitionAttemptRepository,
       gateMonitorGateway as unknown as GateMonitorGateway,
       {} as PaymentService,
@@ -1617,6 +1725,78 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
       'unipark/gate/entry/barrier/command',
       expect.objectContaining({ action: 'DENY' }),
     );
+  });
+
+  describe('lệnh OPEN lượt vào bị rơi (phiên vừa mở, barrier chưa báo CLOSED)', () => {
+    const justOpened = () =>
+      buildSession({
+        id: 'sess-new',
+        userId: 42,
+        cardUid: 'RFID_STD_102',
+        entryPlate: '51H-123.45',
+        entryTime: new Date(),
+        entryConfirmedAt: null,
+      });
+
+    beforeEach(() => {
+      repo.findOpenSessionByCardUid.mockResolvedValue(justOpened());
+      repo.findCameraByType.mockResolvedValue({
+        ipCamera: 'http://cam/capture',
+      } as any);
+      cameraCaptureService.capturePhoto.mockResolvedValue(Buffer.from('jpeg'));
+    });
+
+    it('chạm lại, camera thấy đúng biển: gửi lại OPEN của chính phiên đó, không mở phiên mới', async () => {
+      aiRecognitionService.recognizePlate.mockResolvedValue({
+        success: true,
+        plate_text: '51H12345',
+        confidence: 0.93,
+      } as any);
+
+      await service.handleRfidScanned('RFID_STD_102');
+
+      expect(mqttService.publish).toHaveBeenCalledWith(
+        'unipark/gate/entry/barrier/command',
+        expect.objectContaining({
+          action: 'OPEN',
+          sessionId: 'sess-new',
+          source: 'ENTRY_RESEND_LOST_COMMAND',
+        }),
+      );
+      expect(repo.findVehiclesByUserId).not.toHaveBeenCalled();
+      expect(gateMonitorGateway.broadcastEntryAttempt).toHaveBeenCalledWith(
+        expect.objectContaining({ outcome: 'MATCHED' }),
+      );
+    });
+
+    it('AI đọc kém tin cậy: vẫn ALREADY_PARKED + DENY như cũ', async () => {
+      aiRecognitionService.recognizePlate.mockResolvedValue({
+        success: true,
+        plate_text: '51H12345',
+        confidence: 0.4,
+      } as any);
+
+      await service.handleRfidScanned('RFID_STD_102');
+
+      expect(mqttService.publish).toHaveBeenCalledWith(
+        'unipark/gate/entry/barrier/command',
+        expect.objectContaining({ action: 'DENY', reason: 'ALREADY_PARKED' }),
+      );
+    });
+
+    it('barrier đã báo CLOSED cho phiên đó (xe đã vào): không gửi lại, không chụp ảnh', async () => {
+      repo.findOpenSessionByCardUid.mockResolvedValue(
+        Object.assign(justOpened(), { entryConfirmedAt: new Date() }),
+      );
+
+      await service.handleRfidScanned('RFID_STD_102');
+
+      expect(cameraCaptureService.capturePhoto).not.toHaveBeenCalled();
+      expect(mqttService.publish).toHaveBeenCalledWith(
+        'unipark/gate/entry/barrier/command',
+        expect.objectContaining({ action: 'DENY', reason: 'ALREADY_PARKED' }),
+      );
+    });
   });
 });
 

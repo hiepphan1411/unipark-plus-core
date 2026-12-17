@@ -107,6 +107,7 @@ import {
   CameraType,
   CheckinStatus,
   CheckoutPaymentMethod,
+  LOST_BARRIER_RESEND_WINDOW_MS,
   parsePhoneCredential,
   PhoneTapOutcome,
   toPhoneCredential,
@@ -946,7 +947,8 @@ export class VehicleCheckinService {
       | 'WEB_MANUAL_CHECKOUT'
       | 'SEPAY_CONFIRMED'
       | 'EXIT_RFID_AI_MATCHED'
-      | 'EXIT_EMERGENCY_SCAN';
+      | 'EXIT_EMERGENCY_SCAN'
+      | 'EXIT_RESEND_LOST_COMMAND';
   }): void {
     this.mqttService.publish(VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND, {
       action: 'OPEN',
@@ -1600,6 +1602,44 @@ export class VehicleCheckinService {
     const blocking = await this.findBlockingSession(cardUid, card.userId);
     if (blocking) {
       const { session: activeSession, blockedBy } = blocking;
+      if (
+        blockedBy === 'CARD' &&
+        activeSession.userId === card.userId &&
+        activeSession.status === CheckinStatus.CHECKED_IN &&
+        this.isAwaitingBarrier(
+          activeSession.entryConfirmedAt,
+          activeSession.entryTime,
+        )
+      ) {
+        const plate = await this.resendLostBarrierCommand(
+          run,
+          'entry',
+          card,
+          activeSession,
+          activeSession.entryPlate,
+        );
+        if (plate) {
+          this.gateMonitorGateway.broadcastEntryAttempt({
+            cardUid,
+            outcome: 'MATCHED',
+            attemptCount: 0,
+            detectedPlate: plate,
+            entryImage: null,
+            requiresEmergency: false,
+            cardOwner,
+            session: {
+              id: activeSession.id,
+              entryPlate: activeSession.entryPlate,
+              entryTime: activeSession.entryTime.toISOString(),
+            },
+          });
+          return {
+            outcome: 'MATCHED',
+            session: activeSession,
+            detectedPlate: plate,
+          };
+        }
+      }
       run.fail('SESSION', describeBlockingSession(blocking));
       this.gateMonitorGateway.broadcastEntryAttempt({
         cardUid,
@@ -1724,6 +1764,10 @@ export class VehicleCheckinService {
     run.step('SESSION', 'running', 'Tìm phiên đang gửi của thẻ');
     const session = await this.findExitSession(card);
     if (!session) {
+      const resent = await this.resendLostExitBarrier(run, card, cardOwner);
+      if (resent) {
+        return resent;
+      }
       run.fail(
         'SESSION',
         parsePhoneCredential(card.cardUid) !== null
@@ -1786,6 +1830,136 @@ export class VehicleCheckinService {
       case 'AI_LOW_CONFIDENCE':
         return { ...result, detectedPlate: null };
     }
+  }
+
+  /**
+   * Phiên đã lưu (vào) hoặc đã đóng (ra) mà firmware chưa từng báo CLOSED cho phiên đó, và
+   * mới xảy ra trong vài phút: lệnh OPEN nhiều khả năng đã rơi ở chặng broker -> ESP32 (QoS 0).
+   */
+  private isAwaitingBarrier(
+    confirmedAt: Date | null | undefined,
+    at: Date | null | undefined,
+  ): boolean {
+    return (
+      !confirmedAt &&
+      !!at &&
+      Date.now() - new Date(at).getTime() <= LOST_BARRIER_RESEND_WINDOW_MS
+    );
+  }
+
+  /**
+   * Gửi lại lệnh mở barrier của một phiên đã có, khi người dùng chạm lại vì barrier không mở.
+   * Chỉ gửi khi camera đọc lại được đúng biển của phiên (cùng ngưỡng tin cậy như lượt thường):
+   * không mở phiên mới, không thu phí lần hai, không ghi điểm uy tín lần hai.
+   * Trả biển đọc được khi đã gửi lại lệnh, null khi không xác nhận được.
+   */
+  private async resendLostBarrierCommand(
+    run: FlowRun,
+    direction: GateDirection,
+    card: RfidCard,
+    session: ParkingSession,
+    expectedPlate: string,
+  ): Promise<string | null> {
+    run.trace(
+      'SESSION',
+      `Phiên #${session.id} vừa ${direction === 'entry' ? 'mở' : 'đóng'} nhưng barrier chưa báo đã đóng - kiểm tra biển để gửi lại lệnh mở`,
+      'warn',
+    );
+    const buffer = await this.captureGatePhoto(
+      run,
+      direction === 'entry' ? CameraType.ENTRY_GATE : CameraType.EXIT_GATE,
+    );
+    if (!buffer) {
+      return null;
+    }
+    const result = await this.aiRecognitionService.recognizePlate({
+      buffer,
+      originalname: `${direction}-resend.jpg`,
+    });
+    if (
+      !result.success ||
+      !result.plate_text ||
+      result.confidence == null ||
+      result.confidence < this.getMinPlateConfidence() ||
+      !samePlate(expectedPlate, result.plate_text)
+    ) {
+      run.trace(
+        'MATCH',
+        `Không xác nhận được biển ${expectedPlate} - không gửi lại lệnh mở`,
+        'warn',
+      );
+      return null;
+    }
+    run.trace(
+      'MATCH',
+      `Biển ${result.plate_text} khớp phiên #${session.id}`,
+      'success',
+    );
+
+    if (direction === 'entry') {
+      this.mqttService.publish(
+        VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND,
+        {
+          action: 'OPEN',
+          sessionId: session.id,
+          cardUid: card.cardUid,
+          plate: result.plate_text,
+          source: 'ENTRY_RESEND_LOST_COMMAND',
+        },
+      );
+    } else {
+      this.publishExitBarrierOpenCommand({
+        sessionId: session.id,
+        plate: result.plate_text,
+        cardUid: card.cardUid,
+        source: 'EXIT_RESEND_LOST_COMMAND',
+      });
+    }
+    run.step(
+      'BARRIER',
+      'running',
+      `Đã gửi lại lệnh mở barrier của phiên #${session.id} - chờ xe qua hết`,
+    );
+    this.logger.warn(
+      `[${direction.toUpperCase()}] Gui lai lenh OPEN bi mat cho session ${session.id}, the ${card.cardUid}`,
+    );
+    return result.plate_text;
+  }
+
+  /** Lượt ra: không còn phiên mở nhưng vừa đóng phiên mà barrier chưa mở - gửi lại lệnh, không thu phí lại. */
+  private async resendLostExitBarrier(
+    run: FlowRun,
+    card: RfidCard,
+    cardOwner: GateMonitorCardOwner | null,
+  ): Promise<GateRunResult | null> {
+    const recent =
+      await this.vehicleCheckinRepository.findRecentUnconfirmedExit(
+        card.userId,
+        new Date(Date.now() - LOST_BARRIER_RESEND_WINDOW_MS),
+      );
+    if (!recent?.exitPlate) {
+      return null;
+    }
+    const plate = await this.resendLostBarrierCommand(
+      run,
+      'exit',
+      card,
+      recent,
+      recent.exitPlate,
+    );
+    if (!plate) {
+      return null;
+    }
+    this.gateMonitorGateway.broadcastExitAttempt({
+      cardUid: card.cardUid,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate: plate,
+      exitImage: recent.exitImage ?? null,
+      requiresEmergency: false,
+      cardOwner,
+    });
+    return { outcome: 'MATCHED', session: recent, detectedPlate: plate };
   }
 
   /**

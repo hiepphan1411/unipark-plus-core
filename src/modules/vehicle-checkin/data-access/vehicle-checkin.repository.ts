@@ -7,6 +7,7 @@ import {
   FindOptionsWhere,
   In,
   IsNull,
+  MoreThanOrEqual,
   Not,
   Repository,
 } from 'typeorm';
@@ -241,7 +242,9 @@ export class VehicleCheckinRepository {
     return this.parkingSessionRepository.save(session);
   }
 
-  runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
+  runInTransaction<T>(
+    work: (manager: EntityManager) => Promise<T>,
+  ): Promise<T> {
     return this.parkingSessionRepository.manager.transaction(work);
   }
 
@@ -500,6 +503,25 @@ export class VehicleCheckinRepository {
     return this.parkingSessionRepository.find({
       where: { status: CheckinStatus.CHECKED_IN, userId: IsNull() },
       order: { entryTime: 'DESC' },
+    });
+  }
+
+  /**
+   * Lượt ra vừa đóng phiên (đã thu phí) mà firmware chưa từng báo barrier đã đóng - dấu hiệu lệnh
+   * OPEN bị rơi trên đường tới ESP32, xe vẫn đứng ở cổng ra.
+   */
+  findRecentUnconfirmedExit(
+    userId: number,
+    since: Date,
+  ): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository.findOne({
+      where: {
+        userId,
+        status: CheckinStatus.CHECKED_OUT,
+        exitConfirmedAt: IsNull(),
+        exitTime: MoreThanOrEqual(since),
+      },
+      order: { exitTime: 'DESC' },
     });
   }
 
