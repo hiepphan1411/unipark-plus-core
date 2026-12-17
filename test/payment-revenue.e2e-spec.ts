@@ -124,6 +124,10 @@ describePostgres(
           recordEmergencyScan: async () => null,
           notifyOwnerOfManualExit: () => undefined,
         } as never,
+        {
+          findActiveHold: async () => null,
+          recordBlockedExit: async () => undefined,
+        } as never,
       );
       const parameters = {
         readPolicy: jest.fn(async (policy) =>

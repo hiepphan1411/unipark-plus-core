@@ -335,6 +335,20 @@ export class WalkInFlowService {
     }
 
     this.throwIfCancelled(run);
+    const hold = await this.vehicleCheckinService.checkExitHold(
+      session.id,
+      'walk-in',
+      { plate: plate.plate },
+    );
+    if (hold) {
+      // Mã SYSTEM_ERROR để kiosk chỉ báo "liên hệ bảo vệ"; màn giám sát thấy lý do thật
+      throw new WalkInStopped(
+        `Xe ${plate.plate} đang có báo mất ${hold.code} - giữ người lấy xe, chờ bảo vệ kết luận`,
+        WalkInDenyCode.SYSTEM_ERROR,
+        'FAILED',
+        extra,
+      );
+    }
     // Ghi minh chứng lúc ra cùng lần lưu đóng phiên
     session.exitFaceImage = face.evidenceImage;
     session.faceMatchScore = face.matchScore ?? null;

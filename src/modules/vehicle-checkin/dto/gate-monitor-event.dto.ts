@@ -82,7 +82,8 @@ export type GateExitAttemptOutcome =
   | 'AI_LOW_CONFIDENCE'
   | 'PLATE_MISMATCH'
   | 'SESSION_NOT_FOUND'
-  | 'LOW_REPUTATION';
+  | 'LOW_REPUTATION'
+  | 'VEHICLE_HELD';
 
 export interface GateExitAttemptPayload {
   cardUid: string | null;
@@ -91,6 +92,8 @@ export interface GateExitAttemptPayload {
   detectedPlate: string | null;
   exitImage: string | null;
   exitScanId?: string;
+  /** Chỉ có khi outcome = VEHICLE_HELD: mã vụ báo mất đang giữ xe */
+  lostReportCode?: string;
   requiresEmergency: boolean;
   cardOwner: GateMonitorCardOwner | null;
   session?: GateExitAttemptSessionInfo;

@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOperation, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AppService, HealthStatus } from './app.service';
 import { Public } from './common/decorators/public.decorator';
@@ -24,12 +24,17 @@ export class AppController {
   @ApiOperation({
     summary: 'Kiểm tra trạng thái kết nối hạ tầng',
     description:
-      'Trả về trạng thái kết nối tới Postgres, Redis và MQTT broker — dùng cho healthcheck (Docker/Nginx).',
+      'Trả về trạng thái kết nối tới Postgres, Redis và MQTT broker. Có thành phần hỏng thì trả ' +
+      'HTTP 503 để công cụ giám sát bên ngoài (GitHub Actions uptime-check) nhận ra ngay.',
   })
   @ApiOkResponse({
     description: 'Trạng thái kết nối của toàn bộ hạ tầng.',
   })
-  getHealth(): Promise<HealthStatus> {
-    return this.appService.getHealth();
+  async getHealth(): Promise<HealthStatus> {
+    const health = await this.appService.getHealth();
+    if (health.status !== 'ok') {
+      throw new ServiceUnavailableException(health);
+    }
+    return health;
   }
 }

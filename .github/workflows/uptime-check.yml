@@ -1,0 +1,34 @@
+name: Giám sát máy chủ từ bên ngoài
+
+# Máy chủ sập hẳn thì cron giám sát bên trong không báo được - GitHub gọi /health mỗi 5 phút,
+# hỏng 3 lần liên tiếp thì lượt chạy thất bại và GitHub gửi email cho chủ repo.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: true
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Gọi /health
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          code=000
+          for attempt in 1 2 3; do
+            code=$(curl -s -o body.json -w '%{http_code}' -m 15 "https://$EC2_HOST/health" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "Máy chủ khoẻ (lần $attempt)"; cat body.json; exit 0
+            fi
+            echo "Lần $attempt: HTTP $code"
+            sleep 20
+          done
+          echo "::error::Máy chủ UniPark+ không khoẻ: HTTP $code"
+          cat body.json 2>/dev/null || true
+          exit 1

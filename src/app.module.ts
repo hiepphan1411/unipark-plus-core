@@ -1,3 +1,4 @@
+import { MonitoringModule } from './modules/monitoring/monitoring.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -46,6 +47,7 @@ import { ParkingMonitorModule } from './modules/parking-monitor/parking-monitor.
     AdminModule,
     RfidCardModule,
     ParkingMonitorModule,
+    MonitoringModule,
   ],
   controllers: [AppController],
   providers: [AppService],
