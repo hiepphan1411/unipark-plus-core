@@ -13,6 +13,17 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { GateAuditService } from './gate-audit.service';
+import type {
+  GateOperator,
+  GateOverrideContextDto,
+} from '../dto/gate-audit.dto';
+import {
+  GATE_OVERRIDE_REASON_LABELS,
+  GateAuditAction,
+  GateAuditErrorMessage,
+} from '../util/gate-audit.constants';
 import { ConfigService } from '@nestjs/config';
 import { MqttService } from '../../../mqtt/mqtt.service';
 import {
@@ -22,7 +33,10 @@ import {
 } from './ai-recognition.service';
 import { CameraCaptureService } from './camera-capture.service';
 import { NotificationService } from '../../notification/feature/notification.service';
-import { NotificationType } from '../../notification/util/notification.constants';
+import {
+  NotificationDelivery,
+  NotificationType,
+} from '../../notification/util/notification.constants';
 import { ReputationService } from '../../reputation/feature/reputation.service';
 import { ReputationEventType } from '../../reputation/util/reputation.constants';
 import type { ParkingCharge } from '../../config/feature/pricing/pricing.service';
@@ -160,6 +174,7 @@ export class VehicleCheckinService {
     private readonly notificationService: NotificationService,
     private readonly reputationService: ReputationService,
     private readonly parkingSlotService: ParkingSlotService,
+    private readonly gateAuditService: GateAuditService,
   ) {}
 
   ping(): { status: string; module: string } {
@@ -401,16 +416,58 @@ export class VehicleCheckinService {
    */
   async manualCheckinOverride(
     dto: ManualCheckinOverrideDto,
+    operator: GateOperator,
   ): Promise<CardCheckinResponseDto> {
     const cardUid = dto.cardUid?.trim();
+    // Lượt vào không lấy được xe của ai nên chỉ cần lý do; luật chặt nằm ở lượt ra
+    await this.gateAuditService.assertOverrideAllowed({
+      direction: 'entry',
+      context: dto,
+      hasCredential: !!cardUid,
+      ownerUserId: null,
+      operator,
+    });
     return cardUid
-      ? this.manualCheckinWithCard(cardUid, dto.plate)
-      : this.manualCheckinByPlate(dto.plate);
+      ? this.manualCheckinWithCard(cardUid, dto.plate, dto, operator)
+      : this.manualCheckinByPlate(dto.plate, dto, operator);
+  }
+
+  /**
+   * Ghi nhật ký TRƯỚC khi mở phiên (id phiên sinh sẵn): ghi hỏng thì chưa có gì xảy ra, bảo vệ
+   * bấm lại được; ngược lại thì phiên đã mở mà không ai biết ai cho vào.
+   */
+  private async recordManualCheckin(params: {
+    run: FlowRun;
+    sessionId: string;
+    plate: string;
+    cardUid: string | null;
+    ownerUserId: number | null;
+    context: GateOverrideContextDto;
+    operator: GateOperator;
+  }): Promise<void> {
+    try {
+      const log = await this.gateAuditService.recordOverride({
+        action: GateAuditAction.MANUAL_CHECKIN,
+        direction: 'entry',
+        sessionId: params.sessionId,
+        plate: params.plate,
+        cardUid: params.cardUid,
+        ownerUserId: params.ownerUserId,
+        operator: params.operator,
+        context: params.context,
+      });
+      params.run.trace('MATCH', describeAuditLog(log), 'success');
+    } catch (error) {
+      params.run.fail('MATCH', (error as Error).message);
+      throw error;
+    }
   }
 
   private async manualCheckinWithCard(
     cardUid: string,
     plate: string,
+    context: GateOverrideContextDto,
+    operator: GateOperator,
   ): Promise<CardCheckinResponseDto> {
     const run = this.startGateRun('entry', cardUid);
     run.log('info', `Bảo vệ xác nhận tay thẻ ${cardUid}, biển số ${plate}`);
@@ -470,7 +527,18 @@ export class VehicleCheckinService {
     const cachedImage =
       await this.rfidRecognitionAttemptRepository.getLastImage(card.cardUid);
 
+    const sessionId = randomUUID();
+    await this.recordManualCheckin({
+      run,
+      sessionId,
+      plate,
+      cardUid: card.cardUid,
+      ownerUserId: card.userId,
+      context,
+      operator,
+    });
     const saved = await this.openSession({
+      id: sessionId,
       vehicleId: matchedVehicle.id,
       userId: card.userId,
       plate,
@@ -522,6 +590,8 @@ export class VehicleCheckinService {
    */
   private async manualCheckinByPlate(
     rawPlate: string,
+    context: GateOverrideContextDto,
+    operator: GateOperator,
   ): Promise<CardCheckinResponseDto> {
     const plate = normalizePlate(rawPlate);
     const run = this.startGateRun('entry', null);
@@ -580,7 +650,18 @@ export class VehicleCheckinService {
     );
 
     const entryImage = await this.captureGateImage(CameraType.ENTRY_GATE);
+    const sessionId = randomUUID();
+    await this.recordManualCheckin({
+      run,
+      sessionId,
+      plate: vehicle.plate,
+      cardUid: null,
+      ownerUserId: cardOwner ? ownerUserId : null,
+      context,
+      operator,
+    });
     const saved = await this.openSession({
+      id: sessionId,
       vehicleId: vehicle.id,
       userId: cardOwner ? ownerUserId : null,
       plate: vehicle.plate,
@@ -654,6 +735,7 @@ export class VehicleCheckinService {
    */
   async manualCheckoutOverride(
     dto: ManualCheckoutOverrideDto,
+    operator: GateOperator,
   ): Promise<ManualCheckoutOverrideResponseDto> {
     const run = this.startGateRun('exit', dto.cardUid ?? null);
     run.log('info', `Bảo vệ xác nhận tay check-out biển số ${dto.plate}`);
@@ -690,7 +772,46 @@ export class VehicleCheckinService {
       'success',
     );
     run.step('AI', 'skipped', 'Bảo vệ nhập tay biển số - bỏ qua AI');
-    run.trace('MATCH', `Bảo vệ xác nhận đúng xe ${vehicle.plate}`, 'success');
+
+    // Thẻ/điện thoại đi kèm chỉ được đóng phiên của chính chủ - không thì quẹt thẻ mình rồi gõ
+    // biển xe người khác là lấy được xe người khác
+    const credential = dto.cardUid ? await this.resolveCard(dto.cardUid) : null;
+    if (
+      credential &&
+      session.userId !== credential.userId &&
+      session.cardUid !== credential.cardUid
+    ) {
+      run.fail('MATCH', GateAuditErrorMessage.PLATE_NOT_OWNED_BY_CARD);
+      throw new ForbiddenException(
+        GateAuditErrorMessage.PLATE_NOT_OWNED_BY_CARD,
+      );
+    }
+    const ownerUserId = session.userId ?? null;
+    let auditLog;
+    try {
+      await this.gateAuditService.assertOverrideAllowed({
+        direction: 'exit',
+        context: dto,
+        hasCredential: !!credential,
+        ownerUserId,
+        operator,
+      });
+      // Ghi trước khi đóng phiên: ghi hỏng thì phiên còn nguyên, bảo vệ bấm lại được
+      auditLog = await this.gateAuditService.recordOverride({
+        action: GateAuditAction.MANUAL_CHECKOUT,
+        direction: 'exit',
+        sessionId: session.id,
+        plate: vehicle.plate,
+        cardUid: credential?.cardUid ?? null,
+        ownerUserId,
+        operator,
+        context: dto,
+      });
+    } catch (error) {
+      run.fail('MATCH', (error as Error).message);
+      throw error;
+    }
+    run.trace('MATCH', describeAuditLog(auditLog), 'success');
 
     // Có cardUid = submit này đi kèm 1 lượt quẹt thẻ lúc ra ở màn hình gộp checkin/checkout -
     // gắn ảnh đã cache từ lượt quét đó, publish lệnh mở barrier + báo WebSocket giống hệt
@@ -752,10 +873,12 @@ export class VehicleCheckinService {
       );
     }
 
+    // Chủ xe không có mặt bằng thẻ/điện thoại của mình thì phải được báo ngay
+    if (!credential) {
+      this.gateAuditService.notifyOwnerOfManualExit(auditLog);
+    }
+
     // Luôn báo màn giám sát (cả khi không có thẻ) để cột ra hiện đúng ảnh và kết quả lượt này
-    const ownerUserId = dto.cardUid
-      ? (await this.resolveCard(dto.cardUid))?.userId
-      : session.userId;
     this.gateMonitorGateway.broadcastExitAttempt({
       cardUid: dto.cardUid ?? null,
       outcome: 'MATCHED',
@@ -966,6 +1089,8 @@ export class VehicleCheckinService {
    * trang test luồng của dev, để mọi đường vào ghi đúng cùng 1 kiểu bản ghi và cùng báo cho user.
    */
   async openSession(params: {
+    /** Sinh sẵn khi cần ghi nhật ký can thiệp trước lúc mở phiên */
+    id?: string;
     vehicleId: number;
     userId: number | null;
     plate: string;
@@ -978,6 +1103,9 @@ export class VehicleCheckinService {
     trace?: FlowTrace;
   }): Promise<ParkingSession> {
     const session = new ParkingSession();
+    if (params.id) {
+      session.id = params.id;
+    }
     session.entryFaceImage = params.entryFaceImage ?? null;
     session.faceEmbedding = params.faceEmbedding ?? null;
     session.vehicleId = params.vehicleId;
@@ -1672,6 +1800,12 @@ export class VehicleCheckinService {
       entryImage: recognition.image,
       cardUid: null,
     });
+    await this.gateAuditService.recordEmergencyScan({
+      direction: 'entry',
+      sessionId: saved.id,
+      plate: detectedPlate,
+      ownerUserId: saved.userId ?? null,
+    });
 
     this.mqttService.publish(
       VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND,
@@ -1747,6 +1881,16 @@ export class VehicleCheckinService {
     });
     const { saved, fee, paymentMethod, referenceCode, qrCode, closeNow } =
       outcome;
+    // Xe ra chỉ bằng biển số AI đọc, không thẻ/điện thoại - chủ xe phải biết
+    const auditLog = await this.gateAuditService.recordEmergencyScan({
+      direction: 'exit',
+      sessionId: saved.id,
+      plate: detectedPlate,
+      ownerUserId: saved.userId ?? null,
+    });
+    if (auditLog) {
+      this.gateAuditService.notifyOwnerOfManualExit(auditLog);
+    }
 
     if (closeNow) {
       this.publishExitBarrierOpenCommand({
@@ -2219,6 +2363,8 @@ export class VehicleCheckinService {
     void this.notificationService.send({
       userId: session.userId,
       type: NotificationType.CHECKIN_SUCCESS,
+      // Chủ xe vừa tự quẹt ở cổng, màn và loa cổng đã báo - chỉ làm mới app nếu đang mở
+      delivery: NotificationDelivery.LIVE,
       title: 'Xe đã vào bãi',
       body: `Xe ${session.entryPlate} đã gửi lúc ${formatClock(session.entryTime)}.`,
       data: this.sessionNotificationData(session),
@@ -2234,6 +2380,7 @@ export class VehicleCheckinService {
     void this.notificationService.send({
       userId: session.userId,
       type: NotificationType.CHECKOUT_SUCCESS,
+      delivery: checkoutDelivery(session),
       title: 'Xe đã rời bãi',
       body: `Xe ${plate} đã lấy lúc ${formatClock(session.exitTime ?? new Date())}. ${describeCheckoutFee(session)}`,
       data: this.sessionNotificationData(session),
@@ -2662,6 +2809,36 @@ function formatDateTime(date: Date): string {
     month: '2-digit',
     timeZone: 'Asia/Ho_Chi_Minh',
   });
+}
+
+/**
+ * Chỉ đẩy push khi chủ xe cần làm gì đó (nợ phí, bị phạt qua đêm); trừ ví bình thường thì lưu
+ * hộp thư để đối chiếu, có gói thì không cần lưu gì.
+ */
+function checkoutDelivery(session: ParkingSession): NotificationDelivery {
+  if (
+    session.checkoutPaymentMethod === CheckoutPaymentMethod.WALLET_DEBT ||
+    Number(session.overnightPenalty ?? 0) > 0
+  ) {
+    return NotificationDelivery.PUSH;
+  }
+  if (session.checkoutPaymentMethod === CheckoutPaymentMethod.ACTIVE_PACKAGE) {
+    return NotificationDelivery.LIVE;
+  }
+  return NotificationDelivery.INBOX;
+}
+
+function describeAuditLog(log: {
+  chainSeq: string;
+  operatorName: string | null;
+  reason: string | null;
+}): string {
+  const reason = log.reason
+    ? (GATE_OVERRIDE_REASON_LABELS[
+        log.reason as keyof typeof GATE_OVERRIDE_REASON_LABELS
+      ] ?? log.reason)
+    : 'không rõ';
+  return `Đã ghi nhật ký can thiệp #${log.chainSeq}: ${log.operatorName ?? 'không rõ người bấm'}, lý do: ${reason}`;
 }
 
 // Giờ Việt Nam cố định - server có thể chạy ở múi giờ UTC

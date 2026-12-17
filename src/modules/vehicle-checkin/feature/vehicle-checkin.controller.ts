@@ -3,7 +3,9 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
+  Ip,
   Param,
   ParseIntPipe,
   Patch,
@@ -67,6 +69,7 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
 import { UserRole } from '../../auth/util/auth.constants';
+import { toGateOperator } from '../util/gate-audit.mapper';
 
 @ApiTags('Vehicle & Checkin')
 @Controller('vehicle-checkin')
@@ -247,7 +250,9 @@ export class VehicleCheckinController {
     );
   }
 
-  @Public()
+  // Từng để @Public cho bản thử nghiệm: ai cũng tạo được phiên giả cho thẻ người khác
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
   @Post('sessions')
   @UseInterceptors(FileInterceptor('image'))
   @ApiOperation({
@@ -296,7 +301,9 @@ export class VehicleCheckinController {
     return this.vehicleCheckinService.createParkingSession(dto, image);
   }
 
-  @Public()
+  // Từng để @Public cho bản thử nghiệm: ai cũng tạo được phiên giả cho thẻ người khác
+  @Roles(UserRole.SECURITY, UserRole.ADMIN)
+  @ApiBearerAuth('access-token')
   @Post('checkin')
   @UseInterceptors(FileInterceptor('image'))
   @ApiOperation({
@@ -371,7 +378,9 @@ export class VehicleCheckinController {
       'barrier (khác nút vật lý, gọi endpoint này qua web không có mạch nào tự mở barrier). ' +
       'Không gửi cardUid thì chỉ cần biển số: xe đã đăng ký gắn phiên cho chủ xe, chưa đăng ký ' +
       'ghi nhận là khách vãng lai. Từng bước được phát lên WebSocket /ws/gate-monitor ' +
-      '(gate:flow-event).',
+      '(gate:flow-event). Bắt buộc `reason` (OTHER thì kèm `note`); trước khi mở phiên ghi một ' +
+      'dòng vào nhật ký can thiệp cổng (bảo vệ, lý do, IP, nối chuỗi băm) - ghi hỏng thì 503, ' +
+      'chưa mở phiên.',
   })
   @ApiResponse({
     status: 201,
@@ -395,8 +404,16 @@ export class VehicleCheckinController {
     description:
       'Tài khoản chủ thẻ đang có xe khác chưa ra khỏi bãi - phải check-out xe đó trước.',
   })
-  manualCheckinOverride(@Body() dto: ManualCheckinOverrideDto) {
-    return this.vehicleCheckinService.manualCheckinOverride(dto);
+  manualCheckinOverride(
+    @Body() dto: ManualCheckinOverrideDto,
+    @CurrentUser() user: RequestUser,
+    @Ip() ip: string,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+  ) {
+    return this.vehicleCheckinService.manualCheckinOverride(
+      dto,
+      toGateOperator(user, ip, forwardedFor),
+    );
   }
 
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
@@ -410,7 +427,11 @@ export class VehicleCheckinController {
       'thì miễn phí; hết gói/không có gói thì trừ thẳng vào ví UniPark+ (422 nếu không đủ số ' +
       'dư, phiên KHÔNG bị đóng); khách vãng lai (chưa có tài khoản) thì chỉ ghi nhận số tiền ' +
       'cần thu tiền mặt tại cổng, không trừ ví. Đóng phiên xong thì publish MQTT mở barrier ' +
-      'cổng ra và phát tiến trình từng bước lên /ws/gate-monitor (gate:flow-event).',
+      'cổng ra và phát tiến trình từng bước lên /ws/gate-monitor (gate:flow-event). ' +
+      'Bắt buộc `reason`. Xe đã đăng ký mà không có thẻ/điện thoại của chủ thì bắt buộc ' +
+      '`identityProof`; chủ xe đang khoá thẻ thì chỉ ADMIN làm được (kèm `note`). Có `cardUid` ' +
+      'thì biển số phải là xe đang gửi của chủ thẻ đó. Ghi nhật ký can thiệp trước khi đóng ' +
+      'phiên, rồi báo cho chủ xe nếu xe ra không bằng thẻ/điện thoại của họ.',
   })
   @ApiResponse({
     status: 201,
@@ -428,8 +449,16 @@ export class VehicleCheckinController {
     description:
       'Số dư ví không đủ để trừ phí gửi xe - phiên vẫn giữ nguyên CHECKED_IN.',
   })
-  manualCheckoutOverride(@Body() dto: ManualCheckoutOverrideDto) {
-    return this.vehicleCheckinService.manualCheckoutOverride(dto);
+  manualCheckoutOverride(
+    @Body() dto: ManualCheckoutOverrideDto,
+    @CurrentUser() user: RequestUser,
+    @Ip() ip: string,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+  ) {
+    return this.vehicleCheckinService.manualCheckoutOverride(
+      dto,
+      toGateOperator(user, ip, forwardedFor),
+    );
   }
 
   @Roles(UserRole.SECURITY, UserRole.ADMIN)

@@ -8,6 +8,7 @@ import { Notification } from '../data-access/notification.entity';
 import { UserFcmToken } from '../data-access/user-fcm-token.entity';
 import {
   DevicePlatform,
+  NotificationDelivery,
   NotificationType,
 } from '../util/notification.constants';
 import { FcmService } from './fcm.service';
@@ -72,7 +73,7 @@ describe('NotificationService', () => {
   >;
   let fcmService: jest.Mocked<Pick<FcmService, 'sendToTokens'>>;
   let notificationGateway: jest.Mocked<
-    Pick<NotificationGateway, 'emitNewNotification'>
+    Pick<NotificationGateway, 'emitNewNotification' | 'isConnected'>
   >;
 
   beforeEach(() => {
@@ -114,6 +115,7 @@ describe('NotificationService', () => {
     };
     notificationGateway = {
       emitNewNotification: jest.fn().mockReturnValue(1),
+      isConnected: jest.fn().mockReturnValue(true),
     };
 
     const configService = {
@@ -132,6 +134,48 @@ describe('NotificationService', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  describe('send theo mức gửi', () => {
+    const checkin = {
+      userId: 1,
+      type: NotificationType.CHECKIN_SUCCESS,
+      title: 'Xe đã vào bãi',
+      body: 'Xe 59F1-987.65 đã gửi lúc 08:15.',
+    };
+
+    it('INBOX: lưu hộp thư, không đụng tới FCM', async () => {
+      await service.send({ ...checkin, delivery: NotificationDelivery.INBOX });
+
+      expect(notificationRepository.create).toHaveBeenCalled();
+      expect(userFcmTokenRepository.findAllByUserId).not.toHaveBeenCalled();
+      expect(fcmService.sendToTokens).not.toHaveBeenCalled();
+    });
+
+    it('LIVE, app đang mở: chỉ phát WebSocket, không lưu, không push', async () => {
+      await service.send({ ...checkin, delivery: NotificationDelivery.LIVE });
+
+      expect(notificationGateway.emitNewNotification).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          type: NotificationType.CHECKIN_SUCCESS,
+          isRead: true,
+        }),
+        0,
+      );
+      expect(notificationRepository.create).not.toHaveBeenCalled();
+      expect(fcmService.sendToTokens).not.toHaveBeenCalled();
+    });
+
+    it('LIVE, app đóng: không tốn một truy vấn nào', async () => {
+      notificationGateway.isConnected.mockReturnValue(false);
+
+      await service.send({ ...checkin, delivery: NotificationDelivery.LIVE });
+
+      expect(notificationRepository.countUnread).not.toHaveBeenCalled();
+      expect(notificationGateway.emitNewNotification).not.toHaveBeenCalled();
+      expect(notificationRepository.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('send', () => {

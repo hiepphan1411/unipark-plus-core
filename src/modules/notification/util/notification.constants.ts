@@ -31,6 +31,18 @@ export enum NotificationType {
   SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
 }
 
+/**
+ * Mức gửi của một thông báo - góp ý hội đồng: xe vào/ra thường ngày không đáng một push.
+ * PUSH: lưu hộp thư + push FCM + WebSocket (cần chủ xe để ý: nợ phí, vi phạm, xe ra bằng tay).
+ * INBOX: lưu hộp thư + WebSocket, không push (có tiền đi ra nhưng không cần làm gì).
+ * LIVE: chỉ WebSocket khi app đang mở, để thẻ "xe hiện tại" tự làm mới - không lưu, không push.
+ */
+export enum NotificationDelivery {
+  PUSH = 'PUSH',
+  INBOX = 'INBOX',
+  LIVE = 'LIVE',
+}
+
 /** Nền tảng của thiết bị đã đăng ký FCM token - client tự khai khi gửi token lên. */
 export enum DevicePlatform {
   ANDROID = 'ANDROID',

@@ -7,6 +7,7 @@ import {
   TransactionType,
 } from '../../payment/util/payment.constants';
 import { CheckinStatus } from '../../vehicle-checkin/util/vehicle-checkin.constants';
+import { GateAuditLogDto } from '../../vehicle-checkin/dto/gate-audit.dto';
 
 export class ListTransactionsQueryDto extends AdminDateRangeQueryDto {
   @ApiPropertyOptional({ enum: TransactionType })
@@ -104,4 +105,12 @@ export class AdminSessionDetailDto extends AdminSessionDto {
   @ApiProperty({ type: String, nullable: true }) packageName!: string | null;
   @ApiProperty({ type: String, nullable: true }) vehiclePlate!: string | null;
   @ApiProperty({ type: Date, nullable: true }) entryConfirmedAt!: Date | null;
+  @ApiProperty({
+    type: GateAuditLogDto,
+    isArray: true,
+    description:
+      'Lượt vào/ra của phiên do bảo vệ nhập tay hoặc nút khẩn cấp: ai bấm, lý do, giấy tờ đã ' +
+      'đối chiếu. Rỗng = phiên chạy hoàn toàn bằng thẻ/điện thoại + AI.',
+  })
+  gateOverrides!: GateAuditLogDto[];
 }

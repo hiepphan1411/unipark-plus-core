@@ -7,6 +7,7 @@ import {
   FindOptionsWhere,
   In,
   IsNull,
+  Not,
   Repository,
 } from 'typeorm';
 import { Vehicle } from './vehicle.entity';
@@ -223,6 +224,13 @@ export class VehicleCheckinRepository {
   findActiveCardByUid(cardUid: string): Promise<RfidCard | null> {
     return this.rfidCardRepository.findOne({
       where: { cardUid, isActive: true, lockedAt: IsNull() },
+    });
+  }
+
+  /** Chủ xe tự khoá thẻ trên app (nghi mất thẻ/mất xe) - thẻ báo mất vĩnh viễn không tính. */
+  hasLockedCard(userId: number): Promise<boolean> {
+    return this.rfidCardRepository.exists({
+      where: { userId, isActive: true, lockedAt: Not(IsNull()) },
     });
   }
 

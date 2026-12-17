@@ -21,6 +21,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '../../payment/util/payment.constants';
+import { toGateAuditLogDto } from '../../vehicle-checkin/util/gate-audit.mapper';
 
 function toTransaction(row: TxRow): AdminTransactionDto {
   return {
@@ -132,6 +133,7 @@ export class AdminFinanceService {
   async sessionDetail(id: string): Promise<AdminSessionDetailDto> {
     const row = await this.repository.findSession(id);
     if (!row) throw new NotFoundException(AdminErrorMessage.SESSION_NOT_FOUND);
+    const overrides = await this.repository.findGateAuditBySession(id);
     return {
       ...toSession(row),
       entryImage: toImageSrc(row.entryImage),
@@ -139,6 +141,7 @@ export class AdminFinanceService {
       packageName: row.packageName,
       vehiclePlate: row.vehiclePlate,
       entryConfirmedAt: row.entryConfirmedAt,
+      gateOverrides: overrides.map(toGateAuditLogDto),
     };
   }
 }
