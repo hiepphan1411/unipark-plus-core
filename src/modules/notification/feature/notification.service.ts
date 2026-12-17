@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UserRole } from '../../auth/util/auth.constants';
@@ -13,6 +14,7 @@ import {
   DEFAULT_NOTIFICATION_RETENTION_DAYS,
   NOTIFICATION_BROADCAST_CONCURRENCY,
   NOTIFICATION_MODULE_NAME,
+  NotificationDelivery,
   NotificationErrorMessage,
   NotificationType,
 } from '../util/notification.constants';
@@ -25,6 +27,8 @@ export interface SendNotificationParams {
   title: string;
   body: string;
   data?: Record<string, string>;
+  /** Mặc định PUSH */
+  delivery?: NotificationDelivery;
 }
 
 export interface SendToRoleParams {
@@ -67,9 +71,16 @@ export class NotificationService {
    * nhưng được bọc try/catch riêng để socket lỗi không làm mất bản ghi in-app.
    */
   async send(params: SendNotificationParams): Promise<void> {
+    const delivery = params.delivery ?? NotificationDelivery.PUSH;
+    if (delivery === NotificationDelivery.LIVE) {
+      await this.emitLive(params);
+      return;
+    }
     const [inAppResult, pushResult] = await Promise.allSettled([
       this.persistAndBroadcast(params),
-      this.pushToDevices(params),
+      delivery === NotificationDelivery.PUSH
+        ? this.pushToDevices(params)
+        : Promise.resolve(),
     ]);
 
     if (inAppResult.status === 'rejected') {
@@ -267,6 +278,39 @@ export class NotificationService {
     } catch (error) {
       // Bản ghi in-app đã lưu xong nên không coi đây là lỗi của cả hàm: người dùng vẫn thấy
       // thông báo khi mở lại app, chỉ mất phần cập nhật tức thì.
+      this.logger.error(
+        `Phát WebSocket thất bại cho userId=${params.userId}: ${asErrorMessage(error)}`,
+      );
+    }
+  }
+
+  /**
+   * App đóng thì không làm gì cả (0 truy vấn, 0 push) - mở lại app sẽ tự tải phiên hiện tại.
+   * App mở thì phát cùng sự kiện notification:new để app cũ (đã build) vẫn làm mới thẻ xe;
+   * dòng này không có trong hộp thư nên isRead = true để không tăng badge.
+   */
+  private async emitLive(params: SendNotificationParams): Promise<void> {
+    if (!this.notificationGateway.isConnected(params.userId)) {
+      return;
+    }
+    try {
+      const unreadCount = await this.notificationRepository.countUnread(
+        params.userId,
+      );
+      this.notificationGateway.emitNewNotification(
+        params.userId,
+        {
+          id: `live-${randomUUID()}`,
+          type: params.type,
+          title: params.title,
+          body: params.body,
+          data: params.data ?? null,
+          isRead: true,
+          createdAt: new Date(),
+        },
+        unreadCount,
+      );
+    } catch (error) {
       this.logger.error(
         `Phát WebSocket thất bại cho userId=${params.userId}: ${asErrorMessage(error)}`,
       );

@@ -14,6 +14,11 @@ import { ParkingSlotService } from './feature/parking-slot.service';
 import { FaceEvidenceCleanupCron } from './feature/face-evidence-cleanup.cron';
 import { PlateDataCleanupCron } from './feature/plate-data-cleanup.cron';
 import { FaceAccessLogService } from './feature/face-access-log.service';
+import { GateAuditService } from './feature/gate-audit.service';
+import { GateAuditController } from './feature/gate-audit.controller';
+import { GateAuditIntegrityCron } from './feature/gate-audit-integrity.cron';
+import { GateAuditLogRepository } from './data-access/gate-audit-log.repository';
+import { GateAuditLog } from './data-access/gate-audit-log.entity';
 import { WalkInFlowService } from './feature/walk-in-flow.service';
 import { WalkInController } from './feature/walk-in.controller';
 import { SystemModule } from '../system/system.module';
@@ -46,6 +51,7 @@ import { User } from '../auth/data-access/user.entity';
       Gate,
       RfidCard,
       User,
+      GateAuditLog,
     ]),
     MqttModule,
     HttpModule.register({ timeout: 15000 }),
@@ -70,6 +76,7 @@ import { User } from '../auth/data-access/user.entity';
     VehicleCheckinController,
     DevParkingFlowController,
     WalkInController,
+    GateAuditController,
   ],
   providers: [
     DevParkingFlowService,
@@ -90,6 +97,9 @@ import { User } from '../auth/data-access/user.entity';
     FaceEvidenceCleanupCron,
     PlateDataCleanupCron,
     FaceAccessLogService,
+    GateAuditLogRepository,
+    GateAuditService,
+    GateAuditIntegrityCron,
   ],
   exports: [VehicleCheckinService, GateMonitorGateway],
 })

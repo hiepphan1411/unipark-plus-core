@@ -45,21 +45,14 @@ describe('IncidentService', () => {
   });
 
   describe('getIncidents', () => {
-    it('bảng rỗng: trả dữ liệu mẫu, không truy vấn find', async () => {
-      incidentRepo.count.mockResolvedValue(0);
+    it('bảng rỗng: trả mảng rỗng, không có dữ liệu mẫu', async () => {
+      incidentRepo.find.mockResolvedValue([]);
 
-      const result = await service.getIncidents();
-
-      expect(result.length).toBeGreaterThan(0);
-      expect(result.every((i: IncidentEntity) => i.status === 'pending')).toBe(
-        true,
-      );
-      expect(incidentRepo.find).not.toHaveBeenCalled();
+      await expect(service.getIncidents()).resolves.toEqual([]);
     });
 
     it('có dữ liệu: đọc từ DB, mới nhất lên đầu', async () => {
       const incidents = [buildIncident()];
-      incidentRepo.count.mockResolvedValue(1);
       incidentRepo.find.mockResolvedValue(incidents);
 
       await expect(service.getIncidents()).resolves.toBe(incidents);
@@ -88,32 +81,6 @@ describe('IncidentService', () => {
         NotFoundException,
       );
       expect(incidentRepo.save).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('manualOverride', () => {
-    it('ghi nhận lượt mở cổng thủ công như 1 sự cố đã xử lý', async () => {
-      const result = await service.manualOverride({
-        plate: '51H-123.45',
-        gate: 'EXIT-1',
-        reason: 'Barrier kẹt',
-      });
-
-      expect(result).toMatchObject({
-        type: 'manual_override',
-        level: 'medium',
-        plate: '51H-123.45',
-        slot: 'EXIT-1',
-        description: 'Barrier kẹt',
-        status: 'resolved',
-      });
-      expect(incidentRepo.save).toHaveBeenCalled();
-    });
-
-    it('không có lý do: dùng mô tả mặc định', async () => {
-      const result = await service.manualOverride({ plate: '51H-123.45' });
-
-      expect(result.description).toBe('Bảo vệ can thiệp mở cổng');
     });
   });
 });

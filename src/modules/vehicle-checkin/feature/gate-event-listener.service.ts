@@ -7,6 +7,7 @@ import { GateMonitorGateway } from './gate-monitor.gateway';
 import { WalkInFlowService } from './walk-in-flow.service';
 import { GateLaneLockRepository } from '../data-access/gate-lane-lock.repository';
 import { PhoneTapService } from './phone-tap.service';
+import { GateAuditService } from './gate-audit.service';
 import { VEHICLE_CHECKIN_MQTT_TOPICS } from '../util/vehicle-checkin.constants';
 import type { GateDirection } from '../dto/gate-monitor-event.dto';
 
@@ -41,6 +42,7 @@ export class GateEventListenerService implements OnModuleInit {
     private readonly walkInFlowService: WalkInFlowService,
     private readonly gateLaneLockRepository: GateLaneLockRepository,
     private readonly phoneTapService: PhoneTapService,
+    private readonly gateAuditService: GateAuditService,
   ) {}
 
   onModuleInit(): void {
@@ -208,14 +210,18 @@ export class GateEventListenerService implements OnModuleInit {
 
   /**
    * Firmware chỉ báo CLOSED sau khi HC-SR04 xác nhận xe đã qua hết - ghi lại mốc đó và báo màn
-   * giám sát để tô xong bước BARRIER. sessionId rỗng = barrier mở bằng nút khẩn cấp vật lý,
-   * không gắn với phiên nào nên bỏ qua.
+   * giám sát để tô xong bước BARRIER. sessionId rỗng = barrier mở bằng nút khẩn cấp vật lý
+   * (giữ 3 giây), không gắn với phiên nào - ghi vào nhật ký can thiệp cổng.
    */
   private async handleBarrierStatus(
     direction: GateDirection,
     payload: BarrierStatusPayload,
   ): Promise<void> {
-    if (payload.state !== 'CLOSED' || !payload.sessionId) {
+    if (payload.state !== 'CLOSED') {
+      return;
+    }
+    if (!payload.sessionId) {
+      await this.gateAuditService.recordLocalBarrierOpen(direction);
       return;
     }
 

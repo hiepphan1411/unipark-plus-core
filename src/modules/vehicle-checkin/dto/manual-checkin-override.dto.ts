@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { GateOverrideContextDto } from './gate-audit.dto';
 
-export class ManualCheckinOverrideDto {
+export class ManualCheckinOverrideDto extends GateOverrideContextDto {
   @ApiPropertyOptional({
     example: 'AF52FAE5',
     description:
