@@ -17,6 +17,8 @@ type MqttHandler = (payload: unknown, meta: MqttMessageMeta) => void;
 interface SubscribeOptions {
   /** Không ghi log mỗi bản tin - dùng cho topic gửi dày (heartbeat, chuyển động camera) */
   quiet?: boolean;
+  /** Bản tin là chữ thường, không phải JSON (vd LWT "online"/"offline") - handler nhận chuỗi */
+  plainText?: boolean;
 }
 
 /** So topic thật với mẫu có wildcard MQTT: `+` khớp 1 tầng, `#` khớp mọi tầng còn lại. */
@@ -40,6 +42,7 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
   private readonly handlersByTopic = new Map<string, Set<MqttHandler>>();
   private readonly subscribedTopics = new Set<string>();
   private readonly quietTopics = new Set<string>();
+  private readonly plainTextTopics = new Set<string>();
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -112,6 +115,7 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
     options: SubscribeOptions = {},
   ): void {
     if (options.quiet) this.quietTopics.add(topic);
+    if (options.plainText) this.plainTextTopics.add(topic);
     const handlers = this.handlersByTopic.get(topic) ?? new Set<MqttHandler>();
     handlers.add(handler);
     this.handlersByTopic.set(topic, handlers);
@@ -181,9 +185,11 @@ export class MqttService implements OnModuleInit, OnModuleDestroy {
       this.logger.log(`MQTT message received: ${receivedTopic} -> ${raw}`);
     }
 
-    let payload: unknown;
+    let payload: unknown = raw;
     try {
-      payload = JSON.parse(raw) as unknown;
+      if (!this.plainTextTopics.has(receivedTopic)) {
+        payload = JSON.parse(raw) as unknown;
+      }
     } catch (error) {
       this.logger.error(
         `MQTT payload JSON parse failed: ${receivedTopic} (${(error as Error).message})`,
