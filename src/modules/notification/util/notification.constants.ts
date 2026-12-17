@@ -28,6 +28,10 @@ export enum NotificationType {
   GUARD_LEAVE_REQUESTED = 'GUARD_LEAVE_REQUESTED',
   /** Đơn xin nghỉ được duyệt / từ chối / thu hồi - gửi cho bảo vệ */
   GUARD_LEAVE_REVIEWED = 'GUARD_LEAVE_REVIEWED',
+  /** Báo mất xe: tiếp nhận, đang xác minh, kết luận - chủ xe mở màn Báo mất xe; bảo vệ mở màn web */
+  LOST_VEHICLE_REPORT_UPDATED = 'LOST_VEHICLE_REPORT_UPDATED',
+  /** Máy chủ: một thành phần ngừng, chậm hoặc hoạt động lại - chỉ gửi admin */
+  SYSTEM_HEALTH_ALERT = 'SYSTEM_HEALTH_ALERT',
   SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
 }
 
