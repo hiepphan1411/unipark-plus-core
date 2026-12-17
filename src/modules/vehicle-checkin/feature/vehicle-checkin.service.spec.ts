@@ -35,6 +35,37 @@ import {
 import { UserStatus } from '../../auth/util/auth.constants';
 import { InsufficientBalanceException } from '../../payment/exceptions/insufficient-balance.exception';
 import { TransactionResponseDto } from '../../payment/dto/transaction-response.dto';
+import { GateAuditService } from './gate-audit.service';
+import { LostVehicleService } from './lost-vehicle.service';
+import { GateOverrideReason } from '../util/gate-audit.constants';
+import { NotificationDelivery } from '../../notification/util/notification.constants';
+
+const TEST_OPERATOR = { userId: 99, role: 'security', ipAddress: null };
+const TEST_REASON = { reason: GateOverrideReason.PLATE_UNREADABLE };
+
+// Luật nhật ký can thiệp có spec riêng (gate-audit.service.spec.ts) - ở đây chỉ cho qua
+// Mặc định không có vụ báo mất nào đang giữ xe
+function buildLostVehicleStub() {
+  return {
+    findActiveHold: jest.fn().mockResolvedValue(null),
+    recordBlockedExit: jest.fn().mockResolvedValue(undefined),
+  };
+}
+
+function buildGateAuditStub() {
+  return {
+    assertOverrideAllowed: jest.fn().mockResolvedValue(undefined),
+    recordOverride: jest.fn().mockResolvedValue({
+      id: '1',
+      chainSeq: '1',
+      operatorName: 'Bảo vệ test',
+      reason: GateOverrideReason.PLATE_UNREADABLE,
+    }),
+    recordEmergencyScan: jest.fn().mockResolvedValue(null),
+    notifyOwnerOfManualExit: jest.fn(),
+    recordLocalBarrierOpen: jest.fn().mockResolvedValue(undefined),
+  };
+}
 
 // Đẩy số chỗ trống là việc phụ chạy nền - spec nghiệp vụ vào/ra chỉ cần nó không ném lỗi
 const parkingSlotService = {
@@ -178,13 +209,18 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       notificationService as unknown as NotificationService,
       reputationService as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
   it('ném NotFoundException khi không tìm thấy xe', async () => {
     repo.findVehicleByNormalizedPlate.mockResolvedValue(null);
     await expect(
-      service.manualCheckoutOverride({ plate: '51H-999.99' }),
+      service.manualCheckoutOverride(
+        { ...TEST_REASON, plate: '51H-999.99' },
+        TEST_OPERATOR,
+      ),
     ).rejects.toThrow(NotFoundException);
   });
 
@@ -203,9 +239,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       emvPayload: 'fake-payload',
     });
 
-    const result = await service.manualCheckoutOverride({
-      plate: '51H-123.45',
-    });
+    const result = await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45' },
+      TEST_OPERATOR,
+    );
 
     expect(paymentService.deductFromWallet).not.toHaveBeenCalled();
     expect(paymentService.generateParkingFeeQr).toHaveBeenCalledWith(
@@ -220,6 +257,58 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     expect(session.paymentReferenceCode).toBe(result.referenceCode);
   });
 
+  it('xe đang có báo mất: bảo vệ không cho ra bằng tay được, phiên giữ nguyên', async () => {
+    const vehicle = Object.assign(new Vehicle(), {
+      id: 1,
+      plate: '51H-123.45',
+    });
+    const session = buildSession({ userId: 42 });
+    repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
+    repo.findActiveSessionByVehicleId.mockResolvedValue(session);
+    const lost = (
+      service as unknown as {
+        lostVehicleService: ReturnType<typeof buildLostVehicleStub>;
+      }
+    ).lostVehicleService;
+    lost.findActiveHold.mockResolvedValue({ id: 'r1', code: 'BM-0001' });
+
+    await expect(
+      service.manualCheckoutOverride(
+        { ...TEST_REASON, plate: '51H-123.45' },
+        TEST_OPERATOR,
+      ),
+    ).rejects.toThrow('BM-0001');
+    expect(lost.recordBlockedExit).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'BM-0001' }),
+      'manual',
+      expect.objectContaining({ operatorUserId: 99 }),
+    );
+    expect(repo.saveSession).not.toHaveBeenCalled();
+    expect(session.status).toBe(CheckinStatus.CHECKED_IN);
+  });
+
+  it('quẹt thẻ mình rồi nhập biển xe người khác: từ chối, không đóng phiên', async () => {
+    const vehicle = Object.assign(new Vehicle(), {
+      id: 1,
+      plate: '51H-123.45',
+    });
+    const session = buildSession({ userId: 42, cardUid: 'CARD-42' });
+    repo.findVehicleByNormalizedPlate.mockResolvedValue(vehicle);
+    repo.findActiveSessionByVehicleId.mockResolvedValue(session);
+    repo.findActiveCardByUid.mockResolvedValue(
+      Object.assign(new RfidCard(), { cardUid: 'CARD-7', userId: 7 }),
+    );
+
+    await expect(
+      service.manualCheckoutOverride(
+        { ...TEST_REASON, plate: '51H-123.45', cardUid: 'CARD-7' },
+        TEST_OPERATOR,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(repo.saveSession).not.toHaveBeenCalled();
+    expect(session.status).toBe(CheckinStatus.CHECKED_IN);
+  });
+
   it('khách có tài khoản, còn gói hiệu lực: miễn phí, không trừ ví', async () => {
     const vehicle = Object.assign(new Vehicle(), {
       id: 1,
@@ -232,9 +321,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     pricingService.calculateCharge.mockResolvedValue(flatCharge(0));
     paymentService.hasActivePackage.mockResolvedValue(true);
 
-    const result = await service.manualCheckoutOverride({
-      plate: '51H-123.45',
-    });
+    const result = await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45' },
+      TEST_OPERATOR,
+    );
 
     expect(paymentService.deductFromWallet).not.toHaveBeenCalled();
     expect(result.paymentMethod).toBe(CheckoutPaymentMethod.ACTIVE_PACKAGE);
@@ -257,9 +347,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       {} as TransactionResponseDto,
     );
 
-    const result = await service.manualCheckoutOverride({
-      plate: '51H-123.45',
-    });
+    const result = await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45' },
+      TEST_OPERATOR,
+    );
 
     expect(paymentService.deductFromWallet).toHaveBeenCalledWith(42, 9000);
     expect(paymentService.recordUnpaidParkingFee).not.toHaveBeenCalled();
@@ -286,10 +377,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       'data:image/jpeg;base64,emergency-exit',
     );
 
-    const result = await service.manualCheckoutOverride({
-      plate: '51H-123.45',
-      exitScanId: 'scan-1',
-    });
+    const result = await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45', exitScanId: 'scan-1' },
+      TEST_OPERATOR,
+    );
 
     expect(
       rfidRecognitionAttemptRepository.getExitScanImage,
@@ -330,9 +421,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       id: 77,
     } as TransactionResponseDto);
 
-    const result = await service.manualCheckoutOverride({
-      plate: '51H-123.45',
-    });
+    const result = await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45' },
+      TEST_OPERATOR,
+    );
 
     expect(paymentService.recordUnpaidParkingFee).toHaveBeenCalledWith(
       42,
@@ -358,7 +450,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
     paymentService.deductFromWallet.mockRejectedValue(new Error('boom'));
 
     await expect(
-      service.manualCheckoutOverride({ plate: '51H-123.45' }),
+      service.manualCheckoutOverride(
+        { ...TEST_REASON, plate: '51H-123.45' },
+        TEST_OPERATOR,
+      ),
     ).rejects.toThrow('boom');
     expect(paymentService.recordUnpaidParkingFee).not.toHaveBeenCalled();
   });
@@ -398,10 +493,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       ) as any,
     );
 
-    const result = await service.manualCheckoutOverride({
-      plate: '51H-123.45',
-      cardUid: 'RFID_STD_102',
-    });
+    const result = await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45', cardUid: 'RFID_STD_102' },
+      TEST_OPERATOR,
+    );
 
     expect(session.exitImage).toBe('data:image/jpeg;base64,fake-exit');
     expect(rfidRecognitionAttemptRepository.clear).toHaveBeenCalledWith(
@@ -433,7 +528,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       {} as TransactionResponseDto,
     );
 
-    await service.manualCheckoutOverride({ plate: '51H-123.45' });
+    await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45' },
+      TEST_OPERATOR,
+    );
 
     expect(session.exitImage).toBeUndefined();
     // Phiên đã đóng (trừ ví thành công) -> mở barrier cổng ra, payload không kèm cardUid
@@ -467,13 +565,18 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       id: 5,
     } as TransactionResponseDto);
 
-    await service.manualCheckoutOverride({ plate: '51H-123.45' });
+    await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45' },
+      TEST_OPERATOR,
+    );
 
     expect(notificationService.send).toHaveBeenCalledTimes(1);
     const [params] = notificationService.send.mock.calls[0];
     expect(params.userId).toBe(42);
     expect(params.type).toBe(NotificationType.CHECKOUT_SUCCESS);
     expect(params.body).toContain('9.000đ');
+    // Trừ ví bình thường: lưu hộp thư để đối chiếu, không đáng một push
+    expect(params.delivery).toBe(NotificationDelivery.INBOX);
     expect(params.data).toMatchObject({
       sessionId: 'sess-1',
       status: CheckinStatus.CHECKED_OUT,
@@ -496,7 +599,10 @@ describe('VehicleCheckinService.manualCheckoutOverride', () => {
       emvPayload: 'fake-payload',
     });
 
-    await service.manualCheckoutOverride({ plate: '51H-123.45' });
+    await service.manualCheckoutOverride(
+      { ...TEST_REASON, plate: '51H-123.45' },
+      TEST_OPERATOR,
+    );
 
     expect(notificationService.send).not.toHaveBeenCalled();
   });
@@ -554,6 +660,8 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
       { send: jest.fn() } as unknown as NotificationService,
       reputationService as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -664,6 +772,8 @@ describe('VehicleCheckinService - thanh toán phiên chờ trả tiền', () => 
         awardCleanCheckout: jest.fn().mockResolvedValue(null),
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -807,6 +917,8 @@ describe('VehicleCheckinService.handleExitEmergencyScan', () => {
         awardCleanCheckout: jest.fn().mockResolvedValue(null),
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -1016,6 +1128,8 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
       notificationService as unknown as NotificationService,
       reputationService as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -1368,6 +1482,8 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
         awardCleanCheckout: jest.fn().mockResolvedValue(null),
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
@@ -1414,10 +1530,10 @@ describe('VehicleCheckinService - chặn vào: 1 thẻ 1 phiên, 1 tài khoản 
 
   it('bảo vệ xác nhận tay: ném ConflictException, không mở phiên', async () => {
     await expect(
-      service.manualCheckinOverride({
-        cardUid: 'RFID_STD_102',
-        plate: '51H-123.45',
-      }),
+      service.manualCheckinOverride(
+        { ...TEST_REASON, cardUid: 'RFID_STD_102', plate: '51H-123.45' },
+        TEST_OPERATOR,
+      ),
     ).rejects.toThrow(ConflictException);
     expect(repo.findVehiclesByUserId).not.toHaveBeenCalled();
     expect(mqttService.publish).not.toHaveBeenCalled();
@@ -1518,15 +1634,18 @@ describe('VehicleCheckinService.manualCheckinOverride - chỉ nhập biển số
         awardCleanCheckout: jest.fn().mockResolvedValue(null),
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 
   it('xe đã đăng ký: gắn phiên cho chủ xe, không có thẻ, vẫn mở barrier và báo màn giám sát', async () => {
     repo.findVehicleByNormalizedPlateWithOwner.mockResolvedValue(owned);
 
-    const result = await service.manualCheckinOverride({
-      plate: ' 51h-123.45 ',
-    });
+    const result = await service.manualCheckinOverride(
+      { ...TEST_REASON, plate: ' 51h-123.45 ' },
+      TEST_OPERATOR,
+    );
 
     expect(result.registeredPlate).toBe('51H-123.45');
     expect(repo.saveVehicle).not.toHaveBeenCalled();
@@ -1547,16 +1666,19 @@ describe('VehicleCheckinService.manualCheckinOverride - chỉ nhập biển số
   });
 
   it('thẻ bỏ trống hoặc chỉ có khoảng trắng cũng đi nhánh chỉ biển số', async () => {
-    await service.manualCheckinOverride({
-      cardUid: '  ',
-      plate: '59F1-987.65',
-    });
+    await service.manualCheckinOverride(
+      { ...TEST_REASON, cardUid: '  ', plate: '59F1-987.65' },
+      TEST_OPERATOR,
+    );
 
     expect(repo.saveSession).toHaveBeenCalledTimes(1);
   });
 
   it('xe chưa đăng ký: tạo xe khách vãng lai, phiên không có chủ', async () => {
-    await service.manualCheckinOverride({ plate: '59F1-987.65' });
+    await service.manualCheckinOverride(
+      { ...TEST_REASON, plate: '59F1-987.65' },
+      TEST_OPERATOR,
+    );
 
     expect(repo.saveVehicle).toHaveBeenCalledWith(
       expect.objectContaining({ plate: '59F1-987.65', userId: null }),
@@ -1570,7 +1692,10 @@ describe('VehicleCheckinService.manualCheckinOverride - chỉ nhập biển số
     repo.findActiveSessionByNormalizedPlate.mockResolvedValue(buildSession());
 
     await expect(
-      service.manualCheckinOverride({ plate: '51H-123.45' }),
+      service.manualCheckinOverride(
+        { ...TEST_REASON, plate: '51H-123.45' },
+        TEST_OPERATOR,
+      ),
     ).rejects.toThrow(ConflictException);
     expect(repo.saveSession).not.toHaveBeenCalled();
     expect(mqttService.publish).not.toHaveBeenCalled();
@@ -1583,7 +1708,10 @@ describe('VehicleCheckinService.manualCheckinOverride - chỉ nhập biển số
     );
 
     await expect(
-      service.manualCheckinOverride({ plate: '51H-123.45' }),
+      service.manualCheckinOverride(
+        { ...TEST_REASON, plate: '51H-123.45' },
+        TEST_OPERATOR,
+      ),
     ).rejects.toThrow(ConflictException);
     expect(repo.saveSession).not.toHaveBeenCalled();
   });
@@ -1620,6 +1748,8 @@ describe('VehicleCheckinService.getMyCurrentSession', () => {
         awardCleanCheckout: jest.fn().mockResolvedValue(null),
       } as unknown as ReputationService,
       parkingSlotService as unknown as ParkingSlotService,
+      buildGateAuditStub() as unknown as GateAuditService,
+      buildLostVehicleStub() as unknown as LostVehicleService,
     );
   });
 

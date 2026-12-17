@@ -7,6 +7,7 @@ import {
   FindOptionsWhere,
   In,
   IsNull,
+  Not,
   Repository,
 } from 'typeorm';
 import { Vehicle } from './vehicle.entity';
@@ -179,6 +180,26 @@ export class VehicleCheckinRepository {
     await this.vehicleRepository.update({ userId }, { isDefault: false });
   }
 
+  /** Các lượt gần nhất của một xe (mới nhất trước) - để bảo vệ xác minh khi có báo mất xe. */
+  findRecentSessionsByVehicleId(
+    vehicleId: number,
+    limit: number,
+  ): Promise<ParkingSession[]> {
+    return this.parkingSessionRepository.find({
+      where: { vehicleId },
+      order: { entryTime: 'DESC' },
+      take: limit,
+    });
+  }
+
+  findSessionById(id: string): Promise<ParkingSession | null> {
+    return this.parkingSessionRepository.findOne({ where: { id } });
+  }
+
+  findVehicleById(id: number): Promise<Vehicle | null> {
+    return this.vehicleRepository.findOne({ where: { id } });
+  }
+
   findActiveSessionByVehicleId(
     vehicleId: number,
   ): Promise<ParkingSession | null> {
@@ -223,6 +244,13 @@ export class VehicleCheckinRepository {
   findActiveCardByUid(cardUid: string): Promise<RfidCard | null> {
     return this.rfidCardRepository.findOne({
       where: { cardUid, isActive: true, lockedAt: IsNull() },
+    });
+  }
+
+  /** Chủ xe tự khoá thẻ trên app (nghi mất thẻ/mất xe) - thẻ báo mất vĩnh viễn không tính. */
+  hasLockedCard(userId: number): Promise<boolean> {
+    return this.rfidCardRepository.exists({
+      where: { userId, isActive: true, lockedAt: Not(IsNull()) },
     });
   }
 

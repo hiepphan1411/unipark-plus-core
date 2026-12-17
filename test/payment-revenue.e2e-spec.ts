@@ -118,6 +118,16 @@ describePostgres(
         {} as never,
         {} as never,
         slots as never,
+        {
+          assertOverrideAllowed: async () => undefined,
+          recordOverride: async () => ({ id: '1', chainSeq: '1' }),
+          recordEmergencyScan: async () => null,
+          notifyOwnerOfManualExit: () => undefined,
+        } as never,
+        {
+          findActiveHold: async () => null,
+          recordBlockedExit: async () => undefined,
+        } as never,
       );
       const parameters = {
         readPolicy: jest.fn(async (policy) =>

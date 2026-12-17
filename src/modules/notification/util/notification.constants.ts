@@ -28,7 +28,23 @@ export enum NotificationType {
   GUARD_LEAVE_REQUESTED = 'GUARD_LEAVE_REQUESTED',
   /** Đơn xin nghỉ được duyệt / từ chối / thu hồi - gửi cho bảo vệ */
   GUARD_LEAVE_REVIEWED = 'GUARD_LEAVE_REVIEWED',
+  /** Báo mất xe: tiếp nhận, đang xác minh, kết luận - chủ xe mở màn Báo mất xe; bảo vệ mở màn web */
+  LOST_VEHICLE_REPORT_UPDATED = 'LOST_VEHICLE_REPORT_UPDATED',
+  /** Máy chủ: một thành phần ngừng, chậm hoặc hoạt động lại - chỉ gửi admin */
+  SYSTEM_HEALTH_ALERT = 'SYSTEM_HEALTH_ALERT',
   SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
+}
+
+/**
+ * Mức gửi của một thông báo - góp ý hội đồng: xe vào/ra thường ngày không đáng một push.
+ * PUSH: lưu hộp thư + push FCM + WebSocket (cần chủ xe để ý: nợ phí, vi phạm, xe ra bằng tay).
+ * INBOX: lưu hộp thư + WebSocket, không push (có tiền đi ra nhưng không cần làm gì).
+ * LIVE: chỉ WebSocket khi app đang mở, để thẻ "xe hiện tại" tự làm mới - không lưu, không push.
+ */
+export enum NotificationDelivery {
+  PUSH = 'PUSH',
+  INBOX = 'INBOX',
+  LIVE = 'LIVE',
 }
 
 /** Nền tảng của thiết bị đã đăng ký FCM token - client tự khai khi gửi token lên. */

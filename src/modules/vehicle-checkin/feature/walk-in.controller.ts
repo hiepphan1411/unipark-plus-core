@@ -57,11 +57,11 @@ export class WalkInController {
 
   @Post('face-access')
   @ApiOperation({
-    summary: 'Ghi nhật ký trước khi xem rõ ảnh khuôn mặt',
+    summary: 'Ghi nhật ký trước khi xem rõ ảnh khuôn mặt hoặc ảnh lượt gửi xe',
     description:
-      'Màn cổng chỉ hiện ảnh khuôn mặt đã làm mờ. Muốn xem rõ, bảo vệ phải chọn lý do; ' +
-      'endpoint ghi người xem, lượt, phiên, lý do và IP vào system_logs. Ghi thất bại thì trả lỗi ' +
-      'và web giữ ảnh mờ.',
+      'Màn cổng chỉ hiện ảnh khuôn mặt vãng lai đã làm mờ; màn Lượt gửi xe làm mờ ảnh lúc vào/ra ' +
+      '(source=history). Muốn xem rõ phải chọn lý do; endpoint ghi người xem, nguồn ảnh, phiên, ' +
+      'lý do và IP vào system_logs. Ghi thất bại thì trả lỗi và web giữ ảnh mờ.',
   })
   @ApiOkResponse({ type: FaceImageAccessResponseDto })
   recordFaceAccess(

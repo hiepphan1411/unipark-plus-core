@@ -79,7 +79,11 @@ describe('WalkInFlowService', () => {
   let checkin: jest.Mocked<
     Pick<
       VehicleCheckinService,
-      'openSession' | 'closeSession' | 'getMinPlateConfidence' | 'isLotFull'
+      | 'openSession'
+      | 'closeSession'
+      | 'getMinPlateConfidence'
+      | 'isLotFull'
+      | 'checkExitHold'
     >
   >;
   let gateway: jest.Mocked<
@@ -123,6 +127,7 @@ describe('WalkInFlowService', () => {
       capturePhoto: jest.fn().mockResolvedValue(Buffer.from('jpeg')),
     };
     checkin = {
+      checkExitHold: jest.fn().mockResolvedValue(null),
       openSession: jest.fn((params) =>
         Promise.resolve(
           Object.assign(new ParkingSession(), {

@@ -2,8 +2,9 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
 import { ParkingSessionResponseDto } from './create-parking-session.dto';
 import { CheckoutPaymentMethod } from '../util/vehicle-checkin.constants';
+import { GateOverrideContextDto } from './gate-audit.dto';
 
-export class ManualCheckoutOverrideDto {
+export class ManualCheckoutOverrideDto extends GateOverrideContextDto {
   @ApiProperty({
     example: '51H-123.45',
     description:
@@ -63,12 +64,14 @@ export class ManualCheckoutOverrideResponseDto extends ParkingSessionResponseDto
 
   @ApiProperty({
     type: CheckoutChargeDto,
-    description: 'Breakdown phi goc tu PricingService truoc khi ap dung goi/vi/QR.',
+    description:
+      'Breakdown phi goc tu PricingService truoc khi ap dung goi/vi/QR.',
   })
   charge!: CheckoutChargeDto;
 
   @ApiPropertyOptional({
-    description: 'Data URL ảnh QR VietQR - chỉ có khi paymentMethod = SEPAY_PENDING.',
+    description:
+      'Data URL ảnh QR VietQR - chỉ có khi paymentMethod = SEPAY_PENDING.',
   })
   qrCode?: string;
 
