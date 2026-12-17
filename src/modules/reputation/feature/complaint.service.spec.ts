@@ -185,6 +185,19 @@ describe('ComplaintService', () => {
       );
     });
 
+    it('quá 7 ngày kể từ lúc bị trừ điểm → 400, không tạo khiếu nại', async () => {
+      eventRepository.findById.mockResolvedValue(
+        buildEvent({
+          occurredAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+        }),
+      );
+
+      await expect(service.createComplaint(7, dto)).rejects.toThrow(
+        'Đã quá 7 ngày',
+      );
+      expect(complaintRepository.create).not.toHaveBeenCalled();
+    });
+
     it('khiếu nại lần 2 cùng sự kiện → 400', async () => {
       complaintRepository.existsUserComplaintForEvent.mockResolvedValue(true);
 

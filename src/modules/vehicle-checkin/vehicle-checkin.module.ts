@@ -13,6 +13,7 @@ import { VehicleCheckinService } from './feature/vehicle-checkin.service';
 import { ParkingSlotService } from './feature/parking-slot.service';
 import { FaceEvidenceCleanupCron } from './feature/face-evidence-cleanup.cron';
 import { PlateDataCleanupCron } from './feature/plate-data-cleanup.cron';
+import { StaleSessionAlertCron } from './feature/stale-session-alert.cron';
 import { FaceAccessLogService } from './feature/face-access-log.service';
 import { GateAuditService } from './feature/gate-audit.service';
 import { GateAuditController } from './feature/gate-audit.controller';
@@ -104,6 +105,7 @@ import { User } from '../auth/data-access/user.entity';
     VehicleCheckinSeederService,
     FaceEvidenceCleanupCron,
     PlateDataCleanupCron,
+    StaleSessionAlertCron,
     FaceAccessLogService,
     GateAuditLogRepository,
     GateAuditService,

@@ -7,6 +7,7 @@ import {
   FindOptionsWhere,
   In,
   IsNull,
+  LessThan,
   MoreThanOrEqual,
   Not,
   Repository,
@@ -522,6 +523,18 @@ export class VehicleCheckinRepository {
         exitTime: MoreThanOrEqual(since),
       },
       order: { exitTime: 'DESC' },
+    });
+  }
+
+  /** Xe còn trong bãi từ trước mốc `before` - lâu nhất trước, có giới hạn để cron không đọc cả bảng. */
+  findSessionsOpenBefore(
+    before: Date,
+    limit: number,
+  ): Promise<ParkingSession[]> {
+    return this.parkingSessionRepository.find({
+      where: { status: CheckinStatus.CHECKED_IN, entryTime: LessThan(before) },
+      order: { entryTime: 'ASC' },
+      take: limit,
     });
   }
 
