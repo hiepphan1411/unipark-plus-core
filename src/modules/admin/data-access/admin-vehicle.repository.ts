@@ -60,6 +60,23 @@ export class AdminVehicleRepository {
     return this.repository.save(vehicle);
   }
 
+  countActiveByUser(userId: number): Promise<number> {
+    return this.repository.count({ where: { userId, isDelete: false } });
+  }
+
+  /** Chủ cũ còn xe khác mà không xe nào mặc định thì nâng xe mới nhất lên - giống lúc tự gỡ xe. */
+  async ensureDefaultVehicle(userId: number): Promise<void> {
+    const vehicles = await this.repository.find({
+      where: { userId, isDelete: false },
+      order: { createdAt: 'DESC' },
+    });
+    if (vehicles.length === 0 || vehicles.some((item) => item.isDefault)) {
+      return;
+    }
+    vehicles[0].isDefault = true;
+    await this.repository.save(vehicles[0]);
+  }
+
   async idsInLot(vehicleIds: number[]): Promise<Set<number>> {
     if (vehicleIds.length === 0) return new Set();
     const rows = await this.dataSource.query<{ vehicleId: number }[]>(

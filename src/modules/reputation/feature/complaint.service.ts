@@ -24,6 +24,7 @@ import {
   PaginationQueryDto,
 } from '../dto/reputation-query.dto';
 import {
+  COMPLAINT_WINDOW_DAYS,
   ComplaintAction,
   ComplaintSource,
   ComplaintStatus,
@@ -83,6 +84,12 @@ export class ComplaintService {
     }
     if (await this.complaintRepository.existsUserComplaintForEvent(event.id)) {
       throw new BadRequestException(ReputationErrorMessage.ALREADY_COMPLAINED);
+    }
+    const windowMs = COMPLAINT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+    if (Date.now() - new Date(event.occurredAt).getTime() > windowMs) {
+      throw new BadRequestException(
+        ReputationErrorMessage.COMPLAINT_WINDOW_EXPIRED,
+      );
     }
 
     const complaint = await this.complaintRepository.create({

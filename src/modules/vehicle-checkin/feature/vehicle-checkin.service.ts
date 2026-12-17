@@ -107,6 +107,7 @@ import {
   CameraType,
   CheckinStatus,
   CheckoutPaymentMethod,
+  LOST_BARRIER_RESEND_WINDOW_MS,
   parsePhoneCredential,
   PhoneTapOutcome,
   toPhoneCredential,
@@ -226,9 +227,22 @@ export class VehicleCheckinService {
     const existing =
       await this.vehicleCheckinRepository.findVehicleByPlate(plate);
     if (existing && existing.userId && existing.userId !== userId) {
-      throw new ConflictException(
-        VehicleCheckinErrorMessage.PLATE_ALREADY_REGISTERED,
-      );
+      // Chủ cũ đã gỡ xe khỏi tài khoản (bán xe) thì người mua khai lại được. Xe còn gắn với tài
+      // khoản khác thì không tự giành được - phải mang giấy đăng ký xe tới admin chuyển chủ.
+      if (!existing.isDelete) {
+        throw new ConflictException(
+          VehicleCheckinErrorMessage.PLATE_ALREADY_REGISTERED,
+        );
+      }
+      if (
+        await this.vehicleCheckinRepository.findActiveSessionByVehicleId(
+          existing.id,
+        )
+      ) {
+        throw new ConflictException(
+          VehicleCheckinErrorMessage.PLATE_ALREADY_IN_LOT,
+        );
+      }
     }
 
     const ownedVehicles =
@@ -946,7 +960,8 @@ export class VehicleCheckinService {
       | 'WEB_MANUAL_CHECKOUT'
       | 'SEPAY_CONFIRMED'
       | 'EXIT_RFID_AI_MATCHED'
-      | 'EXIT_EMERGENCY_SCAN';
+      | 'EXIT_EMERGENCY_SCAN'
+      | 'EXIT_RESEND_LOST_COMMAND';
   }): void {
     this.mqttService.publish(VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_BARRIER_COMMAND, {
       action: 'OPEN',
@@ -980,11 +995,21 @@ export class VehicleCheckinService {
     });
   }
 
+  /**
+   * Tính phí rồi thu theo thứ tự gói → ví → nợ → QR. Nhánh nào cũng gọi `commit` (lưu phiên đã
+   * đóng) bên trong transaction của chính khoản phí đó: trừ ví/ghi nợ và đóng phiên cùng thành
+   * công hoặc cùng huỷ, phiên đã bị lượt khác đóng thì khoản phí lần này bị hoàn tác.
+   */
   private async resolveCheckoutFee(
     session: ParkingSession,
     exitTime: Date,
+    commit: CheckoutCommit,
     trace?: FlowTrace,
   ): Promise<CheckoutFeeResult> {
+    const commitAlone = (result: CheckoutFeeResult) =>
+      this.vehicleCheckinRepository.runInTransaction((manager) =>
+        commit(manager, result),
+      );
     const charge = await this.pricingService.calculateCharge(
       session.entryTime,
       exitTime,
@@ -1005,7 +1030,7 @@ export class VehicleCheckinService {
       const { qrDataUrl, emvPayload } =
         await this.paymentService.generateParkingFeeQr(fee, referenceCode);
       trace?.('PAYMENT', `Khách vãng lai - sinh QR SePay ${formatVnd(fee)}`);
-      return {
+      const result: CheckoutFeeResult = {
         fee,
         charge,
         coveredByPackage: false,
@@ -1015,12 +1040,13 @@ export class VehicleCheckinService {
         qrPayload: emvPayload,
         closeNow: false,
       };
+      await commitAlone(result);
+      return result;
     }
+    const userId = session.userId;
 
     // Gói tháng chỉ miễn phí lượt - phạt qua đêm là vi phạm nên vẫn thu
-    const coveredByPackage = await this.paymentService.hasActivePackage(
-      session.userId,
-    );
+    const coveredByPackage = await this.paymentService.hasActivePackage(userId);
     trace?.(
       'PACKAGE',
       coveredByPackage
@@ -1028,7 +1054,7 @@ export class VehicleCheckinService {
         : 'Không có gói tháng - tính phí lượt',
       coveredByPackage ? 'success' : 'info',
     );
-    const benefits = await this.reputationService.getBenefits(session.userId);
+    const benefits = await this.reputationService.getBenefits(userId);
     const reputationDiscount = coveredByPackage
       ? 0
       : Math.round((charge.baseFee * benefits.feeDiscountPercent) / 100);
@@ -1042,79 +1068,80 @@ export class VehicleCheckinService {
     const fee =
       (coveredByPackage ? 0 : charge.baseFee - reputationDiscount) +
       charge.overnightPenalty;
+    const base = { fee, charge, coveredByPackage, reputationDiscount };
     if (fee === 0) {
-      trace?.('PAYMENT', 'Không phải trả gì', 'success');
-      return {
+      const result: CheckoutFeeResult = {
+        ...base,
         fee: 0,
-        charge,
-        coveredByPackage,
-        reputationDiscount,
         paymentMethod: CheckoutPaymentMethod.ACTIVE_PACKAGE,
         closeNow: true,
       };
+      await commitAlone(result);
+      trace?.('PAYMENT', 'Không phải trả gì', 'success');
+      return result;
     }
 
     try {
-      const transaction = await this.paymentService.deductFromWallet(
-        session.userId,
-        fee,
-      );
-      trace?.('PAYMENT', `Đã trừ ví ${formatVnd(fee)}`, 'success', {
-        transactionId: transaction.id,
-      });
-      return {
-        fee,
-        charge,
-        coveredByPackage,
-        reputationDiscount,
+      const result: CheckoutFeeResult = {
+        ...base,
         paymentMethod: CheckoutPaymentMethod.WALLET_DEDUCTED,
-        transactionId: transaction.id,
         closeNow: true,
       };
+      await this.paymentService.deductFromWallet(
+        userId,
+        fee,
+        (manager, transaction) => {
+          result.transactionId = transaction.id;
+          return commit(manager, result);
+        },
+      );
+      trace?.('PAYMENT', `Đã trừ ví ${formatVnd(fee)}`, 'success', {
+        transactionId: result.transactionId,
+      });
+      return result;
     } catch (error) {
       if (!(error instanceof InsufficientBalanceException)) {
         throw error;
       }
-      const outstanding = await this.paymentService.getOutstandingParkingDebt(
-        session.userId,
-      );
+      const outstanding =
+        await this.paymentService.getOutstandingParkingDebt(userId);
       if (outstanding + fee > benefits.debtLimit) {
         const referenceCode = generateReferenceCode();
         const { qrDataUrl, emvPayload } =
           await this.paymentService.generateParkingFeeQr(fee, referenceCode);
-        trace?.(
-          'PAYMENT',
-          `Ví không đủ, hạng ${benefits.label} chỉ được nợ ${formatVnd(benefits.debtLimit)} (đang nợ ${formatVnd(outstanding)}) - thu qua QR`,
-          'warn',
-        );
-        return {
-          fee,
-          charge,
-          coveredByPackage,
-          reputationDiscount,
+        const result: CheckoutFeeResult = {
+          ...base,
           paymentMethod: CheckoutPaymentMethod.SEPAY_PENDING,
           referenceCode,
           qrCode: qrDataUrl,
           qrPayload: emvPayload,
           closeNow: false,
         };
+        await commitAlone(result);
+        trace?.(
+          'PAYMENT',
+          `Ví không đủ, hạng ${benefits.label} chỉ được nợ ${formatVnd(benefits.debtLimit)} (đang nợ ${formatVnd(outstanding)}) - thu qua QR`,
+          'warn',
+        );
+        return result;
       }
-      const transaction = await this.paymentService.recordUnpaidParkingFee(
-        session.userId,
-        fee,
-      );
-      trace?.('PAYMENT', `Ví không đủ - ghi nợ ${formatVnd(fee)}`, 'warn', {
-        transactionId: transaction.id,
-      });
-      return {
-        fee,
-        charge,
-        coveredByPackage,
-        reputationDiscount,
+      const result: CheckoutFeeResult = {
+        ...base,
         paymentMethod: CheckoutPaymentMethod.WALLET_DEBT,
-        transactionId: transaction.id,
         closeNow: true,
       };
+      await this.paymentService.recordUnpaidParkingFee(
+        userId,
+        fee,
+        (manager, transaction) => {
+          result.transactionId = transaction.id;
+          return commit(manager, result);
+        },
+      );
+      trace?.('PAYMENT', `Ví không đủ - ghi nợ ${formatVnd(fee)}`, 'warn', {
+        transactionId: result.transactionId,
+      });
+      return result;
     }
   }
 
@@ -1210,30 +1237,45 @@ export class VehicleCheckinService {
         `${LostVehicleErrorMessage.VEHICLE_HELD} (mã ${hold.code})`,
       );
     }
-    const result = await this.resolveCheckoutFee(session, exitTime, trace);
 
-    session.exitPlate = options.exitPlate;
-    session.exitTime = exitTime;
-    session.feeToBePaid = result.fee;
-    session.overnightPenalty = result.charge.overnightPenalty || null;
-    session.reputationDiscount = result.reputationDiscount || null;
-    session.checkoutPaymentMethod = result.paymentMethod;
-    session.paymentTransactionId = result.transactionId ?? null;
-    session.durationMinutes = this.calculateDurationMinutes(
-      session.entryTime,
+    // Biến chứa thay vì `let`: TypeScript không theo được phép gán bên trong callback
+    const closed: { session?: ParkingSession } = {};
+    const commit: CheckoutCommit = async (manager, result) => {
+      session.exitPlate = options.exitPlate;
+      session.exitTime = exitTime;
+      session.feeToBePaid = result.fee;
+      session.overnightPenalty = result.charge.overnightPenalty || null;
+      session.reputationDiscount = result.reputationDiscount || null;
+      session.checkoutPaymentMethod = result.paymentMethod;
+      session.paymentTransactionId = result.transactionId ?? null;
+      session.durationMinutes = this.calculateDurationMinutes(
+        session.entryTime,
+        exitTime,
+      );
+      session.status = result.closeNow
+        ? CheckinStatus.CHECKED_OUT
+        : CheckinStatus.AWAITING_PAYMENT;
+      if (result.referenceCode) {
+        session.paymentReferenceCode = result.referenceCode;
+      }
+      if (options.exitImage !== undefined) {
+        session.exitImage = options.exitImage;
+      }
+      closed.session = await this.vehicleCheckinRepository.saveClosingSession(
+        manager,
+        session,
+      );
+    };
+    const result = await this.resolveCheckoutFee(
+      session,
       exitTime,
+      commit,
+      trace,
     );
-    session.status = result.closeNow
-      ? CheckinStatus.CHECKED_OUT
-      : CheckinStatus.AWAITING_PAYMENT;
-    if (result.referenceCode) {
-      session.paymentReferenceCode = result.referenceCode;
+    if (!closed.session) {
+      throw new Error(`Phiên ${session.id} chưa được lưu sau khi thu phí`);
     }
-    if (options.exitImage !== undefined) {
-      session.exitImage = options.exitImage;
-    }
-
-    const saved = await this.vehicleCheckinRepository.saveSession(session);
+    const saved = closed.session;
     void this.parkingSlotService.publish();
     trace?.(
       'SAVE',
@@ -1573,6 +1615,44 @@ export class VehicleCheckinService {
     const blocking = await this.findBlockingSession(cardUid, card.userId);
     if (blocking) {
       const { session: activeSession, blockedBy } = blocking;
+      if (
+        blockedBy === 'CARD' &&
+        activeSession.userId === card.userId &&
+        activeSession.status === CheckinStatus.CHECKED_IN &&
+        this.isAwaitingBarrier(
+          activeSession.entryConfirmedAt,
+          activeSession.entryTime,
+        )
+      ) {
+        const plate = await this.resendLostBarrierCommand(
+          run,
+          'entry',
+          card,
+          activeSession,
+          activeSession.entryPlate,
+        );
+        if (plate) {
+          this.gateMonitorGateway.broadcastEntryAttempt({
+            cardUid,
+            outcome: 'MATCHED',
+            attemptCount: 0,
+            detectedPlate: plate,
+            entryImage: null,
+            requiresEmergency: false,
+            cardOwner,
+            session: {
+              id: activeSession.id,
+              entryPlate: activeSession.entryPlate,
+              entryTime: activeSession.entryTime.toISOString(),
+            },
+          });
+          return {
+            outcome: 'MATCHED',
+            session: activeSession,
+            detectedPlate: plate,
+          };
+        }
+      }
       run.fail('SESSION', describeBlockingSession(blocking));
       this.gateMonitorGateway.broadcastEntryAttempt({
         cardUid,
@@ -1697,6 +1777,10 @@ export class VehicleCheckinService {
     run.step('SESSION', 'running', 'Tìm phiên đang gửi của thẻ');
     const session = await this.findExitSession(card);
     if (!session) {
+      const resent = await this.resendLostExitBarrier(run, card, cardOwner);
+      if (resent) {
+        return resent;
+      }
       run.fail(
         'SESSION',
         parsePhoneCredential(card.cardUid) !== null
@@ -1759,6 +1843,136 @@ export class VehicleCheckinService {
       case 'AI_LOW_CONFIDENCE':
         return { ...result, detectedPlate: null };
     }
+  }
+
+  /**
+   * Phiên đã lưu (vào) hoặc đã đóng (ra) mà firmware chưa từng báo CLOSED cho phiên đó, và
+   * mới xảy ra trong vài phút: lệnh OPEN nhiều khả năng đã rơi ở chặng broker -> ESP32 (QoS 0).
+   */
+  private isAwaitingBarrier(
+    confirmedAt: Date | null | undefined,
+    at: Date | null | undefined,
+  ): boolean {
+    return (
+      !confirmedAt &&
+      !!at &&
+      Date.now() - new Date(at).getTime() <= LOST_BARRIER_RESEND_WINDOW_MS
+    );
+  }
+
+  /**
+   * Gửi lại lệnh mở barrier của một phiên đã có, khi người dùng chạm lại vì barrier không mở.
+   * Chỉ gửi khi camera đọc lại được đúng biển của phiên (cùng ngưỡng tin cậy như lượt thường):
+   * không mở phiên mới, không thu phí lần hai, không ghi điểm uy tín lần hai.
+   * Trả biển đọc được khi đã gửi lại lệnh, null khi không xác nhận được.
+   */
+  private async resendLostBarrierCommand(
+    run: FlowRun,
+    direction: GateDirection,
+    card: RfidCard,
+    session: ParkingSession,
+    expectedPlate: string,
+  ): Promise<string | null> {
+    run.trace(
+      'SESSION',
+      `Phiên #${session.id} vừa ${direction === 'entry' ? 'mở' : 'đóng'} nhưng barrier chưa báo đã đóng - kiểm tra biển để gửi lại lệnh mở`,
+      'warn',
+    );
+    const buffer = await this.captureGatePhoto(
+      run,
+      direction === 'entry' ? CameraType.ENTRY_GATE : CameraType.EXIT_GATE,
+    );
+    if (!buffer) {
+      return null;
+    }
+    const result = await this.aiRecognitionService.recognizePlate({
+      buffer,
+      originalname: `${direction}-resend.jpg`,
+    });
+    if (
+      !result.success ||
+      !result.plate_text ||
+      result.confidence == null ||
+      result.confidence < this.getMinPlateConfidence() ||
+      !samePlate(expectedPlate, result.plate_text)
+    ) {
+      run.trace(
+        'MATCH',
+        `Không xác nhận được biển ${expectedPlate} - không gửi lại lệnh mở`,
+        'warn',
+      );
+      return null;
+    }
+    run.trace(
+      'MATCH',
+      `Biển ${result.plate_text} khớp phiên #${session.id}`,
+      'success',
+    );
+
+    if (direction === 'entry') {
+      this.mqttService.publish(
+        VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_BARRIER_COMMAND,
+        {
+          action: 'OPEN',
+          sessionId: session.id,
+          cardUid: card.cardUid,
+          plate: result.plate_text,
+          source: 'ENTRY_RESEND_LOST_COMMAND',
+        },
+      );
+    } else {
+      this.publishExitBarrierOpenCommand({
+        sessionId: session.id,
+        plate: result.plate_text,
+        cardUid: card.cardUid,
+        source: 'EXIT_RESEND_LOST_COMMAND',
+      });
+    }
+    run.step(
+      'BARRIER',
+      'running',
+      `Đã gửi lại lệnh mở barrier của phiên #${session.id} - chờ xe qua hết`,
+    );
+    this.logger.warn(
+      `[${direction.toUpperCase()}] Gui lai lenh OPEN bi mat cho session ${session.id}, the ${card.cardUid}`,
+    );
+    return result.plate_text;
+  }
+
+  /** Lượt ra: không còn phiên mở nhưng vừa đóng phiên mà barrier chưa mở - gửi lại lệnh, không thu phí lại. */
+  private async resendLostExitBarrier(
+    run: FlowRun,
+    card: RfidCard,
+    cardOwner: GateMonitorCardOwner | null,
+  ): Promise<GateRunResult | null> {
+    const recent =
+      await this.vehicleCheckinRepository.findRecentUnconfirmedExit(
+        card.userId,
+        new Date(Date.now() - LOST_BARRIER_RESEND_WINDOW_MS),
+      );
+    if (!recent?.exitPlate) {
+      return null;
+    }
+    const plate = await this.resendLostBarrierCommand(
+      run,
+      'exit',
+      card,
+      recent,
+      recent.exitPlate,
+    );
+    if (!plate) {
+      return null;
+    }
+    this.gateMonitorGateway.broadcastExitAttempt({
+      cardUid: card.cardUid,
+      outcome: 'MATCHED',
+      attemptCount: 0,
+      detectedPlate: plate,
+      exitImage: recent.exitImage ?? null,
+      requiresEmergency: false,
+      cardOwner,
+    });
+    return { outcome: 'MATCHED', session: recent, detectedPlate: plate };
   }
 
   /**
@@ -2804,6 +3018,12 @@ export class VehicleCheckinService {
     };
   }
 }
+
+/** Lưu phiên đã đóng - chạy bên trong transaction của khoản phí. */
+type CheckoutCommit = (
+  manager: EntityManager,
+  result: CheckoutFeeResult,
+) => Promise<void>;
 
 interface CheckoutFeeResult {
   fee: number;
