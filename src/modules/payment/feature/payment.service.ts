@@ -126,6 +126,7 @@ export class PaymentService {
     return { status: 'ok', module: PAYMENT_MODULE_NAME };
   }
 
+  // #region Nạp tiền vào ví (SePay)
   /**
    * 4.1 - Tạo yêu cầu nạp tiền: sinh reference_code duy nhất, tạo transaction PENDING,
    * trả về mã VietQR để client hiển thị cho user quét chuyển khoản.
@@ -373,7 +374,9 @@ export class PaymentService {
     await this.handleSepayWebhook(fakePayload);
     return { status: 'ok' };
   }
+  // #endregion
 
+  // #region Trừ ví
   /**
    * 4.2 - Trừ tiền khi checkout. Được VehicleCheckinModule gọi nội bộ (function call trong
    * cùng process), KHÔNG qua SePay: tiền đã nằm sẵn trong ví UniPark+ từ bước nạp tiền.
@@ -396,7 +399,9 @@ export class PaymentService {
     this.walletGateway.emitWalletUpdate(userId, wallet, transaction);
     return toTransactionResponseDto(transaction);
   }
+  // #endregion
 
+  // #region Gói tháng
   /**
    * 4.4 - Mua gói tháng bằng số dư ví (tương tự deductFromWallet, gọi qua endpoint công khai).
    * Mỗi lần gọi thành công tạo thêm 1 bản ghi UserPackage mới (không gộp với gói cũ) - user có
@@ -548,7 +553,9 @@ export class PaymentService {
     }
     return active;
   }
+  // #endregion
 
+  // #region Hoàn tiền gói
   async checkPackageRefundEligibility(
     userId: number,
     userPackageId: number,
@@ -738,7 +745,9 @@ export class PaymentService {
 
     return undefined;
   }
+  // #endregion
 
+  // #region Phí gửi xe, ghi nợ
   /**
    * Sinh QR SePay cho phí gửi xe khi checkout khách vãng lai - không tạo Wallet/Transaction
    * nào vì khách chưa có tài khoản, addInfo dùng thẳng paymentReferenceCode của ParkingSession
@@ -922,7 +931,9 @@ export class PaymentService {
       qrCode: qrDataUrl,
     };
   }
+  // #endregion
 
+  // #region Danh sách gói
   /** Danh mục gói dịch vụ đang mở bán - dùng ở bước mời mua gói khi đăng ký và màn Ví. */
   async listActivePackages(
     role?: string,
@@ -949,7 +960,9 @@ export class PaymentService {
     const benefits = await this.reputationService.getBenefits(userId);
     return applyPercentDiscount(listPrice, benefits.packageDiscountPercent);
   }
+  // #endregion
 
+  // #region Dev: đặt số dư
   /**
    * CHỈ DÙNG KHI DEV (trang test luồng gửi xe): đặt thẳng số dư ví của 1 user để dựng tình huống
    * đủ/thiếu tiền. Không tạo giao dịch nên không lẫn vào lịch sử thật; controller chặn production.
@@ -973,7 +986,9 @@ export class PaymentService {
     });
     return toWalletResponseDto(wallet);
   }
+  // #endregion
 
+  // #region Gói của người dùng
   /** Mọi gói user đã mua (kể cả hết hạn), mới nhất trước - trang test luồng của dev. */
   async listUserPackages(userId: number): Promise<
     {
@@ -998,7 +1013,9 @@ export class PaymentService {
       active: record.expiresAt > now,
     }));
   }
+  // #endregion
 
+  // #region Thông báo nạp tiền
   /** Push + in-app + WebSocket; không await để webhook SePay trả 200 ngay (send tự nuốt lỗi). */
   private notifyTopupSuccess(
     userId: number,
@@ -1013,7 +1030,9 @@ export class PaymentService {
       data: { amount: String(amount), balance },
     });
   }
+  // #endregion
 
+  // #region Dev: giả lập chuyển khoản
   /**
    * CHỈ DÙNG KHI DEV (trang "Test nạp tiền" của web): giả lập SePay gọi webhook cho 1 yêu cầu nạp,
    * cho chỉnh số tiền chuyển (test lệch tiền) và id giao dịch SePay (gửi lại cùng id = test chống
@@ -1070,7 +1089,9 @@ export class PaymentService {
     }
     return toTransactionResponseDto(transaction);
   }
+  // #endregion
 
+  // #region Ví, lịch sử giao dịch
   async getWallet(userId: number): Promise<WalletResponseDto> {
     const wallet = await this.walletRepository.findOrCreateByUserId(userId);
     return toWalletResponseDto(wallet);
@@ -1103,7 +1124,9 @@ export class PaymentService {
       total,
     };
   }
+  // #endregion
 
+  // #region Hàm phụ ghi ví, transaction
   // Logic dùng chung cho trừ ví checkout (4.2) và mua gói (4.4): khóa dòng ví bằng
   // SELECT ... FOR UPDATE trong 1 DB transaction, kiểm tra đủ số dư rồi mới trừ - không
   // tách rời bước kiểm tra và bước trừ để tránh race condition.
@@ -1201,6 +1224,7 @@ export class PaymentService {
       await queryRunner.release();
     }
   }
+  // #endregion
 }
 
 function formatVnd(amount: number | string): string {

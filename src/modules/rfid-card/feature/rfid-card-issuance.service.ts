@@ -60,6 +60,7 @@ export class RfidCardIssuanceService {
     private readonly parameters: SystemParametersService,
   ) {}
 
+  // #region Đợt đăng ký thẻ
   async listBatches(
     query: AdminPageQueryDto,
   ): Promise<Paginated<AdminRfidCardBatchDto>> {
@@ -165,7 +166,9 @@ export class RfidCardIssuanceService {
     void this.audit(actor, `xoá đợt đăng ký thẻ RFID "${batch.name}"`);
     return { status: 'deleted' };
   }
+  // #endregion
 
+  // #region Duyệt yêu cầu
   async listRequests(
     query: ListRfidCardRequestsQueryDto,
   ): Promise<Paginated<AdminRfidCardRequestDto>> {
@@ -249,7 +252,9 @@ export class RfidCardIssuanceService {
     void this.audit(actor, `từ chối yêu cầu cấp thẻ RFID #${id}`);
     return toAdminRequestDto(result);
   }
+  // #endregion
 
+  // #region Phát thẻ
   /**
    * Cấp thẻ: gắn UID thẻ thật cho tài khoản (giống "Gán thẻ" ở màn quản lý thẻ) và đóng yêu cầu.
    * UID đang thuộc người khác -> 409 CARD_ALREADY_OWNED kèm chủ hiện tại, không gán đè.
@@ -333,7 +338,9 @@ export class RfidCardIssuanceService {
     );
     return toAdminRequestDto(result);
   }
+  // #endregion
 
+  // #region Hàm phụ
   private assertCapacity(
     capacity: number | null | undefined,
     limit: number,
@@ -385,6 +392,7 @@ export class RfidCardIssuanceService {
       message: `${actor.role} #${actor.userId} ${action}`,
     });
   }
+  // #endregion
 }
 
 function assertWindow(batch: RfidCardBatch): void {

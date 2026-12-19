@@ -100,6 +100,7 @@ export class WalkInFlowService {
     private readonly configService: ConfigService,
   ) {}
 
+  // #region Cấu hình
   async getConfig(): Promise<WalkInConfigResponseDto> {
     const [face, entryPlate, exitPlate] = await Promise.all([
       this.repository.findCameraByType(CameraType.FACE),
@@ -113,7 +114,9 @@ export class WalkInFlowService {
       activeDirections: [...this.runs.keys()],
     };
   }
+  // #endregion
 
+  // #region Bắt đầu / huỷ lượt
   /** Chạy nền - tiến trình + kết quả đi qua WebSocket, response chỉ trả runId để web lọc sự kiện. */
   start(direction: WalkInDirection, trigger: WalkInTrigger): { runId: string } {
     if (this.runs.has(direction)) {
@@ -174,7 +177,9 @@ export class WalkInFlowService {
     if (this.runs.has(direction)) return;
     this.start(direction, 'BUTTON');
   }
+  // #endregion
 
+  // #region Chạy lượt
   private async execute(run: WalkInRun): Promise<void> {
     const label = run.direction === 'entry' ? 'check-in' : 'check-out';
     run.flow.log(
@@ -210,7 +215,9 @@ export class WalkInFlowService {
       });
     }
   }
+  // #endregion
 
+  // #region Check-in khách vãng lai
   private async runCheckin(
     run: WalkInRun,
   ): Promise<Omit<WalkInResultPayload, 'runId' | 'direction'>> {
@@ -282,7 +289,9 @@ export class WalkInFlowService {
       session: { id: saved.id, entryTime: saved.entryTime.toISOString() },
     };
   }
+  // #endregion
 
+  // #region Check-out khách vãng lai
   private async runCheckout(
     run: WalkInRun,
   ): Promise<Omit<WalkInResultPayload, 'runId' | 'direction'>> {
@@ -415,7 +424,9 @@ export class WalkInFlowService {
       ...common,
     };
   }
+  // #endregion
 
+  // #region Chụp mặt
   /**
    * Chụp liên tục tới khi được 1 khuôn mặt đạt chất lượng (lượt vào) hoặc khớp vector lúc vào
    * (lượt ra). Lý do chưa đạt hiện thẳng lên bước FACE để khách/bảo vệ chỉnh tư thế.
@@ -548,7 +559,9 @@ export class WalkInFlowService {
       WalkInDenyCode.FACE_TIMEOUT,
     );
   }
+  // #endregion
 
+  // #region Chụp biển số
   /** Đọc biển số, tự thử lại vài lần vì xe có thể chưa dừng hẳn trước camera. */
   private async capturePlate(
     run: WalkInRun,
@@ -604,7 +617,9 @@ export class WalkInFlowService {
       WalkInDenyCode.PLATE_UNREADABLE,
     );
   }
+  // #endregion
 
+  // #region Hàm phụ
   private async requireCamera(
     run: WalkInRun,
     step: 'FACE' | 'AI',
@@ -674,6 +689,7 @@ export class WalkInFlowService {
       `[WALK-IN] ${run.id} ${run.direction}: ${result.outcome} - ${result.message}`,
     );
   }
+  // #endregion
 }
 
 function toCameraDto(camera: CameraConfig | null): WalkInCameraDto | null {

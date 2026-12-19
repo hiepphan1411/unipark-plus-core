@@ -45,6 +45,7 @@ export class GateEventListenerService implements OnModuleInit {
     private readonly gateAuditService: GateAuditService,
   ) {}
 
+  // #region Đăng ký topic MQTT
   onModuleInit(): void {
     this.subscribeRfid(VEHICLE_CHECKIN_MQTT_TOPICS.ENTRY_RFID, 'entry');
     this.subscribeRfid(VEHICLE_CHECKIN_MQTT_TOPICS.EXIT_RFID, 'exit');
@@ -117,7 +118,9 @@ export class GateEventListenerService implements OnModuleInit {
       },
     );
   }
+  // #endregion
 
+  // #region Quẹt thẻ
   /**
    * Đầu đọc RFID của một làn: thẻ thật chỉ có cardUid; điện thoại Android (HCE) có thêm
    * phoneToken - cardUid lúc đó là UID firmware đang chờ (HCE-...), không phải định danh người.
@@ -191,7 +194,9 @@ export class GateEventListenerService implements OnModuleInit {
       await this.gateLaneLockRepository.release(direction, owner);
     }
   }
+  // #endregion
 
+  // #region Trạng thái barrier
   private subscribeBarrierStatus(
     topic: string,
     direction: GateDirection,
@@ -249,4 +254,5 @@ export class GateEventListenerService implements OnModuleInit {
       `Xac nhan da dong barrier cong ${direction} cho session ${payload.sessionId}`,
     );
   }
+  // #endregion
 }

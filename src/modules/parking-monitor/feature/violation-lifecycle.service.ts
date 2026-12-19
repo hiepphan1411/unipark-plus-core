@@ -106,6 +106,7 @@ export class ViolationLifecycleService {
     private readonly parameters: SystemParametersService,
   ) {}
 
+  // #region Theo dõi xe trong vùng
   /**
    * Trước mỗi lần cập nhật tracker: lấy trạng thái thật của các vi phạm đang gắn với track
    * (bảo vệ có thể vừa duyệt/bỏ qua trên web) để track không mở lại vi phạm đã đóng.
@@ -293,7 +294,9 @@ export class ViolationLifecycleService {
     await this.violations.save(v);
     this.gateway.emitViolation(toViolationDto(v));
   }
+  // #endregion
 
+  // #region Chốt vi phạm, trừ điểm
   async finalizeDue(ctx: ZoneRunContext): Promise<void> {
     const open = await this.violations.findOpenByZone(ctx.zone.id);
     for (const v of open) {
@@ -430,7 +433,9 @@ export class ViolationLifecycleService {
     v.status = ParkingViolationStatus.PENALIZED;
     v.resolvedAt = new Date();
   }
+  // #endregion
 
+  // #region Dọn dữ liệu
   async housekeeping(now: Date): Promise<void> {
     // Lấy rộng rồi lọc theo ngưỡng nhắc của từng vùng (mỗi vùng cấu hình khác nhau)
     for (const v of await this.violations.findDueReminders(now, 3600)) {
@@ -471,7 +476,9 @@ export class ViolationLifecycleService {
       this.gateway.emitViolation(toViolationDto(v));
     }
   }
+  // #endregion
 
+  // #region Bảo vệ duyệt vi phạm
   async review(
     id: string,
     dto: ReviewViolationDto,
@@ -606,7 +613,9 @@ export class ViolationLifecycleService {
     }
     v.userId = dto.userId;
   }
+  // #endregion
 
+  // #region Thông báo
   private async notifyWarning(
     v: ParkingViolation,
     zone: MonitorZone,
@@ -640,4 +649,5 @@ export class ViolationLifecycleService {
       );
     }
   }
+  // #endregion
 }

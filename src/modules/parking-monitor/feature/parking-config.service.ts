@@ -76,6 +76,7 @@ export class ParkingConfigService {
   ) {}
 
 
+  // #region Khu vực đỗ
   async listAreas(): Promise<ParkingAreaResponseDto[]> {
     const [areas, counts] = await Promise.all([
       this.repository.findAreas(),
@@ -133,8 +134,10 @@ export class ParkingConfigService {
     await this.repository.removeArea(area);
     return { status: 'deleted' };
   }
+  // #endregion
 
 
+  // #region Vùng giám sát
   async listZones(areaId?: string): Promise<MonitorZoneResponseDto[]> {
     return (await this.repository.findZones(areaId)).map(toZoneDto);
   }
@@ -251,8 +254,10 @@ export class ParkingConfigService {
     this.scheduler.invalidate();
     return { status: 'deleted' };
   }
+  // #endregion
 
 
+  // #region Hiệu chỉnh, ảnh tham chiếu
   /** Chụp ảnh hiện tại và vẽ thử khung + lưới theo cấu hình đang chỉnh (chưa lưu nếu save=false). */
   async calibrate(
     id: string,
@@ -337,7 +342,9 @@ export class ParkingConfigService {
     this.scheduler.invalidate(id);
     return this.getZone(id);
   }
+  // #endregion
 
+  // #region Phân tích ngay, xuất cấu hình
   async analyzeNow(id: string): Promise<ZoneSnapshotDto> {
     const zone = await this.requireZone(id);
     if (!zone.imageQuad) {
@@ -369,8 +376,10 @@ export class ParkingConfigService {
       false,
     );
   }
+  // #endregion
 
 
+  // #region Hàm phụ
   private async captureOf(zone: MonitorZone): Promise<Buffer> {
     if (!zone.camera?.ipCamera) {
       throw new BadRequestException(ParkingMonitorErrorMessage.CAMERA_NO_URL);
@@ -414,4 +423,5 @@ export class ParkingConfigService {
       throw new NotFoundException(ParkingMonitorErrorMessage.ZONE_NOT_FOUND);
     return zone;
   }
+  // #endregion
 }

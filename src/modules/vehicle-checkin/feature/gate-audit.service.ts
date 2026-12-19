@@ -67,6 +67,7 @@ export class GateAuditService {
     private readonly notificationService: NotificationService,
   ) {}
 
+  // #region Kiểm tra quyền xử lý tay
   /** Chạy TRƯỚC khi đụng vào phiên gửi xe - sai luật thì không có gì thay đổi. */
   async assertOverrideAllowed(check: OverrideCheck): Promise<void> {
     const { context, operator } = check;
@@ -102,7 +103,9 @@ export class GateAuditService {
       }
     }
   }
+  // #endregion
 
+  // #region Ghi nhật ký cổng
   /** Ghi được thì mới làm tiếp - không ghi được nhật ký thì không mở barrier. */
   async recordOverride(record: OverrideRecord): Promise<GateAuditLog> {
     const operatorName = await this.resolveOperatorName(record.operator.userId);
@@ -238,7 +241,9 @@ export class GateAuditService {
       );
     }
   }
+  // #endregion
 
+  // #region Xem nhật ký, kiểm chuỗi băm
   async list(query: GateAuditQueryDto): Promise<GateAuditLogDto[]> {
     const rows = await this.auditRepository.list({
       action: query.action,
@@ -276,11 +281,14 @@ export class GateAuditService {
       verifiedAt: new Date().toISOString(),
     };
   }
+  // #endregion
 
+  // #region Hàm phụ
   private async resolveOperatorName(userId: number): Promise<string | null> {
     const user = await this.userRepository.findById(userId);
     return user?.fullName ?? user?.email ?? null;
   }
+  // #endregion
 }
 
 // Giờ Việt Nam cố định - server có thể chạy ở múi giờ UTC

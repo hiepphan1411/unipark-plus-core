@@ -60,6 +60,7 @@ export class MyRfidCardService {
     private readonly parameters: SystemParametersService,
   ) {}
 
+  // #region Thẻ của tôi
   async getOverview(userId: number): Promise<MyRfidCardOverviewDto> {
     const now = new Date();
     const [holderName, cards, recent, openRequest, batches] = await Promise.all(
@@ -95,7 +96,9 @@ export class MyRfidCardService {
       registerBlockedReason,
     };
   }
+  // #endregion
 
+  // #region Khoá, mở, báo mất thẻ
   lock(userId: number, cardId: string): Promise<MyRfidCardDto> {
     return this.mutateOwnCard(userId, cardId, RfidCardAction.LOCK, (card) => {
       if (card.lockedAt) {
@@ -138,7 +141,9 @@ export class MyRfidCardService {
       dto.note?.trim() || null,
     );
   }
+  // #endregion
 
+  // #region Đăng ký thẻ
   async register(
     userId: number,
     dto: RegisterRfidCardDto,
@@ -216,7 +221,9 @@ export class MyRfidCardService {
     void this.audit(userId, `huỷ yêu cầu cấp thẻ RFID #${saved.id}`);
     return toMyRequestDto(withBatch ?? saved);
   }
+  // #endregion
 
+  // #region Hàm phụ
   private async assertCanRegister(
     manager: EntityManager,
     userId: number,
@@ -270,6 +277,7 @@ export class MyRfidCardService {
       message: `Người dùng #${userId} ${message}`,
     });
   }
+  // #endregion
 }
 
 const ACTION_LABEL: Partial<Record<RfidCardAction, string>> = {

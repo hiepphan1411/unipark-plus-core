@@ -64,6 +64,7 @@ export class NotificationService {
     return { status: 'ok', module: NOTIFICATION_MODULE_NAME };
   }
 
+  // #region Gửi thông báo
   /**
    * Gửi thông báo cho 1 user qua cả 3 kênh: lưu DB (in-app), push FCM, phát WebSocket.
    *
@@ -129,7 +130,9 @@ export class NotificationService {
     );
     return userIds.length;
   }
+  // #endregion
 
+  // #region Token thiết bị (FCM)
   /**
    * Đăng ký/cập nhật FCM token của thiết bị đang đăng nhập: token cũ của chính user thì chỉ
    * chạm lastUsedAt (tránh tạo trùng), token đang thuộc user khác thì chuyển chủ (cùng thiết bị
@@ -186,7 +189,9 @@ export class NotificationService {
     }
     return removed;
   }
+  // #endregion
 
+  // #region Hộp thư của tôi
   async listForUser(
     userId: number,
     query: ListNotificationsQueryDto,
@@ -228,7 +233,9 @@ export class NotificationService {
       await this.notificationRepository.markAllAsRead(userId);
     return { updatedCount, unreadCount: 0 };
   }
+  // #endregion
 
+  // #region Gửi hàng loạt, dọn cũ
   async broadcast(dto: BroadcastNotificationDto): Promise<number> {
     return this.sendToRole({
       role: dto.targetRole,
@@ -251,7 +258,9 @@ export class NotificationService {
     );
     return this.notificationRepository.deleteCreatedBefore(threshold);
   }
+  // #endregion
 
+  // #region Lưu, phát WebSocket, đẩy push
   private async persistAndBroadcast(
     params: SendNotificationParams,
   ): Promise<void> {
@@ -333,6 +342,7 @@ export class NotificationService {
       data: { type: params.type, ...(params.data ?? {}) },
     });
   }
+  // #endregion
 }
 
 function asErrorMessage(reason: unknown): string {

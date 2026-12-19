@@ -92,6 +92,7 @@ export class VehicleCheckinController {
     return this.vehicleCheckinService.ping();
   }
 
+  // #region Xe của tôi (app)
   @ApiBearerAuth('access-token')
   @Get('vehicles')
   @ApiOperation({
@@ -208,7 +209,9 @@ export class VehicleCheckinController {
     await this.vehicleCheckinService.removeMyVehicle(user.userId, vehicleId);
     return { status: 'ok' };
   }
+  // #endregion
 
+  // #region Phiên của tôi (app)
   @ApiBearerAuth('access-token')
   @Get('sessions/current')
   @ApiOperation({
@@ -249,7 +252,9 @@ export class VehicleCheckinController {
       parseInt(limit, 10),
     );
   }
+  // #endregion
 
+  // #region Check-in khách vãng lai (biển số)
   // Từng để @Public cho bản thử nghiệm: ai cũng tạo được phiên giả cho thẻ người khác
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @ApiBearerAuth('access-token')
@@ -300,7 +305,9 @@ export class VehicleCheckinController {
   ) {
     return this.vehicleCheckinService.createParkingSession(dto, image);
   }
+  // #endregion
 
+  // #region Check-in bằng thẻ
   // Từng để @Public cho bản thử nghiệm: ai cũng tạo được phiên giả cho thẻ người khác
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @ApiBearerAuth('access-token')
@@ -363,7 +370,9 @@ export class VehicleCheckinController {
   ) {
     return this.vehicleCheckinService.checkinByCard(dto, image);
   }
+  // #endregion
 
+  // #region Check-in / check-out tay (bảo vệ)
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @ApiBearerAuth('access-token')
   @Post('checkin/manual-override')
@@ -460,7 +469,9 @@ export class VehicleCheckinController {
       toGateOperator(user, ip, forwardedFor),
     );
   }
+  // #endregion
 
+  // #region Cổng
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @ApiBearerAuth('access-token')
   @Get('gates')
@@ -477,7 +488,9 @@ export class VehicleCheckinController {
   listGates() {
     return this.vehicleCheckinService.listGates();
   }
+  // #endregion
 
+  // #region Chạm điện thoại
   @ApiBearerAuth('access-token')
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
@@ -540,7 +553,9 @@ export class VehicleCheckinController {
   ): Promise<void> {
     await this.phoneTapService.cancel(user.userId, token);
   }
+  // #endregion
 
+  // #region Thẻ RFID
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @ApiBearerAuth('access-token')
   @Get('rfid-cards/:cardUid')
@@ -599,7 +614,9 @@ export class VehicleCheckinController {
     await this.vehicleCheckinService.revokeRfidCard(cardUid);
     return { status: 'ok' };
   }
+  // #endregion
 
+  // #region Tra chủ xe theo biển số
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @ApiBearerAuth('access-token')
   @Get('vehicles/by-plate/:plate')
@@ -614,7 +631,9 @@ export class VehicleCheckinController {
   lookupOwnerByPlate(@Param('plate') plate: string) {
     return this.vehicleCheckinService.lookupOwnerByPlate(plate);
   }
+  // #endregion
 
+  // #region Cấu hình cổng, chỗ trống
   @Public()
   @Get('gate-config')
   @ApiOperation({
@@ -642,7 +661,9 @@ export class VehicleCheckinController {
   getSlots(): Promise<ParkingSlotStatusDto> {
     return this.parkingSlotService.getStatus();
   }
+  // #endregion
 
+  // #region Danh sách phiên (web)
   @Roles(UserRole.ADMIN, UserRole.SECURITY)
   @Get('parking-sessions/active')
   @ApiOperation({ summary: 'Lấy danh sách các xe đang đỗ trong bãi' })
@@ -663,7 +684,9 @@ export class VehicleCheckinController {
   getActiveGuests() {
     return this.vehicleCheckinService.getActiveGuests();
   }
+  // #endregion
 
+  // #region Camera, danh sách thẻ
   @Roles(UserRole.ADMIN)
   @Get('camera-config')
   @ApiOperation({ summary: 'Quản lý cấu hình camera' })
@@ -730,4 +753,5 @@ export class VehicleCheckinController {
       },
     ];
   }
+  // #endregion
 }

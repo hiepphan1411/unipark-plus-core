@@ -62,6 +62,7 @@ export class PaymentController {
     return this.paymentService.ping();
   }
 
+  // #region Gói tháng
   @ApiBearerAuth('access-token')
   @Get('packages')
   @ApiOperation({
@@ -148,7 +149,9 @@ export class PaymentController {
       'Đã ngừng hoàn gói theo ngày. Hãy kiểm tra điều kiện hoàn mua nhầm tại Ví & Gói.',
     );
   }
+  // #endregion
 
+  // #region Nạp tiền
   @ApiBearerAuth('access-token')
   @Post('topup')
   @ApiOperation({
@@ -173,7 +176,9 @@ export class PaymentController {
   topup(@CurrentUser() user: RequestUser, @Body() dto: TopupDto) {
     return this.paymentService.createTopupRequest(user.userId, dto);
   }
+  // #endregion
 
+  // #region Mua gói
   @ApiBearerAuth('access-token')
   @Post('packages/:packageId/purchase')
   @ApiOperation({
@@ -212,7 +217,9 @@ export class PaymentController {
       user.role,
     );
   }
+  // #endregion
 
+  // #region Trả nợ phí gửi xe
   @ApiBearerAuth('access-token')
   @Post('parking-fees/:transactionId/pay')
   @ApiOperation({
@@ -280,7 +287,9 @@ export class PaymentController {
       transactionId,
     );
   }
+  // #endregion
 
+  // #region Ví, lịch sử giao dịch
   @ApiBearerAuth('access-token')
   @Get('wallet')
   @ApiOperation({
@@ -335,7 +344,9 @@ export class PaymentController {
   getAllTransactions(@Query() query: ListTransactionsQueryDto) {
     return this.paymentService.getAllTransactions(query.page, query.limit);
   }
+  // #endregion
 
+  // #region Dev: giả lập nạp tiền
   // Dev-only: giả lập webhook SePay để test nạp tiền mà không cần chuyển khoản ngân hàng
   // thật. PaymentService tự chặn bằng 403 nếu NODE_ENV=production.
   @ApiBearerAuth('access-token')
@@ -365,7 +376,9 @@ export class PaymentController {
       dto.referenceCode,
     );
   }
+  // #endregion
 
+  // #region Hoàn tiền gói
   @ApiBearerAuth('access-token')
   @Get('packages/:userPackageId/refund-eligibility')
   @ApiOperation({
@@ -452,4 +465,5 @@ export class PaymentController {
   listMyRefundRequests(@CurrentUser() user: RequestUser) {
     return this.paymentService.listMyRefundRequests(user.userId);
   }
+  // #endregion
 }
