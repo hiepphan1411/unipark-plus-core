@@ -22,12 +22,16 @@ import type { Paginated } from '../dto/admin-common.dto';
 import { AdminErrorMessage } from '../util/admin.constants';
 import { toAccountSearchItem, toAdminUserItem } from '../util/admin.mapper';
 import { AdminAuditService } from './admin-audit.service';
-import { User } from '../../auth/data-access/user.entity';
+import {
+  User,
+  USER_ID_NUMBER_UNIQUE_INDEX,
+} from '../../auth/data-access/user.entity';
 import { UserStatus } from '../../auth/util/auth.constants';
 import { AuthService } from '../../auth/feature/auth.service';
 import { TokenService } from '../../auth/feature/token.service';
 import { SystemSettingsService } from '../../system/feature/settings/system-settings.service';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
+import { isUniqueViolation } from '../../../common/utils/db-error.util';
 
 @Injectable()
 export class AdminUsersService {
@@ -96,6 +100,8 @@ export class AdminUsersService {
     if (await this.repository.existsByEmail(email)) {
       throw new ConflictException(AdminErrorMessage.EMAIL_TAKEN);
     }
+    const userIdNumber = dto.userIdNumber?.trim() || null;
+    await this.assertIdNumberFree(userIdNumber);
     const saltRounds =
       Number(this.configService.get<number>('BCRYPT_SALT_ROUNDS')) || 10;
     const user = Object.assign(new User(), {
@@ -103,7 +109,7 @@ export class AdminUsersService {
       pwdHash: await bcrypt.hash(dto.password, saltRounds),
       fullName: dto.fullName.trim(),
       phoneNumber: dto.phoneNumber?.trim() || null,
-      userIdNumber: dto.userIdNumber?.trim() || null,
+      userIdNumber,
       role: dto.role,
       status: UserStatus.ACTIVE,
       emailVerified: true,
@@ -111,7 +117,7 @@ export class AdminUsersService {
         'reputation.initialPoints',
       ),
     });
-    const saved = await this.repository.save(user);
+    const saved = await this.saveUser(user);
     void this.audit.log(
       actor,
       `tạo tài khoản #${saved.id} (${saved.email}, ${saved.role})`,
@@ -132,10 +138,13 @@ export class AdminUsersService {
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phoneNumber !== undefined)
       user.phoneNumber = dto.phoneNumber.trim() || null;
-    if (dto.userIdNumber !== undefined)
-      user.userIdNumber = dto.userIdNumber.trim() || null;
+    if (dto.userIdNumber !== undefined) {
+      const userIdNumber = dto.userIdNumber.trim() || null;
+      await this.assertIdNumberFree(userIdNumber, id);
+      user.userIdNumber = userIdNumber;
+    }
     if (dto.role !== undefined) user.role = dto.role;
-    await this.repository.save(user);
+    await this.saveUser(user);
     // Token cũ còn mang vai trò cũ - thu hồi để lần gọi sau phải đăng nhập lại
     if (roleChanged) await this.tokenService.invalidateAllSessions(id);
     void this.audit.log(
@@ -164,6 +173,31 @@ export class AdminUsersService {
     );
     return this.detail(id);
   }
+
+  // #region Kiểm tra trùng mã số
+  private async assertIdNumberFree(
+    userIdNumber: string | null,
+    exceptId?: number,
+  ): Promise<void> {
+    if (
+      userIdNumber &&
+      (await this.repository.existsByIdNumber(userIdNumber, exceptId))
+    ) {
+      throw new ConflictException(AdminErrorMessage.USER_ID_NUMBER_TAKEN);
+    }
+  }
+
+  private async saveUser(user: User): Promise<User> {
+    try {
+      return await this.repository.save(user);
+    } catch (error) {
+      if (isUniqueViolation(error, USER_ID_NUMBER_UNIQUE_INDEX)) {
+        throw new ConflictException(AdminErrorMessage.USER_ID_NUMBER_TAKEN);
+      }
+      throw error;
+    }
+  }
+  // #endregion
 
   private async requireUser(id: number): Promise<User> {
     const user = await this.repository.findById(id);

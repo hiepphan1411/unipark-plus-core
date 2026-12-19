@@ -101,6 +101,15 @@ export class AdminUserRepository {
       .getExists();
   }
 
+  existsByIdNumber(userIdNumber: string, exceptId?: number): Promise<boolean> {
+    const qb = this.repository
+      .createQueryBuilder('user')
+      .where('user.userIdNumber = :userIdNumber', { userIdNumber });
+    if (exceptId !== undefined)
+      qb.andWhere('user.id <> :exceptId', { exceptId });
+    return qb.getExists();
+  }
+
   save(user: User): Promise<User> {
     return this.repository.save(user);
   }
