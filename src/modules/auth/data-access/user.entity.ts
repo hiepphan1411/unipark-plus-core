@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   OneToMany,
   OneToOne,
   PrimaryGeneratedColumn,
@@ -13,7 +14,13 @@ import { Vehicle } from '../../vehicle-checkin/data-access/vehicle.entity';
 import { RfidCard } from '../../vehicle-checkin/data-access/rfid-card.entity';
 import { ReputationEvent } from '../../reputation/data-access/reputation-event.entity';
 
+export const USER_ID_NUMBER_UNIQUE_INDEX = 'UQ_users_user_id_number';
+
 @Entity('users')
+@Index(USER_ID_NUMBER_UNIQUE_INDEX, ['userIdNumber'], {
+  unique: true,
+  where: `user_id_number IS NOT NULL`,
+})
 export class User {
   @PrimaryGeneratedColumn()
   id!: number;

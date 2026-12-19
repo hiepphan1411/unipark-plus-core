@@ -47,6 +47,7 @@ export class PhoneTapService {
     private readonly parkingSlotService: ParkingSlotService,
   ) {}
 
+  // #region Chuẩn bị chạm (app)
   async arm(userId: number): Promise<PhoneTapArmResponseDto> {
     const token = randomBytes(16).toString('hex');
     await this.phoneTapRepository.arm(
@@ -87,7 +88,9 @@ export class PhoneTapService {
       await this.phoneTapRepository.cancel(token, userId);
     }
   }
+  // #endregion
 
+  // #region Chạm ở cổng
   /**
    * Đầu đọc RFID của làn vừa nhận mã lượt chạm từ điện thoại (khoá làn đã giữ ở
    * GateEventListenerService). gateUid là UID firmware đang chờ (HCE-...) để DENY khớp đúng lượt.
@@ -170,6 +173,7 @@ export class PhoneTapService {
       gateUid,
     );
   }
+  // #endregion
 }
 
 function emptyResult(outcome: PhoneTapOutcome): PhoneGateResult {

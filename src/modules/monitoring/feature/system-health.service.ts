@@ -75,6 +75,7 @@ export class SystemHealthService implements OnModuleInit {
     private readonly systemService: SystemService,
   ) {}
 
+  // #region Khởi động, kiểm tra
   onModuleInit(): void {
     this.mqttService.subscribe(
       GATE_CONTROLLER_STATUS_TOPIC,
@@ -108,7 +109,9 @@ export class SystemHealthService implements OnModuleInit {
   getLastSnapshot(): SystemHealthDto | null {
     return this.lastSnapshot;
   }
+  // #endregion
 
+  // #region Cảnh báo
   private async trackAndAlert(results: CheckResult[]): Promise<void> {
     const now = new Date();
     for (const result of results) {
@@ -184,7 +187,9 @@ export class SystemHealthService implements OnModuleInit {
         this.logger.error(`Gửi cảnh báo sức khoẻ thất bại: ${error.message}`),
       );
   }
+  // #endregion
 
+  // #region Snapshot
   private async toSnapshot(results: CheckResult[]): Promise<SystemHealthDto> {
     const logs = await this.systemService
       .getLogsByContext(SYSTEM_HEALTH_LOG_CONTEXT, MAX_RECENT_EVENTS)
@@ -211,7 +216,9 @@ export class SystemHealthService implements OnModuleInit {
       })),
     };
   }
+  // #endregion
 
+  // #region Kiểm tra từng thành phần
   private async checkPostgres(): Promise<CheckResult> {
     const base = {
       key: 'postgres',
@@ -408,8 +415,10 @@ export class SystemHealthService implements OnModuleInit {
       };
     }
   }
+  // #endregion
 }
 
+// #region Hàm phụ ngoài class
 function rank(state: HealthState): number {
   return { up: 0, unknown: 0, degraded: 1, down: 2 }[state];
 }
@@ -489,3 +498,4 @@ function formatDateTime(date: Date): string {
     timeZone: 'Asia/Ho_Chi_Minh',
   });
 }
+// #endregion

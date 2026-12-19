@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MqttModule } from '../../mqtt/mqtt.module';
 import { NotificationModule } from '../notification/notification.module';
 import { ReputationModule } from '../reputation/reputation.module';
+import { SystemModule } from '../system/system.module';
 import { CameraConfig } from '../vehicle-checkin/data-access/camera-config.entity';
 import { MonitorStateRepository } from './data-access/monitor-state.repository';
 import { MonitorZone } from './data-access/monitor-zone.entity';
@@ -41,6 +42,7 @@ import { ZoneMonitorService } from './feature/zone-monitor.service';
     MqttModule,
     NotificationModule,
     ReputationModule,
+    SystemModule,
   ],
   controllers: [ParkingConfigController, ParkingMonitorController],
   providers: [

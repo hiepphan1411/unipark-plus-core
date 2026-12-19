@@ -65,6 +65,7 @@ export enum CellState {
 export enum ReviewAction {
   ASSIGN = 'ASSIGN',
   DISMISS = 'DISMISS',
+  PENALIZE = 'PENALIZE',
 }
 
 export interface MonitorRules {
@@ -176,6 +177,8 @@ export const PARKING_MONITOR_REDIS_KEYS = {
 } as const;
 export const ZONE_STATE_TTL_SECONDS = 24 * 60 * 60;
 
+export const AUTO_PENALTY_TAG = 'PARKING_AUTO_PENALTY';
+
 export const PARKING_MONITOR_AUDIT_CONTEXT = 'ParkingMonitor';
 
 export enum ParkingMonitorErrorMessage {
@@ -198,6 +201,8 @@ export enum ParkingMonitorErrorMessage {
   VIOLATION_NOT_FOUND = 'Không tìm thấy vi phạm đậu xe',
   VIOLATION_NOT_OPEN = 'Vi phạm đã kết thúc, không thao tác được nữa',
   VIOLATION_NOT_REVIEWABLE = 'Chỉ duyệt được vi phạm đang chờ bảo vệ xác định chủ xe',
+  VIOLATION_NOT_FINALIZED = 'Vi phạm chưa hết thời gian chỉnh xe hoặc chưa rõ chủ xe, chưa trừ điểm được',
+  VIOLATION_IN_REVIEW = 'Bảo vệ khác vừa xử lý vi phạm này, tải lại để xem kết quả',
   OWNER_REQUIRED = 'Cần chọn phiên gửi xe hoặc người dùng',
   SESSION_NOT_FOUND = 'Không tìm thấy phiên gửi xe',
   SESSION_WITHOUT_USER = 'Phiên gửi xe không gắn tài khoản (khách vãng lai)',

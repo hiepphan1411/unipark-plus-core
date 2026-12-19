@@ -67,6 +67,7 @@ export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export enum AdminErrorMessage {
   USER_NOT_FOUND = 'Không tìm thấy tài khoản',
   EMAIL_TAKEN = 'Email/tên đăng nhập đã được dùng',
+  USER_ID_NUMBER_TAKEN = 'Mã số sinh viên/cán bộ đã thuộc về tài khoản khác',
   CANNOT_LOCK_SELF = 'Không thể tự khóa tài khoản của chính mình',
   VEHICLE_NOT_FOUND = 'Không tìm thấy phương tiện',
   PLATE_TAKEN = 'Biển số đã được đăng ký cho xe khác',

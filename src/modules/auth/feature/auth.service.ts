@@ -79,6 +79,7 @@ export class AuthService {
     return { status: 'ok', module: AUTH_MODULE_NAME };
   }
 
+  // #region Đăng ký (cũ)
   async register(dto: RegisterDto): Promise<UserResponseDto> {
     const existing = await this.userRepository.findByEmail(dto.email);
     if (existing) {
@@ -109,7 +110,9 @@ export class AuthService {
 
     return toUserResponseDto(saved);
   }
+  // #endregion
 
+  // #region Quản lý người dùng (admin)
   async getAllUsers(): Promise<UserResponseDto[]> {
     const users = await this.userRepository.findAll();
     return users.map(toUserResponseDto);
@@ -132,7 +135,9 @@ export class AuthService {
     const fresh = await this.userRepository.findById(id);
     return toUserResponseDto(fresh ?? user);
   }
+  // #endregion
 
+  // #region Đăng nhập, đăng xuất
   async validateUserCredentials(
     email: string,
     password: string,
@@ -246,7 +251,9 @@ export class AuthService {
       await this.tokenService.revokeRefreshToken(rawRefreshToken);
     }
   }
+  // #endregion
 
+  // #region Xác minh email, quên mật khẩu
   async verifyEmail(dto: VerifyEmailDto): Promise<void> {
     const user = await this.userRepository.findByEmail(dto.email);
     if (!user) {
@@ -307,7 +314,9 @@ export class AuthService {
     await this.tokenService.invalidateAllSessions(user.id);
     await this.emailService.sendPasswordChangedConfirmation(user.email);
   }
+  // #endregion
 
+  // #region Tìm tài khoản, đặt lại mật khẩu bằng OTP
   /**
    * Tìm tài khoản theo email và trả về danh sách thẻ chọn tài khoản.
    *
@@ -401,7 +410,9 @@ export class AuthService {
       ...tokens,
     };
   }
+  // #endregion
 
+  // #region Đăng ký theo bước (OTP)
   /**
    * Bước 1: lưu hồ sơ ở trạng thái chưa xác thực và gửi OTP tạo tài khoản.
    *
@@ -519,7 +530,9 @@ export class AuthService {
       ...tokens,
     };
   }
+  // #endregion
 
+  // #region Hàm phụ
   /** Đổi accountRef tạm thành user thật, ném lỗi nếu vé đã hết hạn. */
   private async requireUserByAccountRef(accountRef: string): Promise<User> {
     const userId =
@@ -569,7 +582,9 @@ export class AuthService {
   private otpExpiresMinutes(): number {
     return Math.round(this.otpService.expiresSeconds() / 60);
   }
+  // #endregion
 
+  // #region Đổi mật khẩu, thiết bị tin cậy
   async changePassword(
     userId: number,
     dto: ChangePasswordDto,
@@ -615,7 +630,9 @@ export class AuthService {
       throw new NotFoundException(AuthErrorMessage.DEVICE_NOT_FOUND);
     }
   }
+  // #endregion
 
+  // #region Tài khoản hiện tại, đổi vai trò
   async getMe(userId: number): Promise<UserResponseDto> {
     const user = await this.userRepository.findById(userId);
     if (!user) {
@@ -641,4 +658,5 @@ export class AuthService {
     );
     return toUserResponseDto(updated);
   }
+  // #endregion
 }

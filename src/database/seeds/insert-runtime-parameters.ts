@@ -5,7 +5,7 @@ export interface RuntimeParameterSeed {
   value: string;
   description: string;
   module: string;
-  dataType?: 'number' | 'string';
+  dataType?: 'number' | 'string' | 'boolean';
   isMulti?: boolean;
 }
 

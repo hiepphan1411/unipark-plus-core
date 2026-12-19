@@ -134,6 +134,8 @@ describe('ViolationLifecycleService', () => {
       | 'create'
       | 'findById'
       | 'userExists'
+      | 'claimReview'
+      | 'releaseReview'
     >
   >;
   let reputation: jest.Mocked<
@@ -142,6 +144,7 @@ describe('ViolationLifecycleService', () => {
   let notifications: jest.Mocked<Pick<NotificationService, 'send'>>;
   let identifier: jest.Mocked<Pick<OwnerIdentifierService, 'identify'>>;
   let gateway: jest.Mocked<Pick<ParkingMonitorGateway, 'emitViolation'>>;
+  let parameters: { getBoolean: jest.Mock };
   let service: ViolationLifecycleService;
 
   beforeEach(() => {
@@ -155,6 +158,8 @@ describe('ViolationLifecycleService', () => {
       ),
       findById: jest.fn(),
       userExists: jest.fn().mockResolvedValue(true),
+      claimReview: jest.fn().mockResolvedValue(true),
+      releaseReview: jest.fn().mockResolvedValue(undefined),
     };
     reputation = {
       recordSystemViolation: jest
@@ -165,12 +170,14 @@ describe('ViolationLifecycleService', () => {
     notifications = { send: jest.fn().mockResolvedValue(undefined) };
     identifier = { identify: jest.fn() };
     gateway = { emitViolation: jest.fn() };
+    parameters = { getBoolean: jest.fn().mockResolvedValue(true) };
     service = new ViolationLifecycleService(
       repo as unknown as ParkingViolationRepository,
       identifier as unknown as OwnerIdentifierService,
       reputation as unknown as ReputationService,
       notifications as unknown as NotificationService,
       gateway as unknown as ParkingMonitorGateway,
+      parameters as never,
     );
   });
 
@@ -419,6 +426,116 @@ describe('ViolationLifecycleService', () => {
 
       expect(reputation.recordSystemViolation).not.toHaveBeenCalled();
       expect(v.status).toBe(ParkingViolationStatus.WARNED);
+    });
+  });
+
+  describe('tắt tự động trừ điểm', () => {
+    const actor = { userId: 99 } as never;
+    const finalized = (extra: Partial<ParkingViolation> = {}) =>
+      violation({
+        status: ParkingViolationStatus.PENDING_REVIEW,
+        metrics: { detected: null, final: { pdi: 2, level: 2, samples: 3 } },
+        reviewedBy: null,
+        zone,
+        ...extra,
+      });
+
+    beforeEach(() => {
+      parameters.getBoolean.mockResolvedValue(false);
+      reputation.ghiNhanSuKien.mockResolvedValue({ id: 'ev-9' } as never);
+    });
+
+    it('hết ân hạn vẫn lệch → chờ bảo vệ, chưa trừ điểm', async () => {
+      const t = track('t1', 1, [sample(300_000, 30, 2)], {
+        violationId: 'v-1',
+      });
+      const v = violation();
+      repo.findOpenByZone.mockResolvedValue([v]);
+
+      await service.finalizeDue(ctx([t]));
+
+      expect(reputation.recordSystemViolation).not.toHaveBeenCalled();
+      expect(v.status).toBe(ParkingViolationStatus.PENDING_REVIEW);
+      expect(v.metrics.final).toMatchObject({ level: 2 });
+      expect(notifications.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 7,
+          title: 'Vi phạm đậu xe đang chờ bảo vệ xác nhận',
+        }),
+      );
+    });
+
+    it('chạy lại lần sau thì không chốt và không báo lặp', async () => {
+      const t = track('t1', 1, [sample(300_000, 30, 2)], {
+        violationId: 'v-1',
+      });
+      repo.findOpenByZone.mockResolvedValue([finalized()]);
+
+      await service.finalizeDue(ctx([t], 400_000));
+
+      expect(notifications.send).not.toHaveBeenCalled();
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('bảo vệ xác nhận → trừ điểm, ghi người xử lý', async () => {
+      const v = finalized();
+      repo.findById.mockResolvedValue(v);
+
+      await service.review('v-1', { action: ReviewAction.PENALIZE }, actor);
+
+      expect(reputation.ghiNhanSuKien).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 7, nguoiXuLy: 99 }),
+      );
+      expect(reputation.recordSystemViolation).not.toHaveBeenCalled();
+      expect(v.status).toBe(ParkingViolationStatus.PENALIZED);
+      expect(v.reputationEventId).toBe('ev-9');
+      expect(v.reviewedBy).toBe(99);
+    });
+
+    it('hai bảo vệ cùng xác nhận → chỉ trừ một lần', async () => {
+      repo.findById.mockResolvedValue(finalized());
+      repo.claimReview.mockResolvedValue(false);
+
+      await expect(
+        service.review('v-1', { action: ReviewAction.PENALIZE }, actor),
+      ).rejects.toThrow('Bảo vệ khác vừa xử lý');
+      expect(reputation.ghiNhanSuKien).not.toHaveBeenCalled();
+    });
+
+    it('trừ điểm lỗi → trả lại để bảo vệ thử lại được', async () => {
+      repo.findById.mockResolvedValue(finalized());
+      reputation.ghiNhanSuKien.mockRejectedValue(new Error('DB lỗi'));
+
+      await expect(
+        service.review('v-1', { action: ReviewAction.PENALIZE }, actor),
+      ).rejects.toThrow('DB lỗi');
+      expect(repo.releaseReview).toHaveBeenCalledWith('v-1');
+    });
+
+    it.each([
+      ['còn đang cảnh báo', { status: ParkingViolationStatus.WARNED }],
+      ['chưa rõ chủ xe', { userId: null }],
+      ['chưa chốt kết quả', { metrics: { detected: null, final: null } }],
+    ])('không cho trừ điểm khi %s', async (_, extra) => {
+      repo.findById.mockResolvedValue(finalized(extra));
+
+      await expect(
+        service.review('v-1', { action: ReviewAction.PENALIZE }, actor),
+      ).rejects.toThrow('chưa trừ điểm được');
+      expect(repo.claimReview).not.toHaveBeenCalled();
+    });
+
+    it('bảo vệ bỏ qua → không trừ điểm, báo cho chủ xe', async () => {
+      const v = finalized();
+      repo.findById.mockResolvedValue(v);
+
+      await service.review('v-1', { action: ReviewAction.DISMISS }, actor);
+
+      expect(reputation.ghiNhanSuKien).not.toHaveBeenCalled();
+      expect(v.status).toBe(ParkingViolationStatus.DISMISSED);
+      expect(notifications.send).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Không bị trừ điểm uy tín' }),
+      );
     });
   });
 

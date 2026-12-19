@@ -9,6 +9,7 @@ import { NotificationService } from '../../notification/feature/notification.ser
 import { NotificationType } from '../../notification/util/notification.constants';
 import { ReputationService } from '../../reputation/feature/reputation.service';
 import { VIOLATION_LEVEL_TO_EVENT } from '../../reputation/util/reputation.constants';
+import { SystemParametersService } from '../../system/feature/parameters/system-parameters.service';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
 import type { MonitorZone } from '../data-access/monitor-zone.entity';
 import type {
@@ -20,6 +21,7 @@ import type { ReviewViolationDto } from '../dto/parking-violation.dto';
 import { intersectionArea, polygonArea } from '../util/geometry.util';
 import { cellLabel, type GridCell } from '../util/grid.util';
 import {
+  AUTO_PENALTY_TAG,
   LENIENCY_RESOLVED_LIMIT,
   LENIENCY_WINDOW_DAYS,
   type MonitorRules,
@@ -101,8 +103,10 @@ export class ViolationLifecycleService {
     private readonly reputation: ReputationService,
     private readonly notifications: NotificationService,
     private readonly gateway: ParkingMonitorGateway,
+    private readonly parameters: SystemParametersService,
   ) {}
 
+  // #region Theo dõi xe trong vùng
   /**
    * Trước mỗi lần cập nhật tracker: lấy trạng thái thật của các vi phạm đang gắn với track
    * (bảo vệ có thể vừa duyệt/bỏ qua trên web) để track không mở lại vi phạm đã đóng.
@@ -290,7 +294,9 @@ export class ViolationLifecycleService {
     await this.violations.save(v);
     this.gateway.emitViolation(toViolationDto(v));
   }
+  // #endregion
 
+  // #region Chốt vi phạm, trừ điểm
   async finalizeDue(ctx: ZoneRunContext): Promise<void> {
     const open = await this.violations.findOpenByZone(ctx.zone.id);
     for (const v of open) {
@@ -350,11 +356,32 @@ export class ViolationLifecycleService {
       v.status === ParkingViolationStatus.WARNED &&
       v.userId !== null
     ) {
-      await this.penalize(v, level, null);
-      track.state = TrackState.CLOSED;
+      if (await this.parameters.getBoolean(AUTO_PENALTY_TAG, false)) {
+        await this.penalize(v, level, null);
+        track.state = TrackState.CLOSED;
+      } else {
+        await this.sendToGuard(v, ctx.zone);
+      }
     }
     await this.violations.save(v);
     this.gateway.emitViolation(toViolationDto(v));
+  }
+
+  private async sendToGuard(
+    v: ParkingViolation,
+    zone: MonitorZone,
+  ): Promise<void> {
+    v.status = ParkingViolationStatus.PENDING_REVIEW;
+    v.reviewedBy = null;
+    await this.safeNotify({
+      userId: v.userId!,
+      type: NotificationType.PARKING_ALIGNMENT_WARNING,
+      title: 'Vi phạm đậu xe đang chờ bảo vệ xác nhận',
+      body:
+        `Đã hết thời gian chỉnh xe ${v.plateText ?? ''} tại ${location(v, zone)}. ` +
+        'Bảo vệ sẽ xem ảnh rồi mới quyết định trừ điểm uy tín.',
+      data: { parkingViolationId: v.id },
+    });
   }
 
   private async penalize(
@@ -406,7 +433,9 @@ export class ViolationLifecycleService {
     v.status = ParkingViolationStatus.PENALIZED;
     v.resolvedAt = new Date();
   }
+  // #endregion
 
+  // #region Dọn dữ liệu
   async housekeeping(now: Date): Promise<void> {
     // Lấy rộng rồi lọc theo ngưỡng nhắc của từng vùng (mỗi vùng cấu hình khác nhau)
     for (const v of await this.violations.findDueReminders(now, 3600)) {
@@ -447,13 +476,18 @@ export class ViolationLifecycleService {
       this.gateway.emitViolation(toViolationDto(v));
     }
   }
+  // #endregion
 
+  // #region Bảo vệ duyệt vi phạm
   async review(
     id: string,
     dto: ReviewViolationDto,
     actor: RequestUser,
   ): Promise<ParkingViolation> {
-    const v = await this.violations.findById(id);
+    const v = await this.violations.findById(
+      id,
+      dto.action === ReviewAction.PENALIZE,
+    );
     if (!v)
       throw new NotFoundException(
         ParkingMonitorErrorMessage.VIOLATION_NOT_FOUND,
@@ -468,6 +502,9 @@ export class ViolationLifecycleService {
         ParkingMonitorErrorMessage.VIOLATION_NOT_OPEN,
       );
     }
+    if (dto.action === ReviewAction.PENALIZE)
+      return this.confirmPenalty(v, dto, actor);
+
     v.reviewedBy = actor.userId;
     v.note = dto.note?.trim() || v.note;
 
@@ -476,6 +513,15 @@ export class ViolationLifecycleService {
       v.resolvedAt = new Date();
       await this.violations.save(v);
       this.gateway.emitViolation(toViolationDto(v));
+      if (v.userId && v.metrics.final) {
+        await this.safeNotify({
+          userId: v.userId,
+          type: NotificationType.PARKING_ALIGNMENT_RESOLVED,
+          title: 'Không bị trừ điểm uy tín',
+          body: `Bảo vệ đã xem và bỏ qua vi phạm đậu xe ${v.plateText ?? ''}.`,
+          data: { parkingViolationId: v.id },
+        });
+      }
       return v;
     }
 
@@ -499,6 +545,39 @@ export class ViolationLifecycleService {
         v.zone,
         Math.max(1, Math.round(rules.graceSeconds / 60)),
       );
+    }
+    await this.violations.save(v);
+    this.gateway.emitViolation(toViolationDto(v));
+    return v;
+  }
+
+  private async confirmPenalty(
+    v: ParkingViolation,
+    dto: ReviewViolationDto,
+    actor: RequestUser,
+  ): Promise<ParkingViolation> {
+    const level = v.metrics.final?.level as ViolationLevel | undefined;
+    if (
+      v.status !== ParkingViolationStatus.PENDING_REVIEW ||
+      !level ||
+      v.userId === null
+    ) {
+      throw new ConflictException(
+        ParkingMonitorErrorMessage.VIOLATION_NOT_FINALIZED,
+      );
+    }
+    if (!(await this.violations.claimReview(v.id, actor.userId))) {
+      throw new ConflictException(
+        ParkingMonitorErrorMessage.VIOLATION_IN_REVIEW,
+      );
+    }
+    v.reviewedBy = actor.userId;
+    v.note = dto.note?.trim() || v.note;
+    try {
+      await this.penalize(v, level, actor);
+    } catch (error) {
+      await this.violations.releaseReview(v.id);
+      throw error;
     }
     await this.violations.save(v);
     this.gateway.emitViolation(toViolationDto(v));
@@ -534,7 +613,9 @@ export class ViolationLifecycleService {
     }
     v.userId = dto.userId;
   }
+  // #endregion
 
+  // #region Thông báo
   private async notifyWarning(
     v: ParkingViolation,
     zone: MonitorZone,
@@ -568,4 +649,5 @@ export class ViolationLifecycleService {
       );
     }
   }
+  // #endregion
 }

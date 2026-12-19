@@ -66,6 +66,7 @@ export class AdminShiftsService {
     private readonly parameters: SystemParametersService,
   ) {}
 
+  // #region Xem ca trực
   async list(query: ListShiftsQueryDto): Promise<ShiftDto[]> {
     const policy = await this.parameters.readPolicy(ADMIN_POLICY);
     if (
@@ -107,7 +108,9 @@ export class AdminShiftsService {
       next: next ? toShiftDto(next) : null,
     };
   }
+  // #endregion
 
+  // #region Thêm, sửa, kéo thả, xoá ca
   async create(dto: CreateShiftDto, actor: RequestUser): Promise<ShiftDto[]> {
     await this.requireGuard(dto.guardId);
     if (dto.startTime === dto.endTime)
@@ -277,7 +280,9 @@ export class AdminShiftsService {
     );
     return { status: 'deleted' };
   }
+  // #endregion
 
+  // #region Thông báo
   // Gộp theo người để đổi nhiều ca chỉ tốn một thông báo, người bị chuyển ca đi cũng phải biết
   private notifyMoved(
     moved: { before: GuardShift; after: GuardShift }[],
@@ -305,7 +310,9 @@ export class AdminShiftsService {
       this.notifier.shiftsChanged(guardId, parts.join(' '));
     }
   }
+  // #endregion
 
+  // #region Kiểm tra hợp lệ
   private async assertNotOnLeave(
     guardId: number,
     candidates: GuardShift[],
@@ -363,4 +370,5 @@ export class AdminShiftsService {
     if (!shift) throw new NotFoundException(AdminErrorMessage.SHIFT_NOT_FOUND);
     return shift;
   }
+  // #endregion
 }

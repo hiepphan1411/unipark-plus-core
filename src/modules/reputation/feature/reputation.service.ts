@@ -85,6 +85,7 @@ export class ReputationService {
     return { status: 'ok', module: REPUTATION_MODULE_NAME };
   }
 
+  // #region Ghi sự kiện uy tín
   // Ghi 1 sự kiện trong transaction riêng rồi mới báo cho user (không chặn transaction)
   async ghiNhanSuKien(params: GhiNhanSuKienParams): Promise<ReputationEvent> {
     const event = await this.runInTransaction((manager) =>
@@ -161,7 +162,9 @@ export class ReputationService {
     };
     return points[params.loaiSuKien];
   }
+  // #endregion
 
+  // #region Cộng điểm lượt sạch, quyền lợi
   /** Cộng điểm lượt ra sạch, bỏ qua khi đã đủ số lượt trong ngày hoặc đã chạm điểm tối đa. */
   async awardCleanCheckout(userId: number): Promise<ReputationEvent | null> {
     const policy = await this.parameters.readPolicy(REPUTATION_POLICY);
@@ -190,7 +193,9 @@ export class ReputationService {
       throw new NotFoundException(ReputationErrorMessage.USER_NOT_FOUND);
     return resolveBenefits(user.reputationPoint, policy);
   }
+  // #endregion
 
+  // #region Thông báo điểm
   // Không throw - NotificationService.send tự nuốt lỗi từng kênh
   private async notifyScoreChanged(event: ReputationEvent): Promise<void> {
     // Cộng điểm check-in sạch diễn ra mỗi lượt ra - không spam thông báo
@@ -217,7 +222,9 @@ export class ReputationService {
       );
     }
   }
+  // #endregion
 
+  // #region Vi phạm (camera giám sát)
   async handleViolationWebhook(
     dto: ViolationWebhookDto,
   ): Promise<{ eventId: string; complaintId: string }> {
@@ -295,7 +302,9 @@ export class ReputationService {
     }
     return ownerId;
   }
+  // #endregion
 
+  // #region Điểm của tôi (app)
   async getMySummary(userId: number): Promise<ReputationSummaryResponseDto> {
     const user = await this.lookupRepository.findUserById(userId);
     if (!user) {
@@ -353,7 +362,9 @@ export class ReputationService {
       },
     };
   }
+  // #endregion
 
+  // #region Danh sách sự kiện (web)
   async listAllEvents(
     query: ListReputationEventsQueryDto,
   ): Promise<AdminReputationEventListResponseDto> {
@@ -393,7 +404,9 @@ export class ReputationService {
       lichSu,
     };
   }
+  // #endregion
 
+  // #region Transaction
   // Complaint service dùng chung để xử lý khiếu nại + hoàn điểm trong 1 transaction
   async runInTransaction<T>(
     work: (manager: EntityManager) => Promise<T>,
@@ -412,4 +425,5 @@ export class ReputationService {
       await queryRunner.release();
     }
   }
+  // #endregion
 }
