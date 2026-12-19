@@ -57,7 +57,7 @@ const char *mqttUser = "unipark";
 const char *mqttPass = "UniparkMqttDLg4kT9v08CPktVqsTwr";
 
 // 100% làm MAX98357A kéo dòng đỉnh ~1A, ổn áp 3.3V của Super Mini sụt áp khiến màn bị reset
-const uint8_t AM_LUONG_PHAN_TRAM = 60;
+const uint8_t AM_LUONG_PHAN_TRAM = 90;
 
 // ===== Chân =====
 // MAX98357A: BCLK, LRC, DIN. DIN chung GPIO8 với LED xanh trên board (LED nháy khi đang đọc)

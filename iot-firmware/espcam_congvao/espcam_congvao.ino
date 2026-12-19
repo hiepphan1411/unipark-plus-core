@@ -107,9 +107,9 @@ void xuLyYeuCauChup() {
   Serial.println(">>> Nhan duoc yeu cau chup anh qua /capture");
 
   // Bat den Flash tro sang
-  // pinMode(FLASH_LED_NUM, OUTPUT);
-  // digitalWrite(FLASH_LED_NUM, HIGH);
-  // delay(150); // cho cam bien dieu chinh do sang (AWB/AE)
+  pinMode(FLASH_LED_NUM, OUTPUT);
+  digitalWrite(FLASH_LED_NUM, HIGH);
+  delay(150); // cho cam bien dieu chinh do sang (AWB/AE)
 
   // Xa 1 khung hinh cu trong dem RAM de tranh bi dinh tam anh cu
   camera_fb_t *fbCu = esp_camera_fb_get();
