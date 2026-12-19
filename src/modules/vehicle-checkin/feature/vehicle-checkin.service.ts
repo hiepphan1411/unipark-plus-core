@@ -185,6 +185,7 @@ export class VehicleCheckinService {
     private readonly lostVehicleService: LostVehicleService,
   ) {}
 
+  // #region Giữ xe khi báo mất
   /**
    * Chốt "giữ xe" của báo mất xe: có vụ đang giữ phiên này thì ghi lượt bị chặn, báo bảo vệ và
    * trả vụ đó để nơi gọi từ chối lượt ra theo cách của luồng mình.
@@ -200,11 +201,13 @@ export class VehicleCheckinService {
     }
     return hold;
   }
+  // #endregion
 
   ping(): { status: string; module: string } {
     return { status: 'ok', module: VEHICLE_CHECKIN_MODULE_NAME };
   }
 
+  // #region Xe của tôi (app)
   listMyVehicles(userId: number): Promise<VehicleResponseDto[]> {
     return this.vehicleCheckinRepository
       .findVehiclesByUserId(userId)
@@ -353,7 +356,9 @@ export class VehicleCheckinService {
     }
     return vehicle;
   }
+  // #endregion
 
+  // #region Check-in khách vãng lai (biển số)
   /**
    * Check-in khách vãng lai: KHÔNG cần tài khoản hay thẻ RFID, chỉ cần ảnh chụp biển số tại
    * cổng vào - đây là luồng CHÍNH cho khách vãng lai (walk-in), không phải chỉ là phương án dự
@@ -398,7 +403,9 @@ export class VehicleCheckinService {
     });
     return toParkingSessionResponseDto(saved);
   }
+  // #endregion
 
+  // #region Check-in bằng thẻ (có tài khoản)
   async checkinByCard(
     dto: CardCheckinDto,
     image: Express.Multer.File,
@@ -440,7 +447,9 @@ export class VehicleCheckinService {
         };
     }
   }
+  // #endregion
 
+  // #region Check-in tay (bảo vệ)
   /**
    * Check-in thủ công (nút "Khẩn cấp" trên màn giám sát cổng, hoặc nút vật lý tại cổng): nhân
    * viên tự xác nhận biển số bằng mắt khi AI đã thất bại quá nhiều lần, gõ tay biển số thay
@@ -759,7 +768,9 @@ export class VehicleCheckinService {
     ]);
     return buffer ? this.bufferToDataUri(buffer) : null;
   }
+  // #endregion
 
+  // #region Check-out tay (bảo vệ)
   /**
    * Check-out thủ công: tìm xe theo biển số nhân viên nhập, tính phí rồi rẽ 1 trong 4 nhánh:
    * - Khách đã đăng ký, còn gói hiệu lực: miễn phí, đóng phiên ngay.
@@ -994,7 +1005,9 @@ export class VehicleCheckinService {
       qr: result.qrPayload,
     });
   }
+  // #endregion
 
+  // #region Tính phí lượt ra
   /**
    * Tính phí rồi thu theo thứ tự gói → ví → nợ → QR. Nhánh nào cũng gọi `commit` (lưu phiên đã
    * đóng) bên trong transaction của chính khoản phí đó: trừ ví/ghi nợ và đóng phiên cùng thành
@@ -1144,7 +1157,9 @@ export class VehicleCheckinService {
       return result;
     }
   }
+  // #endregion
 
+  // #region Mở / đóng phiên gửi xe
   /**
    * Mở 1 phiên gửi xe - dùng chung cho cổng tạo phiên, bảo vệ check-in tay, quẹt thẻ + AI và
    * trang test luồng của dev, để mọi đường vào ghi đúng cùng 1 kiểu bản ghi và cùng báo cho user.
@@ -1350,7 +1365,9 @@ export class VehicleCheckinService {
       return null;
     }
   }
+  // #endregion
 
+  // #region Thanh toán khách vãng lai
   async confirmSepayPayment(
     referenceCode: string,
     transferAmount: number,
@@ -1429,7 +1446,9 @@ export class VehicleCheckinService {
       }
     }
   }
+  // #endregion
 
+  // #region Thẻ RFID
   /**
    * Gán thẻ RFID vật lý cho tài khoản (bảo vệ nhập tay UID, chưa có mạch quét riêng cho
    * chức năng này). Nếu thẻ đang thuộc tài khoản khác còn hiệu lực (is_delete=false) thì
@@ -1538,7 +1557,9 @@ export class VehicleCheckinService {
       `[RFID REVOKE] The ${cardUid} da bi huy (go lien ket chu so huu)`,
     );
   }
+  // #endregion
 
+  // #region Quẹt thẻ cổng vào
   /**
    * Luồng tự động qua MQTT: firmware chỉ publish cardUid khi quẹt thẻ (không kèm ảnh).
    * Core tự tìm camera cổng vào, chụp ảnh, rồi mới đối chiếu biển số. Từng bước được phát lên
@@ -1718,7 +1739,9 @@ export class VehicleCheckinService {
         return { ...result, detectedPlate: null };
     }
   }
+  // #endregion
 
+  // #region Quẹt thẻ cổng ra
   /**
    * Luồng tự động qua MQTT lúc RA: firmware chỉ publish cardUid khi quẹt thẻ ở đầu đọc cổng ra
    * (không kèm ảnh). Core tự tìm phiên đang mở của đúng thẻ đó, chụp ảnh từ camera EXIT_GATE,
@@ -1844,7 +1867,9 @@ export class VehicleCheckinService {
         return { ...result, detectedPlate: null };
     }
   }
+  // #endregion
 
+  // #region Gửi lại lệnh barrier
   /**
    * Phiên đã lưu (vào) hoặc đã đóng (ra) mà firmware chưa từng báo CLOSED cho phiên đó, và
    * mới xảy ra trong vài phút: lệnh OPEN nhiều khả năng đã rơi ở chặng broker -> ESP32 (QoS 0).
@@ -1974,7 +1999,9 @@ export class VehicleCheckinService {
     });
     return { outcome: 'MATCHED', session: recent, detectedPlate: plate };
   }
+  // #endregion
 
+  // #region Tìm phiên ra, chụp ảnh cổng
   /**
    * Phiên cho lượt RA: theo THẺ trước (như cũ). Vào bằng cách này, ra bằng cách kia (vào quẹt
    * thẻ, ra chạm điện thoại hoặc ngược lại) thì card_uid của phiên không khớp - khi đó lấy phiên
@@ -2031,7 +2058,9 @@ export class VehicleCheckinService {
     }
     return buffer;
   }
+  // #endregion
 
+  // #region Nút quét khẩn cấp
   /**
    * So biển số AI đọc được lúc ra với ĐÚNG entryPlate của phiên đang mở (không so với toàn bộ
    * xe đã đăng ký của chủ thẻ như lúc vào) - câu hỏi lúc ra là "có đúng xe đang trong bãi
@@ -2307,7 +2336,9 @@ export class VehicleCheckinService {
       cardOwner: null,
     });
   }
+  // #endregion
 
+  // #region Khớp biển số lúc ra
   private async matchPlateAndCheckout(
     card: RfidCard,
     cardOwner: GateMonitorCardOwner | null,
@@ -2427,7 +2458,9 @@ export class VehicleCheckinService {
     );
     return { outcome: 'MATCHED', checkout: outcome };
   }
+  // #endregion
 
+  // #region Điều phối lượt ở cổng
   /** Mỗi lượt ở cổng = 1 run mới; web thấy runId đổi thì reset timeline của cột tương ứng. */
   private startGateRun(
     direction: GateDirection,
@@ -2492,7 +2525,9 @@ export class VehicleCheckinService {
     run.fail('CARD', reason);
     this.publishGateDeny(direction, gateUid, denyReason);
   }
+  // #endregion
 
+  // #region Chạm điện thoại ở cổng
   /**
    * Lượt điện thoại chạm đầu đọc RFID (PhoneTapService đã đổi mã lượt chạm ra tài khoản, khoá
    * làn đang được giữ). Người được xác định bằng tài khoản chứ không bằng UID (điện thoại phát
@@ -2549,7 +2584,9 @@ export class VehicleCheckinService {
       return toPhoneGateResult({ outcome: PhoneTapOutcome.SYSTEM_ERROR });
     }
   }
+  // #endregion
 
+  // #region Tìm thẻ, chặn phiên trùng
   /**
    * Thẻ RFID đang hoạt động, hoặc thẻ ảo PHONE-<userId> của ứng dụng - thẻ ảo không có bản ghi
    * rfid_cards nên dựng tạm từ tài khoản (còn hoạt động, chưa xoá).
@@ -2609,7 +2646,9 @@ export class VehicleCheckinService {
       throw new ConflictException(describeBlockingSession(blocking));
     }
   }
+  // #endregion
 
+  // #region Cấu hình cổng
   /** Danh sách gate (cổng vật lý) kèm cặp camera vào/ra - dùng cho màn hình gộp checkin/checkout. */
   async listGates(): Promise<GateResponseDto[]> {
     const gates = await this.vehicleCheckinRepository.findAllGatesWithCameras();
@@ -2653,7 +2692,9 @@ export class VehicleCheckinService {
       MIN_PLATE_CONFIDENCE
     );
   }
+  // #endregion
 
+  // #region Thông báo phiên gửi xe
   /**
    * Báo "xe đã vào bãi" cho chủ xe (push + in-app + WebSocket qua NotificationService).
    * Không await: barrier/WebSocket cổng không phải chờ FCM, và NotificationService.send tự nuốt
@@ -2703,7 +2744,9 @@ export class VehicleCheckinService {
         : {}),
     };
   }
+  // #endregion
 
+  // #region Hàm phụ
   private calculateDurationMinutes(entryTime: Date, exitTime: Date): number {
     const diffMs = exitTime.getTime() - entryTime.getTime();
     return Math.max(0, Math.round(diffMs / 60_000));
@@ -2729,7 +2772,9 @@ export class VehicleCheckinService {
       return null;
     }
   }
+  // #endregion
 
+  // #region Khớp biển số lúc vào
   private async matchPlateAndCheckin(
     card: RfidCard,
     vehicles: Vehicle[],
@@ -2884,7 +2929,9 @@ export class VehicleCheckinService {
   private bufferToDataUri(buffer: Buffer, mime = 'image/jpeg'): string {
     return `data:${mime};base64,${buffer.toString('base64')}`;
   }
+  // #endregion
 
+  // #region Tra chủ xe
   private async getCardOwnerInfo(
     userId: number,
   ): Promise<GateMonitorCardOwner | null> {
@@ -2931,7 +2978,9 @@ export class VehicleCheckinService {
         : null,
     };
   }
+  // #endregion
 
+  // #region Danh sách phiên (web, app)
   async getActiveSessions(): Promise<any[]> {
     const sessions = await this.vehicleCheckinRepository.findActiveSessions();
     return sessions.map((s) => ({
@@ -3017,8 +3066,10 @@ export class VehicleCheckinService {
       limit,
     };
   }
+  // #endregion
 }
 
+// #region Kiểu dữ liệu, hàm phụ ngoài class
 /** Lưu phiên đã đóng - chạy bên trong transaction của khoản phí. */
 type CheckoutCommit = (
   manager: EntityManager,
@@ -3179,3 +3230,4 @@ function describeCheckoutFee(session: ParkingSession): string {
         : '';
   }
 }
+// #endregion

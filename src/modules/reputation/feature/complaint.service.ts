@@ -66,6 +66,7 @@ export class ComplaintService {
     private readonly reputationGateway: ReputationGateway,
   ) {}
 
+  // #region Gửi, xem khiếu nại
   async createComplaint(
     userId: number,
     dto: TaoKhieuNaiDto,
@@ -137,7 +138,9 @@ export class ComplaintService {
       limit: query.limit,
     };
   }
+  // #endregion
 
+  // #region Xử lý khiếu nại (web)
   // Bảo vệ chỉ xử lý PENDING, Admin chỉ xử lý ESCALATED
   async process(
     id: string,
@@ -194,7 +197,9 @@ export class ComplaintService {
     this.reputationGateway.emitComplaintUpdated(reloaded ?? complaint);
     return toStaffComplaintResponseDto(reloaded ?? complaint);
   }
+  // #endregion
 
+  // #region Hoàn điểm, thông báo, ghi log
   // Tạo sự kiện COMPLAINT_ACCEPTED mới - sự kiện vi phạm gốc giữ nguyên
   private async refund(
     manager: EntityManager,
@@ -270,4 +275,5 @@ export class ComplaintService {
         `Kết quả: ${complaint.result ?? ''}`,
     });
   }
+  // #endregion
 }

@@ -149,6 +149,7 @@ export class ZoneMonitorService {
     private readonly gateway: ParkingMonitorGateway,
   ) {}
 
+  // #region Lịch chạy
   isRunning(zoneId: string): boolean {
     return this.running.has(zoneId);
   }
@@ -209,7 +210,9 @@ export class ZoneMonitorService {
         t.state === TrackState.CONFIRMED,
     );
   }
+  // #endregion
 
+  // #region Chạy một lượt phân tích
   private async execute(
     zone: MonitorZone,
     reason: RunReason,
@@ -330,7 +333,9 @@ export class ZoneMonitorService {
     this.gateway.emitSnapshot(snapshot);
     return snapshot;
   }
+  // #endregion
 
+  // #region Tạm dừng vùng
   /** Kiểm tra camera xê dịch định kỳ (ORB với ảnh lúc hiệu chỉnh) + "cả hàng cùng lệch". */
   private async updatePause(
     zone: MonitorZone,
@@ -403,7 +408,9 @@ export class ZoneMonitorService {
     }
     return pause;
   }
+  // #endregion
 
+  // #region Tạo snapshot
   private buildSnapshot(
     zone: MonitorZone,
     cells: GridCell[],
@@ -512,7 +519,9 @@ export class ZoneMonitorService {
       birdseyeImage: analysis?.birdseye_image ?? null,
     };
   }
+  // #endregion
 
+  // #region Lưu khi lỗi
   // Camera/AI lỗi: giữ nguyên ma trận lần trước (để màn hình không trống), chỉ gắn cảnh báo
   private async saveAlertOnly(
     zone: MonitorZone,
@@ -554,4 +563,5 @@ export class ZoneMonitorService {
   ): Promise<ZoneSnapshotDto> {
     return this.saveAlertOnly(zone, { type: 'CAMERA_OFFLINE', message }, false);
   }
+  // #endregion
 }

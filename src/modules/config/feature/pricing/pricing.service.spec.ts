@@ -1,5 +1,10 @@
+import { ConflictException } from '@nestjs/common';
+import { QueryFailedError } from 'typeorm';
 import { PricingService } from './pricing.service';
-import { PricingRuleEntity } from '../../data-access/pricing-rule.entity';
+import {
+  PRICING_VEHICLE_TYPE_UNIQUE_INDEX,
+  PricingRuleEntity,
+} from '../../data-access/pricing-rule.entity';
 
 function buildRule(
   overrides: Partial<PricingRuleEntity> = {},
@@ -106,6 +111,53 @@ describe('PricingService', () => {
           at('2026-09-21T07:00:00'),
         ),
       ).resolves.toBe(18000);
+    });
+  });
+
+  describe('mỗi loại xe một dòng giá', () => {
+    const duplicate = new QueryFailedError(
+      'INSERT',
+      [],
+      Object.assign(new Error('duplicate key'), {
+        code: '23505',
+        constraint: PRICING_VEHICLE_TYPE_UNIQUE_INDEX,
+      }),
+    );
+    let save: jest.Mock;
+    let uniqueService: PricingService;
+
+    beforeEach(() => {
+      save = jest.fn((rule: PricingRuleEntity) => Promise.resolve(rule));
+      uniqueService = new PricingService({
+        create: jest.fn((data: Partial<PricingRuleEntity>) => data),
+        findOne: jest.fn().mockResolvedValue({ id: 1, vehicleType: 'car' }),
+        save,
+      } as never);
+    });
+
+    it('thêm loại xe mới thì lưu bình thường', async () => {
+      await expect(
+        uniqueService.createPricingRule({
+          vehicleType: 'motorcycle',
+          basePrice: 3000,
+        }),
+      ).resolves.toMatchObject({ vehicleType: 'motorcycle' });
+    });
+
+    it('thêm loại xe đã có giá thì báo 409', async () => {
+      save.mockRejectedValue(duplicate);
+
+      await expect(
+        uniqueService.createPricingRule({ vehicleType: 'motorcycle' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('đổi sang loại xe đã có giá thì báo 409', async () => {
+      save.mockRejectedValue(duplicate);
+
+      await expect(
+        uniqueService.updatePricingRule(1, { vehicleType: 'motorcycle' }),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 });

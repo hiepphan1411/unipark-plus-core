@@ -103,6 +103,7 @@ export class AdminShiftSchedulerService {
     private readonly notifier: GuardShiftNotifier,
   ) {}
 
+  // #region Xem trước lịch tự xếp
   async preview(dto: AutoSchedulePreviewDto): Promise<AutoScheduleResultDto> {
     this.assertPeriod(dto.from, dto.to);
     for (const template of dto.templates) {
@@ -252,7 +253,9 @@ export class AdminShiftSchedulerService {
       seed,
     };
   }
+  // #endregion
 
+  // #region Áp dụng lịch
   // Lịch có thể đã đổi từ lúc xem trước: kiểm lại bảo vệ và trùng giờ với dữ liệu mới nhất
   async apply(
     dto: AutoScheduleApplyDto,
@@ -335,7 +338,9 @@ export class AdminShiftSchedulerService {
     this.notifyGuards(dto, shifts, removed);
     return { created: shifts.length, removed: removed.length };
   }
+  // #endregion
 
+  // #region Hàm phụ
   // Người bị gỡ hết ca cũng phải biết, nên duyệt cả danh sách ca bị thay chứ không chỉ ca mới
   private notifyGuards(
     dto: AutoScheduleApplyDto,
@@ -463,4 +468,5 @@ export class AdminShiftSchedulerService {
     const heaviest = Math.max(0, ...minutesByWeek.values());
     return Math.ceil(heaviest / maxMinutesPerWeek);
   }
+  // #endregion
 }

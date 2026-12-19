@@ -77,6 +77,7 @@ export class SystemParametersService {
     private readonly systemService: SystemService,
   ) {}
 
+  // #region Đọc tham số (dùng trong code)
   /**
    * Đọc giá trị thô (tag -> value) cho nghiệp vụ dùng lúc runtime (vd PaymentService đọc khung
    * giờ hoàn tiền) - cache ngắn vì các tag này hiếm khi đổi, mô phỏng đúng cách
@@ -166,7 +167,9 @@ export class SystemParametersService {
   async readValues(): Promise<Map<string, string>> {
     return new Map(await this.loadValues());
   }
+  // #endregion
 
+  // #region Ghi nhiều tham số
   /** Ghi nhiều tham số một lần: kiểm tra cả chính sách trước, tag chưa có thì tạo mới. */
   async setValues(
     entries: {
@@ -233,7 +236,9 @@ export class SystemParametersService {
       `updated parameters ${entries.map((entry) => entry.tag).join(', ')}`,
     );
   }
+  // #endregion
 
+  // #region CRUD tham số (admin)
   async list(filter: SystemParameterFilter): Promise<SystemParameterDto[]> {
     const rows = await this.repository.findAll(filter);
     return rows.map((row) => this.toDto(row));
@@ -355,7 +360,9 @@ export class SystemParametersService {
       throw error;
     }
   }
+  // #endregion
 
+  // #region Hàm phụ
   private toDto(parameter: SystemParameterEntity): SystemParameterDto {
     const secret = isSecret(parameter.dataType);
     return {
@@ -386,4 +393,5 @@ export class SystemParametersService {
       message: `Admin #${actorId} ${message}`,
     });
   }
+  // #endregion
 }

@@ -1,12 +1,17 @@
 import {
   Entity,
   Column,
+  Index,
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
+export const PRICING_VEHICLE_TYPE_UNIQUE_INDEX =
+  'UQ_pricing_rules_vehicle_type';
+
 @Entity('pricing_rules')
+@Index(PRICING_VEHICLE_TYPE_UNIQUE_INDEX, ['vehicleType'], { unique: true })
 export class PricingRuleEntity {
   @PrimaryGeneratedColumn()
   id!: number;

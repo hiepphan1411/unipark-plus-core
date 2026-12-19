@@ -1,7 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { PricingRuleEntity } from '../../data-access/pricing-rule.entity';
+import { isUniqueViolation } from '../../../../common/utils/db-error.util';
+import {
+  PRICING_VEHICLE_TYPE_UNIQUE_INDEX,
+  PricingRuleEntity,
+} from '../../data-access/pricing-rule.entity';
 
 // Mốc "qua đêm" tính theo lịch Việt Nam - server có thể chạy UTC
 const PARKING_TIME_ZONE = 'Asia/Ho_Chi_Minh';
@@ -68,8 +76,7 @@ export class PricingService {
   async createPricingRule(
     data: Partial<PricingRuleEntity>,
   ): Promise<PricingRuleEntity> {
-    const rule = this.pricingRuleRepo.create(data);
-    return this.pricingRuleRepo.save(rule);
+    return this.saveRule(this.pricingRuleRepo.create(data));
   }
 
   async updatePricingRule(
@@ -81,7 +88,20 @@ export class PricingService {
       throw new NotFoundException('Pricing rule not found');
     }
     Object.assign(rule, data);
-    return this.pricingRuleRepo.save(rule);
+    return this.saveRule(rule);
+  }
+
+  private async saveRule(rule: PricingRuleEntity): Promise<PricingRuleEntity> {
+    try {
+      return await this.pricingRuleRepo.save(rule);
+    } catch (error) {
+      if (isUniqueViolation(error, PRICING_VEHICLE_TYPE_UNIQUE_INDEX)) {
+        throw new ConflictException(
+          'Loại xe này đã có dòng giá, hãy sửa dòng hiện có',
+        );
+      }
+      throw error;
+    }
   }
 
   async getPrimaryRule(): Promise<PricingRuleEntity | null> {

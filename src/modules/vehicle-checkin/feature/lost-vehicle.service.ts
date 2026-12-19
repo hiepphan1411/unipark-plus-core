@@ -73,6 +73,7 @@ export class LostVehicleService {
     private readonly gateAuditService: GateAuditService,
   ) {}
 
+  // #region Tạo báo mất (chủ xe, bảo vệ)
   async createForOwner(
     userId: number,
     dto: CreateMyLostVehicleReportDto,
@@ -235,7 +236,9 @@ export class LostVehicleService {
     );
     return report;
   }
+  // #endregion
 
+  // #region Báo mất của tôi (app)
   async listMine(userId: number): Promise<LostVehicleReportDto[]> {
     const rows = await this.reports.listByReporterOrOwner(userId);
     const events = await this.eventsByReport(rows);
@@ -290,7 +293,9 @@ export class LostVehicleService {
     );
     return this.toOwnerDto(saved);
   }
+  // #endregion
 
+  // #region Xử lý báo mất (web)
   async list(status?: string): Promise<LostVehicleReportDto[]> {
     const rows = await this.reports.list(status);
     const sessions = await this.sessionsById(rows);
@@ -463,7 +468,9 @@ export class LostVehicleService {
     );
     return this.getDetail(saved.id);
   }
+  // #endregion
 
+  // #region Giữ xe ở cổng
   /** Gọi ở mọi đường ra - có vụ đang giữ thì nơi gọi phải từ chối lượt ra. */
   findActiveHold(sessionId: string): Promise<LostVehicleReport | null> {
     return this.reports.findActiveHold(sessionId);
@@ -513,7 +520,9 @@ export class LostVehicleService {
         ]
       : [];
   }
+  // #endregion
 
+  // #region Hàm phụ
   private assertOpen(report: LostVehicleReport): void {
     if (
       !OPEN_LOST_REPORT_STATUSES.includes(
@@ -536,7 +545,9 @@ export class LostVehicleService {
     const user = await this.userRepository.findById(userId);
     return user?.fullName ?? user?.email ?? null;
   }
+  // #endregion
 
+  // #region Thông báo
   private notifyOwner(
     report: LostVehicleReport,
     title: string,
@@ -587,7 +598,9 @@ export class LostVehicleService {
         );
     }
   }
+  // #endregion
 
+  // #region Chuyển sang DTO
   private async eventsByReport(
     rows: LostVehicleReport[],
   ): Promise<Map<string, LostVehicleReportEvent[]>> {
@@ -660,8 +673,10 @@ export class LostVehicleService {
       events: events.map(toEventDto),
     };
   }
+  // #endregion
 }
 
+// #region Hàm phụ ngoài class
 function toEventDto(event: LostVehicleReportEvent): LostVehicleEventDto {
   const action = event.action as LostVehicleEventAction;
   return {
@@ -745,3 +760,4 @@ function formatDateTime(date: Date): string {
     timeZone: 'Asia/Ho_Chi_Minh',
   });
 }
+// #endregion

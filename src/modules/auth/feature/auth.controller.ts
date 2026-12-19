@@ -99,6 +99,7 @@ export class AuthController {
     return this.authService.ping();
   }
 
+  // #region Đăng ký, xác minh email
   @Public()
   @Post('register')
   @ApiOperation({
@@ -161,7 +162,9 @@ export class AuthController {
       message: 'Nếu email tồn tại và chưa xác thực, OTP mới đã được gửi.',
     };
   }
+  // #endregion
 
+  // #region Đăng nhập
   @Public()
   @UseGuards(AuthGuard('local'))
   @Post('login')
@@ -270,7 +273,9 @@ export class AuthController {
       refreshToken: tokens.refreshToken,
     };
   }
+  // #endregion
 
+  // #region Quên mật khẩu
   @Public()
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
@@ -306,7 +311,9 @@ export class AuthController {
     await this.authService.resetPassword(dto);
     return { message: 'Đặt lại mật khẩu thành công.' };
   }
+  // #endregion
 
+  // #region Tìm tài khoản
   @Public()
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
@@ -347,7 +354,9 @@ export class AuthController {
   searchAccounts(@Query() query: SearchAccountsQueryDto) {
     return this.authService.searchAccounts(query.q);
   }
+  // #endregion
 
+  // #region Đặt lại mật khẩu bằng OTP
   @Public()
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
@@ -398,7 +407,9 @@ export class AuthController {
     this.setAuthCookies(res, result);
     return result;
   }
+  // #endregion
 
+  // #region Đăng ký theo bước (OTP)
   @Public()
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: FIFTEEN_MINUTES_MS } })
@@ -471,7 +482,9 @@ export class AuthController {
     this.setAuthCookies(res, result);
     return result;
   }
+  // #endregion
 
+  // #region Đổi mật khẩu
   @ApiBearerAuth('access-token')
   @Post('change-password')
   @ApiOperation({
@@ -508,7 +521,9 @@ export class AuthController {
       refreshToken: tokens.refreshToken,
     };
   }
+  // #endregion
 
+  // #region Thiết bị tin cậy
   @ApiBearerAuth('access-token')
   @Get('trusted-devices')
   @ApiOperation({
@@ -553,7 +568,9 @@ export class AuthController {
     await this.authService.revokeTrustedDevice(user.userId, deviceId);
     return { status: 'ok' };
   }
+  // #endregion
 
+  // #region Token, đăng xuất
   @Public()
   @UseGuards(AuthGuard('jwt-refresh'))
   @Post('refresh')
@@ -623,7 +640,9 @@ export class AuthController {
     this.clearAuthCookies(res);
     return { status: 'ok' };
   }
+  // #endregion
 
+  // #region Tài khoản hiện tại
   @ApiBearerAuth('access-token')
   @Get('me')
   @ApiOperation({
@@ -638,7 +657,9 @@ export class AuthController {
   me(@CurrentUser() user: RequestUser) {
     return this.authService.getMe(user.userId);
   }
+  // #endregion
 
+  // #region Quản lý người dùng (admin)
   @ApiBearerAuth('access-token')
   @Roles(UserRole.ADMIN)
   @Patch('users/:id/role')
@@ -752,4 +773,5 @@ export class AuthController {
       sameSite: isProduction ? 'none' : 'lax',
     };
   }
+  // #endregion
 }
