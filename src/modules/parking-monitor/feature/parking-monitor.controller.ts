@@ -95,10 +95,11 @@ export class ParkingMonitorController {
   @Roles(UserRole.SECURITY, UserRole.ADMIN)
   @Patch('violations/:id/review')
   @ApiOperation({
-    summary: 'Bảo vệ xác định chủ xe / bỏ qua',
+    summary: 'Bảo vệ xác định chủ xe, xác nhận trừ điểm hoặc bỏ qua',
     description:
-      'ASSIGN: gán phiên gửi xe/người dùng. Nếu đã quá hạn mà vẫn đậu sai thì trừ điểm ngay (ghi người xử lý), ' +
-      'ngược lại gửi cảnh báo và cho thêm thời gian chỉnh. DISMISS: đóng vi phạm, không trừ điểm.',
+      'ASSIGN: gán phiên gửi xe/người dùng, gửi cảnh báo và cho thời gian chỉnh mới. ' +
+      'PENALIZE: trừ điểm vi phạm đã hết thời gian chỉnh, ghi người xử lý, gửi thông báo cho chủ xe. ' +
+      'DISMISS: đóng vi phạm, không trừ điểm.',
   })
   @ApiOkResponse({ type: ParkingViolationDto })
   review(

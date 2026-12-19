@@ -113,6 +113,17 @@ export const BUSINESS_CONFIG: readonly BusinessConfigDefinition[] = [
     'điểm',
   ),
   parameter('REPUTATION_PENALTY_FRAUD', 'points', 'Nghi vấn gian lận', 'điểm'),
+  {
+    ...parameter(
+      'PARKING_AUTO_PENALTY',
+      'points',
+      'Tự động trừ điểm khi đậu xe sai vị trí',
+      '',
+      'Tắt: hết thời gian chỉnh xe, vi phạm chờ bảo vệ xác nhận rồi mới trừ điểm.',
+    ),
+    kind: 'boolean',
+    defaultValue: 0,
+  },
   parameter(
     'REPUTATION_SUMMARY_WINDOW_DAYS',
     'points',

@@ -77,6 +77,25 @@ export class ParkingViolationRepository {
     return qb.getOne();
   }
 
+  async claimReview(id: string, reviewerId: number): Promise<boolean> {
+    const result = await this.repository.update(
+      {
+        id,
+        status: ParkingViolationStatus.PENDING_REVIEW,
+        reviewedBy: IsNull(),
+      },
+      { reviewedBy: reviewerId },
+    );
+    return result.affected === 1;
+  }
+
+  async releaseReview(id: string): Promise<void> {
+    await this.repository.update(
+      { id, status: ParkingViolationStatus.PENDING_REVIEW },
+      { reviewedBy: null },
+    );
+  }
+
   hasPenaltyForSession(sessionId: string, exceptId: string): Promise<boolean> {
     return this.repository.exists({
       where: {
