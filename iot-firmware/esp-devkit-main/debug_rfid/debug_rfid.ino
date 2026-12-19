@@ -64,9 +64,11 @@ void ghiReg(int i, byte reg, byte giaTri, uint32_t tocDo) {
   SPI.endTransaction();
 }
 
-// 0x00/0xFF = khong co phan hoi. Hang clone co the khac 0x91/0x92 (0x88, 0xB2, 0x12...)
+// Cung danh sach voi versionRfidHopLe() trong v9. 0x00/0xFF = khong phan hoi; gia tri khac
+// ngoai danh sach (0xC0, 0xEF, 0xFE...) la bit rac do tiep xuc chap chon, KHONG phai OK.
 bool versionHopLe(byte v) {
-  return v != 0x00 && v != 0xFF;
+  return v == 0x88 || v == 0x18 || v == 0x82 || v == 0xB2 || v == 0x90 || v == 0x91 ||
+         v == 0x92 || v == 0x12;
 }
 
 // ===== Bai 1: chan bi cham GND/3V3 hoac cham nhau =====
