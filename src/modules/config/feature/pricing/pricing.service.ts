@@ -45,11 +45,11 @@ export class PricingService {
         {
           id: 1,
           vehicleType: 'motorcycle',
-          basePrice: 3000,
-          overnightPenalty: 15000,
+          basePrice: '3000.00',
+          overnightPenalty: '15000.00',
           maxHours: 4,
-          overtimeFee: 2000,
-          nightPrice: 7000,
+          overtimeFee: '2000.00',
+          nightPrice: '7000.00',
           nightStartHour: 22,
           nightEndHour: 6,
           createdAt: new Date(),
@@ -58,11 +58,11 @@ export class PricingService {
         {
           id: 2,
           vehicleType: 'car',
-          basePrice: 20000,
-          overnightPenalty: 15000,
+          basePrice: '20000.00',
+          overnightPenalty: '15000.00',
           maxHours: 4,
-          overtimeFee: 10000,
-          nightPrice: 25000,
+          overtimeFee: '10000.00',
+          nightPrice: '25000.00',
           nightStartHour: 22,
           nightEndHour: 6,
           createdAt: new Date(),
@@ -119,7 +119,12 @@ export class PricingService {
     const rule =
       (await this.getPrimaryRule()) ??
       this.pricingRuleRepo.create({ vehicleType: 'motorcycle' });
-    Object.assign(rule, data);
+    if (data.basePrice !== undefined) {
+      rule.basePrice = data.basePrice.toFixed(2);
+    }
+    if (data.overnightPenalty !== undefined) {
+      rule.overnightPenalty = data.overnightPenalty.toFixed(2);
+    }
     return this.pricingRuleRepo.save(rule);
   }
 

@@ -720,7 +720,7 @@ describe('VehicleCheckinService.closeSession - phạt qua đêm', () => {
       expect.any(Function),
     );
     expect(outcome.saved.feeToBePaid).toBe(18000);
-    expect(outcome.saved.overnightPenalty).toBe(15000);
+    expect(outcome.saved.overnightPenalty).toBe('15000.00');
     expect(reputationService.ghiNhanSuKien).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 42,

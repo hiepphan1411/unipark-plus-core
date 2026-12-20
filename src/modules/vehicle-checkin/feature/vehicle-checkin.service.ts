@@ -1259,8 +1259,12 @@ export class VehicleCheckinService {
       session.exitPlate = options.exitPlate;
       session.exitTime = exitTime;
       session.feeToBePaid = result.fee;
-      session.overnightPenalty = result.charge.overnightPenalty || null;
-      session.reputationDiscount = result.reputationDiscount || null;
+      session.overnightPenalty = result.charge.overnightPenalty
+        ? result.charge.overnightPenalty.toFixed(2)
+        : null;
+      session.reputationDiscount = result.reputationDiscount
+        ? result.reputationDiscount.toFixed(2)
+        : null;
       session.checkoutPaymentMethod = result.paymentMethod;
       session.paymentTransactionId = result.transactionId ?? null;
       session.durationMinutes = this.calculateDurationMinutes(
