@@ -58,6 +58,7 @@ export class AiRecognitionService {
 
   async recognizePlate(
     image: RecognizableImage,
+    timeoutMs = 30000,
   ): Promise<PlateRecognitionResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
     const formData = new FormData();
@@ -72,7 +73,7 @@ export class AiRecognitionService {
         this.httpService.post<PlateRecognitionResult>(
           `${baseUrl}/api/v1/plate/recognize`,
           formData,
-          { timeout: 30000 },
+          { timeout: Math.min(timeoutMs, 30000) },
         ),
       );
       return response.data;

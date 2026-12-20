@@ -104,6 +104,7 @@ import {
   GateMonitorCardOwner,
 } from '../dto/gate-monitor-event.dto';
 import { normalizePlate, samePlate } from '../util/plate-normalizer.util';
+import { confirmGatePlate } from '../util/gate-plate-retry';
 import {
   CameraType,
   CheckinStatus,
@@ -1704,19 +1705,20 @@ export class VehicleCheckinService {
       return { outcome: 'NO_REGISTERED_VEHICLE' };
     }
 
-    const buffer = await this.captureGatePhoto(run, CameraType.ENTRY_GATE);
-    if (!buffer) {
+    const photo = await this.captureGatePhoto(run, CameraType.ENTRY_GATE);
+    if (!photo) {
       return { outcome: 'CAMERA_ERROR' };
     }
     this.logger.log(
-      `[ENTRY RFID] Da chup anh cong vao, bytes=${buffer.length}`,
+      `[ENTRY RFID] Da chup anh cong vao, bytes=${photo.buffer.length}`,
     );
 
     const result = await this.matchPlateAndCheckin(
       card,
       vehicles,
-      { buffer, originalname: 'entry-capture.jpg' },
+      { buffer: photo.buffer, originalname: 'entry-capture.jpg' },
       run,
+      photo.ipCamera,
     );
     this.logger.log(
       `[ENTRY RFID] Ket qua AI/checkin cardUid=${cardUid}: ${result.outcome}`,
@@ -1836,8 +1838,8 @@ export class VehicleCheckinService {
       return { outcome: PhoneTapOutcome.VEHICLE_HELD };
     }
 
-    const buffer = await this.captureGatePhoto(run, CameraType.EXIT_GATE);
-    if (!buffer) {
+    const photo = await this.captureGatePhoto(run, CameraType.EXIT_GATE);
+    if (!photo) {
       return { outcome: 'CAMERA_ERROR' };
     }
 
@@ -1845,8 +1847,9 @@ export class VehicleCheckinService {
       card,
       cardOwner,
       session,
-      { buffer, originalname: 'exit-capture.jpg' },
+      { buffer: photo.buffer, originalname: 'exit-capture.jpg' },
       run,
+      photo.ipCamera,
     );
     switch (result.outcome) {
       case 'MATCHED':
@@ -1898,15 +1901,15 @@ export class VehicleCheckinService {
       `Phiên #${session.id} vừa ${direction === 'entry' ? 'mở' : 'đóng'} nhưng barrier chưa báo đã đóng - kiểm tra biển để gửi lại lệnh mở`,
       'warn',
     );
-    const buffer = await this.captureGatePhoto(
+    const photo = await this.captureGatePhoto(
       run,
       direction === 'entry' ? CameraType.ENTRY_GATE : CameraType.EXIT_GATE,
     );
-    if (!buffer) {
+    if (!photo) {
       return null;
     }
     const result = await this.aiRecognitionService.recognizePlate({
-      buffer,
+      buffer: photo.buffer,
       originalname: `${direction}-resend.jpg`,
     });
     if (
@@ -2030,7 +2033,7 @@ export class VehicleCheckinService {
   private async captureGatePhoto(
     run: FlowRun,
     type: CameraType,
-  ): Promise<Buffer | null> {
+  ): Promise<{ buffer: Buffer; ipCamera: string } | null> {
     const label = type === CameraType.ENTRY_GATE ? 'cổng vào' : 'cổng ra';
     run.step('AI', 'running', `Chụp ảnh camera ${label}`);
     const camera = await this.vehicleCheckinRepository.findCameraByType(type);
@@ -2048,7 +2051,51 @@ export class VehicleCheckinService {
       run.fail('AI', `Không chụp được ảnh từ camera ${label}`);
       return null;
     }
-    return buffer;
+    return { buffer, ipCamera: camera.ipCamera };
+  }
+
+  private async recognizeGatePlate(
+    image: RecognizableImage,
+    expected: string[],
+    run?: FlowRun,
+    ipCamera?: string,
+  ): Promise<PlateRecognitionResult> {
+    const result = await this.aiRecognitionService.recognizePlate(image);
+    if (!ipCamera || !run) return result;
+
+    try {
+      const confirmed = await confirmGatePlate(
+        { result, buffer: image.buffer },
+        {
+          expected,
+          minConfidence: this.getMinPlateConfidence(),
+          budgetMs:
+            this.configService.get<number>('GATE_PLATE_RETRY_BUDGET_MS') ??
+            10000,
+          capture: (remaining) => {
+            run.log('warn', 'Chụp thêm ảnh để xác nhận biển số', 'AI');
+            return this.cameraCaptureService.capturePhoto(ipCamera, remaining);
+          },
+          recognize: (buffer, remaining) =>
+            this.aiRecognitionService.recognizePlate(
+              { buffer, originalname: image.originalname },
+              remaining,
+            ),
+        },
+      );
+      if (confirmed.result === result) return result;
+      run.log('success', 'Hai ảnh bổ sung xác nhận cùng biển số', 'AI');
+      return {
+        ...confirmed.result,
+        annotated_image:
+          confirmed.result.annotated_image ??
+          this.bufferToDataUri(confirmed.buffer),
+      };
+    } catch {
+      // Preserve the first failure and count this scan only once.
+      run.log('warn', 'Không thể xác nhận bằng ảnh bổ sung', 'AI');
+      return result;
+    }
   }
   // #endregion
 
@@ -2332,9 +2379,15 @@ export class VehicleCheckinService {
     session: ParkingSession,
     image: RecognizableImage,
     run: FlowRun,
+    ipCamera: string,
   ): Promise<CheckoutMatchOutcome> {
     run.step('AI', 'running', 'Gửi ảnh sang AI nhận diện biển số');
-    const result = await this.aiRecognitionService.recognizePlate(image);
+    const result = await this.recognizeGatePlate(
+      image,
+      [session.entryPlate],
+      run,
+      ipCamera,
+    );
     const minConfidence = this.getMinPlateConfidence();
 
     if (!usablePlate(result, minConfidence)) {
@@ -2762,9 +2815,15 @@ export class VehicleCheckinService {
     vehicles: Vehicle[],
     image: RecognizableImage,
     run?: FlowRun,
+    ipCamera?: string,
   ): Promise<MatchOutcome> {
     run?.step('AI', 'running', 'Gửi ảnh sang AI nhận diện biển số');
-    const result = await this.aiRecognitionService.recognizePlate(image);
+    const result = await this.recognizeGatePlate(
+      image,
+      vehicles.map((vehicle) => vehicle.plate),
+      run,
+      ipCamera,
+    );
     const minConfidence = this.getMinPlateConfidence();
 
     this.logger.warn(

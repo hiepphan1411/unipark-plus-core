@@ -39,6 +39,11 @@ export const envValidationSchema = Joi.object({
   AI_SERVICE_URL: Joi.string().uri().required(),
   // Nguong tin cay toi thieu (0-1) de coi la nhan dien duoc bien so - xem log [AI] ... de tuning.
   AI_MIN_PLATE_CONFIDENCE: Joi.number().min(0).max(1).default(0.8),
+  GATE_PLATE_RETRY_BUDGET_MS: Joi.number()
+    .integer()
+    .min(0)
+    .max(30000)
+    .default(10000),
   // So lan toi da tu dong goi lai AI service khi do tin cay chua dat nguong (dang ky xe qua anh o mobile).
   PLATE_RECOGNITION_MAX_RETRIES: Joi.number().integer().min(1).default(3),
 

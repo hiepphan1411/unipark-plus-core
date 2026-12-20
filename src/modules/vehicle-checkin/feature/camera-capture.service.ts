@@ -13,7 +13,10 @@ export class CameraCaptureService {
     private readonly configService: ConfigService,
   ) {}
 
-  async capturePhoto(ipCamera: string): Promise<Buffer | null> {
+  async capturePhoto(
+    ipCamera: string,
+    timeoutMs = 8000,
+  ): Promise<Buffer | null> {
     const url = toReachableCameraUrl(
       ipCamera,
       this.configService.get<string>('CAMERA_PROXY_URL'),
@@ -22,7 +25,7 @@ export class CameraCaptureService {
       const response = await firstValueFrom(
         this.httpService.get<ArrayBuffer>(url, {
           responseType: 'arraybuffer',
-          timeout: 8000,
+          timeout: Math.min(timeoutMs, 8000),
           // Gateway đi qua ngrok bản free - thiếu header này ngrok có thể trả trang cảnh báo HTML
           headers: { 'ngrok-skip-browser-warning': '1' },
         }),
