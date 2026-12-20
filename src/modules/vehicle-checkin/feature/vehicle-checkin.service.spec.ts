@@ -1502,6 +1502,105 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     );
   });
 
+  describe('xác nhận lại biển cổng ra', () => {
+    const reading = (plate: string) => ({
+      success: true,
+      plate_text: plate,
+      confidence: 0.9999,
+      detection: null,
+      processing_time_ms: 100,
+      message: null,
+      annotated_image: null,
+    });
+
+    beforeEach(() => {
+      repo.findActiveCardByUid.mockResolvedValue(card);
+      repo.findActiveSessionByCardUid.mockResolvedValue(
+        buildSession({ userId: 42, entryPlate: '51H-123.45' }),
+      );
+      repo.saveSession.mockImplementation(async (session) => session);
+      rfidRecognitionAttemptRepository.registerFailure.mockResolvedValue(1);
+      cameraCaptureService.capturePhoto
+        .mockResolvedValueOnce(Buffer.from('first'))
+        .mockResolvedValueOnce(Buffer.from('second'))
+        .mockResolvedValueOnce(Buffer.from('third'));
+    });
+
+    it.each(['123.45', '51H-123.46'])(
+      'đọc lần đầu %s, hai ảnh đúng tiếp theo chỉ thu tiền và mở cổng một lần',
+      async (first) => {
+        aiRecognitionService.recognizePlate
+          .mockResolvedValueOnce(reading(first))
+          .mockResolvedValueOnce(reading('51H12345'))
+          .mockResolvedValueOnce({
+            ...reading('51H-123.45'),
+            annotated_image: 'confirmed-exit',
+          });
+        paymentService.hasActivePackage.mockResolvedValue(false);
+        pricingService.calculateCharge.mockResolvedValue(flatCharge(9000));
+        paymentService.deductFromWallet.mockImplementation(
+          payingWith({} as TransactionResponseDto),
+        );
+
+        await service.handleExitRfidScanned('RFID_STD_102');
+
+        expect(cameraCaptureService.capturePhoto).toHaveBeenCalledTimes(3);
+        expect(paymentService.deductFromWallet).toHaveBeenCalledTimes(1);
+        expect(repo.saveSession).toHaveBeenCalledTimes(1);
+        expect(repo.saveSession).toHaveBeenCalledWith(
+          expect.objectContaining({ exitImage: 'confirmed-exit' }),
+        );
+        expect(
+          rfidRecognitionAttemptRepository.registerFailure,
+        ).not.toHaveBeenCalled();
+        expect(mqttService.publish).toHaveBeenCalledTimes(1);
+        expect(mqttService.publish).toHaveBeenCalledWith(
+          'unipark/gate/exit/barrier/command',
+          expect.objectContaining({ action: 'OPEN' }),
+        );
+      },
+    );
+
+    it.each(['camera', 'timeout', 'conflict'])(
+      'lỗi %s khi đọc lại chỉ ghi một lần thất bại và giữ phiên mở',
+      async (failure) => {
+        aiRecognitionService.recognizePlate
+          .mockResolvedValueOnce(reading('123.45'))
+          .mockResolvedValueOnce(reading('51H12345'));
+        if (failure === 'camera') {
+          cameraCaptureService.capturePhoto
+            .mockReset()
+            .mockResolvedValueOnce(Buffer.from('first'))
+            .mockResolvedValueOnce(null);
+        } else if (failure === 'timeout') {
+          aiRecognitionService.recognizePlate.mockRejectedValueOnce(
+            new Error('timeout'),
+          );
+        } else {
+          aiRecognitionService.recognizePlate.mockResolvedValueOnce(
+            reading('51H12346'),
+          );
+        }
+        await service.handleExitRfidScanned('RFID_STD_102');
+        expect(
+          rfidRecognitionAttemptRepository.registerFailure,
+        ).toHaveBeenCalledTimes(1);
+        expect(gateMonitorGateway.broadcastExitAttempt).toHaveBeenCalledWith(
+          expect.objectContaining({
+            outcome: 'AI_LOW_CONFIDENCE',
+            attemptCount: 1,
+          }),
+        );
+        expect(repo.saveSession).not.toHaveBeenCalled();
+        expect(paymentService.deductFromWallet).not.toHaveBeenCalled();
+        expect(mqttService.publish).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ action: 'OPEN' }),
+        );
+      },
+    );
+  });
+
   it('biển số khớp entryPlate: gọi resolveCheckoutFee, lưu exitImage, publish mở barrier, báo MATCHED', async () => {
     const session = buildSession({ userId: 42, entryPlate: '51H-123.45' });
     repo.findActiveCardByUid.mockResolvedValue(card);
@@ -1525,6 +1624,7 @@ describe('VehicleCheckinService.handleExitRfidScanned', () => {
     await service.handleExitRfidScanned('RFID_STD_102');
 
     expect(session.exitImage).toBe('data:image/jpeg;base64,fake-exit');
+    expect(cameraCaptureService.capturePhoto).toHaveBeenCalledTimes(1);
     expect(session.status).toBe(CheckinStatus.CHECKED_OUT);
     expect(rfidRecognitionAttemptRepository.clear).toHaveBeenCalledWith(
       'RFID_STD_102',
