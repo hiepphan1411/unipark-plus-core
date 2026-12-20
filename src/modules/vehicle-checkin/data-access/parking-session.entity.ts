@@ -106,11 +106,23 @@ export class ParkingSession {
   durationMinutes?: number | null;
 
   // Phạt qua đêm đã cộng vào feeToBePaid (0/null = không qua đêm) - tách riêng để hiển thị
-  @Column({ name: 'overnight_penalty', type: 'int', nullable: true })
-  overnightPenalty?: number | null;
+  @Column({
+    name: 'overnight_penalty',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  overnightPenalty?: string | null;
 
-  @Column({ name: 'reputation_discount', type: 'int', nullable: true })
-  reputationDiscount?: number | null;
+  @Column({
+    name: 'reputation_discount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  reputationDiscount?: string | null;
 
   @Column({ name: 'entry_confirmed_at', type: 'timestamptz', nullable: true })
   entryConfirmedAt?: Date | null;

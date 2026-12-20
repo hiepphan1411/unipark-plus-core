@@ -39,8 +39,14 @@ export function toParkingSessionResponseDto(
     checkoutPaymentMethod: session.checkoutPaymentMethod ?? null,
     paymentTransactionId: session.paymentTransactionId ?? null,
     durationMinutes: getDurationMinutes(session),
-    overnightPenalty: session.overnightPenalty ?? null,
-    reputationDiscount: session.reputationDiscount ?? null,
+    overnightPenalty:
+      session.overnightPenalty != null
+        ? Number(session.overnightPenalty)
+        : null,
+    reputationDiscount:
+      session.reputationDiscount != null
+        ? Number(session.reputationDiscount)
+        : null,
   };
 }
 

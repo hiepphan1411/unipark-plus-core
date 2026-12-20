@@ -21,11 +21,11 @@ export class PricingRuleEntity {
 
   // Phí phẳng mỗi lượt (PricingService.calculateCharge) - không còn tính theo giờ
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
-  basePrice!: number;
+  basePrice!: string;
 
   // Phạt cộng thêm khi xe còn trong bãi lúc 0h (giờ vào và giờ ra khác ngày theo giờ VN)
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 15000 })
-  overnightPenalty!: number;
+  overnightPenalty!: string;
 
   // maxHours/overtimeFee/nightPrice/nightStart/EndHour: cách tính cũ, giữ cột để không mất dữ
   // liệu đã cấu hình nhưng calculateCharge không còn dùng
@@ -33,11 +33,11 @@ export class PricingRuleEntity {
   maxHours!: number;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
-  overtimeFee!: number;
+  overtimeFee!: string;
 
   // Giá ban đêm - dùng thay basePrice khi giờ checkout rơi vào khung [nightStartHour, nightEndHour).
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
-  nightPrice!: number;
+  nightPrice!: string;
 
   @Column({ type: 'int', default: 22 })
   nightStartHour!: number;

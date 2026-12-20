@@ -12,11 +12,11 @@ function buildRule(
   return Object.assign(new PricingRuleEntity(), {
     id: 1,
     vehicleType: 'motorcycle',
-    basePrice: 5000,
-    overnightPenalty: 15000,
+    basePrice: '5000.00',
+    overnightPenalty: '15000.00',
     maxHours: 4,
-    overtimeFee: 2000,
-    nightPrice: 7000,
+    overtimeFee: '2000.00',
+    nightPrice: '7000.00',
     nightStartHour: 22,
     nightEndHour: 6,
     createdAt: new Date(),
@@ -38,6 +38,18 @@ describe('PricingService', () => {
     expect(service).toBeDefined();
   });
 
+  it('updatePrimaryRule lưu tiền dạng chuỗi hai số lẻ, chỉ đổi trường được gửi', async () => {
+    const save = jest.fn((rule: PricingRuleEntity) => Promise.resolve(rule));
+    repo.find.mockResolvedValue([buildRule()]);
+    const saved = await new PricingService({
+      ...repo,
+      save,
+    } as never).updatePrimaryRule({ basePrice: 4000 });
+
+    expect(saved.basePrice).toBe('4000.00');
+    expect(saved.overnightPenalty).toBe('15000.00');
+  });
+
   describe('calculateCharge', () => {
     // Mốc giờ ghi kèm +07:00 để test không phụ thuộc múi giờ máy chạy
     const at = (iso: string) => new Date(`${iso}+07:00`);
@@ -45,7 +57,7 @@ describe('PricingService', () => {
     beforeEach(() => {
       repo.count.mockResolvedValue(1);
       repo.find.mockResolvedValue([
-        buildRule({ basePrice: 3000, overnightPenalty: 15000 }),
+        buildRule({ basePrice: '3000.00', overnightPenalty: '15000.00' }),
       ]);
     });
 
@@ -139,7 +151,7 @@ describe('PricingService', () => {
       await expect(
         uniqueService.createPricingRule({
           vehicleType: 'motorcycle',
-          basePrice: 3000,
+          basePrice: '3000.00',
         }),
       ).resolves.toMatchObject({ vehicleType: 'motorcycle' });
     });
