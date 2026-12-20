@@ -6,6 +6,7 @@ import {
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
+import type { PlateReading } from '../../../common/utils/plate-reading';
 import { VehicleCheckinErrorMessage } from '../util/vehicle-checkin.constants';
 
 export interface PlateDetectionInfo {
@@ -13,10 +14,7 @@ export interface PlateDetectionInfo {
   confidence: number;
 }
 
-export interface PlateRecognitionResult {
-  success: boolean;
-  plate_text: string | null;
-  confidence: number | null;
+export interface PlateRecognitionResult extends PlateReading {
   detection: PlateDetectionInfo | null;
   processing_time_ms: number;
   message: string | null;

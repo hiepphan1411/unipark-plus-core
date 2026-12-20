@@ -18,6 +18,7 @@ import type {
 } from '../dto/walk-in.dto';
 import { FlowRun } from '../util/flow-run';
 import { normalizePlate } from '../util/plate-normalizer.util';
+import { usablePlate } from '../../../common/utils/plate-reading';
 import {
   CameraType,
   CheckinStatus,
@@ -589,11 +590,7 @@ export class WalkInFlowService {
           originalname: filename,
         });
         const confidence = result.confidence ?? 0;
-        if (
-          result.success &&
-          result.plate_text &&
-          confidence >= minConfidence
-        ) {
+        if (usablePlate(result, minConfidence)) {
           run.flow.trace(
             'AI',
             `Đọc được ${result.plate_text} · tin cậy ${(confidence * 100).toFixed(0)}%`,

@@ -31,6 +31,7 @@ import {
   GateAuditErrorMessage,
 } from '../util/gate-audit.constants';
 import { ConfigService } from '@nestjs/config';
+import { usablePlate } from '../../../common/utils/plate-reading';
 import { MqttService } from '../../../mqtt/mqtt.service';
 import {
   AiRecognitionService,
@@ -116,7 +117,7 @@ import {
   VehicleCheckinErrorMessage,
 } from '../util/vehicle-checkin.constants';
 
-const MIN_PLATE_CONFIDENCE = 0;
+const MIN_PLATE_CONFIDENCE = 0.8;
 // Mã lỗi Postgres khi vi phạm unique index
 const UNIQUE_VIOLATION = '23505';
 /** Lượt nhập tay chỉ chờ camera chừng này rồi đi tiếp không ảnh (xem captureGateImage). */
@@ -291,12 +292,7 @@ export class VehicleCheckinService {
         `[PLATE REGISTER] lan ${attempt}/${maxAttempts}: plate_text=${result.plate_text ?? 'null'} confidence=${result.confidence ?? 'null'}`,
       );
 
-      if (
-        result.success &&
-        result.plate_text &&
-        result.confidence != null &&
-        result.confidence >= minConfidence
-      ) {
+      if (usablePlate(result, minConfidence)) {
         return {
           // Trước mắt comment phần format lại ở core, dùng trực tiếp dữ liệu từ ai-service:
           // plate: normalizePlate(result.plate_text),
@@ -374,12 +370,7 @@ export class VehicleCheckinService {
     }
 
     const result = await this.aiRecognitionService.recognizePlate(image);
-    if (
-      !result.success ||
-      !result.plate_text ||
-      result.confidence == null ||
-      result.confidence < this.getMinPlateConfidence()
-    ) {
+    if (!this.isAcceptedPlate(result)) {
       throw new UnprocessableEntityException(
         VehicleCheckinErrorMessage.PLATE_CONFIDENCE_TOO_LOW,
       );
@@ -1919,10 +1910,7 @@ export class VehicleCheckinService {
       originalname: `${direction}-resend.jpg`,
     });
     if (
-      !result.success ||
-      !result.plate_text ||
-      result.confidence == null ||
-      result.confidence < this.getMinPlateConfidence() ||
+      !this.isAcceptedPlate(result) ||
       !samePlate(expectedPlate, result.plate_text)
     ) {
       run.trace(
@@ -2309,12 +2297,7 @@ export class VehicleCheckinService {
     plate_text: string;
     confidence: number;
   } {
-    return (
-      !!result?.success &&
-      !!result.plate_text &&
-      result.confidence != null &&
-      result.confidence >= this.getMinPlateConfidence()
-    );
+    return usablePlate(result, this.getMinPlateConfidence());
   }
 
   private broadcastEntryEmergencyScanFailed(entryImage: string | null): void {
@@ -2354,12 +2337,7 @@ export class VehicleCheckinService {
     const result = await this.aiRecognitionService.recognizePlate(image);
     const minConfidence = this.getMinPlateConfidence();
 
-    if (
-      !result.success ||
-      !result.plate_text ||
-      result.confidence == null ||
-      result.confidence < minConfidence
-    ) {
+    if (!usablePlate(result, minConfidence)) {
       const capturedImage =
         result.annotated_image ?? this.bufferToDataUri(image.buffer);
       const attemptCount =
@@ -2807,12 +2785,7 @@ export class VehicleCheckinService {
 
     const cardOwner = await this.getCardOwnerInfo(card.userId);
 
-    if (
-      !result.success ||
-      !result.plate_text ||
-      result.confidence == null ||
-      result.confidence < minConfidence
-    ) {
+    if (!usablePlate(result, minConfidence)) {
       const capturedImage =
         result.annotated_image ?? this.bufferToDataUri(image.buffer);
       const attemptCount =

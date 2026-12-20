@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
+import type { PlateReading } from '../../../common/utils/plate-reading';
 import { toReachableCameraUrl } from '../../vehicle-checkin/util/camera-url.util';
 import { ParkingMonitorErrorMessage } from '../util/parking-monitor.constants';
 
@@ -98,10 +99,7 @@ export interface AiDrift {
   suggested_quad: [number, number][] | null;
 }
 
-export interface AiPlate {
-  success: boolean;
-  plate_text: string | null;
-  confidence: number | null;
+export interface AiPlate extends PlateReading {
   annotated_image: string | null;
 }
 

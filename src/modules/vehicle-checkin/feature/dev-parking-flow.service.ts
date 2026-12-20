@@ -15,6 +15,7 @@ import type { ParkingFlowStep } from '../util/flow-trace';
 import { FlowRun } from '../util/flow-run';
 import { toParkingSessionResponseDto } from '../util/vehicle-checkin.mapper';
 import { samePlate } from '../util/plate-normalizer.util';
+import { usablePlate } from '../../../common/utils/plate-reading';
 import { AiRecognitionService } from './ai-recognition.service';
 import { DevParkingFlowGateway } from './dev-parking-flow.gateway';
 import { VehicleCheckinService } from './vehicle-checkin.service';
@@ -283,7 +284,7 @@ export class DevParkingFlowService {
     const tookMs = Date.now() - startedAt;
     const minConfidence = this.vehicleCheckinService.getMinPlateConfidence();
 
-    if (!result.success || !result.plate_text) {
+    if (!usablePlate(result, 0)) {
       // Giữ nguyên lý do AI trả về - "không phát hiện được" và "không đọc được ký tự" cần xử lý khác nhau
       const reason = result.message ?? 'AI không trả lý do';
       run.log('warn', aiFailureHint(result.detection !== null), 'AI', {

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { usablePlate } from '../../../common/utils/plate-reading';
 import { ParkingViolationRepository } from '../data-access/parking-violation.repository';
 import type { MonitorZone } from '../data-access/monitor-zone.entity';
 import {
@@ -69,11 +70,15 @@ export class OwnerIdentifierService {
       }
       try {
         const result = await this.ai.recognizePlate(image, track.bboxNorm);
-        readings.push({
-          text: result.plate_text,
-          confidence: result.confidence ?? 0,
-        });
-        if (result.success && !plateImage) plateImage = result.annotated_image;
+        if (usablePlate(result, 0)) {
+          readings.push({
+            text: result.plate_text,
+            confidence: result.confidence,
+          });
+          plateImage ??= result.annotated_image;
+        } else {
+          readings.push({ text: null, confidence: 0 });
+        }
       } catch (error) {
         this.logger.warn(`Đọc biển số thất bại: ${(error as Error).message}`);
       }
