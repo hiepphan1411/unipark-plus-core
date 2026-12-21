@@ -15,7 +15,6 @@ import { ReputationModule } from './modules/reputation/reputation.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ConfigModule as AppConfigModule } from './modules/config/config.module';
-import { SecurityModule } from './modules/security/security.module';
 import { SystemModule } from './modules/system/system.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { RfidCardModule } from './modules/rfid-card/rfid-card.module';
@@ -42,7 +41,6 @@ import { ParkingMonitorModule } from './modules/parking-monitor/parking-monitor.
     NotificationModule,
     DashboardModule,
     AppConfigModule,
-    SecurityModule,
     SystemModule,
     AdminModule,
     RfidCardModule,
