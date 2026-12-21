@@ -21,6 +21,8 @@ export interface ParkingCharge {
   overnightPenalty: number;
   isOvernight: boolean;
   total: number;
+  /** Dòng giá đã dùng để tính, null khi bảng giá trống (đang dùng giá mặc định). */
+  pricingRuleId?: number | null;
 }
 
 /** Xe còn trong bãi lúc 0h = giờ vào và giờ ra rơi vào 2 ngày khác nhau (giờ VN). */
@@ -137,10 +139,17 @@ export class PricingService {
     entryTime: Date,
     exitTime: Date,
   ): Promise<ParkingCharge> {
-    const rules = await this.getPricingRules();
-    const rule = rules[0];
+    // Dùng đúng dòng mà màn cấu hình sửa (updatePrimaryRule), bảng trống thì lấy giá mặc định
+    const stored = await this.getPrimaryRule();
+    const rule = stored ?? (await this.getPricingRules())[0];
     if (!rule) {
-      return { baseFee: 0, overnightPenalty: 0, isOvernight: false, total: 0 };
+      return {
+        baseFee: 0,
+        overnightPenalty: 0,
+        isOvernight: false,
+        total: 0,
+        pricingRuleId: null,
+      };
     }
 
     const baseFee = Number(rule.basePrice);
@@ -153,6 +162,7 @@ export class PricingService {
       overnightPenalty,
       isOvernight,
       total: baseFee + overnightPenalty,
+      pricingRuleId: stored?.id ?? null,
     };
   }
 

@@ -1265,6 +1265,7 @@ export class VehicleCheckinService {
       session.reputationDiscount = result.reputationDiscount
         ? result.reputationDiscount.toFixed(2)
         : null;
+      session.pricingRuleId = result.charge.pricingRuleId ?? null;
       session.checkoutPaymentMethod = result.paymentMethod;
       session.paymentTransactionId = result.transactionId ?? null;
       session.durationMinutes = this.calculateDurationMinutes(
