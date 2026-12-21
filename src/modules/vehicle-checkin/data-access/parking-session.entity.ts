@@ -14,6 +14,10 @@ import {
 import { Vehicle } from './vehicle.entity';
 import { ServicePackage } from '../../payment/data-access/service-package.entity';
 import { PARKING_SESSION_SERVICE_PACKAGE_FK } from '../../payment/util/service-package-reference.util';
+import { PricingRuleEntity } from '../../config/data-access/pricing-rule.entity';
+
+export const PARKING_SESSION_PRICING_RULE_FK =
+  'FK_parking_sessions_pricing_rule';
 
 // 1 thẻ chỉ được 1 phiên chưa kết thúc - khoá ở DB để 2 lượt quẹt gần như cùng lúc (2 request
 // song song cùng qua bước kiểm tra trong code) cũng không tạo được phiên thứ 2. Tạo bằng migration
@@ -124,6 +128,11 @@ export class ParkingSession {
   })
   reputationDiscount?: string | null;
 
+  // Dòng bảng giá đã dùng để tính phí lúc ra. Số tiền vẫn chép vào các cột phí ở trên nên giá đổi
+  // về sau không làm sai lượt cũ; null với lượt chưa ra hoặc lượt ra trước khi có cột này.
+  @Column({ name: 'pricing_rule_id', type: 'int', nullable: true })
+  pricingRuleId?: number | null;
+
   @Column({ name: 'entry_confirmed_at', type: 'timestamptz', nullable: true })
   entryConfirmedAt?: Date | null;
 
@@ -161,4 +170,14 @@ export class ParkingSession {
     foreignKeyConstraintName: PARKING_SESSION_SERVICE_PACKAGE_FK,
   })
   servicePackage?: ServicePackage;
+
+  @ManyToOne(() => PricingRuleEntity, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({
+    name: 'pricing_rule_id',
+    foreignKeyConstraintName: PARKING_SESSION_PRICING_RULE_FK,
+  })
+  pricingRule?: PricingRuleEntity | null;
 }

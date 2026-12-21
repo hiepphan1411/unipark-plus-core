@@ -72,6 +72,7 @@ describe('PricingService', () => {
         overnightPenalty: 0,
         isOvernight: false,
         total: 3000,
+        pricingRuleId: 1,
       });
     });
 
@@ -86,7 +87,19 @@ describe('PricingService', () => {
         overnightPenalty: 15000,
         isOvernight: true,
         total: 18000,
+        pricingRuleId: 1,
       });
+    });
+
+    it('bảng giá trống: dùng giá mặc định, không gắn dòng giá nào', async () => {
+      repo.count.mockResolvedValue(0);
+      repo.find.mockResolvedValue([]);
+      const charge = await service.calculateCharge(
+        at('2026-09-20T07:00:00'),
+        at('2026-09-20T09:00:00'),
+      );
+      expect(charge.baseFee).toBe(3000);
+      expect(charge.pricingRuleId).toBeNull();
     });
 
     it('tính ngày theo giờ Việt Nam, không theo UTC', async () => {
