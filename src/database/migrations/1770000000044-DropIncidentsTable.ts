@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Bảng incidents không còn nơi nào ghi vào (sự cố ở cổng đã ghi bằng gate_audit_logs,
-// rfid_recognition_attempts và lost_vehicle_reports) nên bỏ cùng module security
+// Bảng incidents không còn nơi nào ghi vào (can thiệp ở cổng ghi vào gate_audit_logs, báo mất xe
+// ghi vào lost_vehicle_reports, lần đọc biển lỗi đếm trong Redis) nên bỏ cùng module security
 export class DropIncidentsTable1770000000044 implements MigrationInterface {
   name = 'DropIncidentsTable1770000000044';
 
