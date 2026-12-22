@@ -39,8 +39,8 @@ export class BusinessConfigController {
   @ApiOperation({
     summary: 'Cập nhật cấu hình nghiệp vụ',
     description:
-      'Chỉ gửi các key cần đổi. Kiểm tra khoảng giá trị và ràng buộc giữa các ngưỡng trước khi ghi, ' +
-      'áp dụng ngay cho lượt gửi xe và giao dịch mới, ghi nhật ký hệ thống.',
+      'Chỉ gửi các key cần đổi. Kiểm tra khoảng giá trị và ràng buộc giữa các ngưỡng trước khi ghi. ' +
+      'Giá gửi xe được lên lịch qua API biểu giá.',
   })
   @ApiOkResponse({ type: [BusinessConfigItemDto] })
   @ApiBadRequestResponse({

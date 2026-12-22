@@ -40,7 +40,7 @@ export class BusinessConfigService {
     const [settings, values, rule] = await Promise.all([
       this.settings.list(),
       this.parameters.readValues(),
-      this.pricing.getPrimaryRule(),
+      this.pricing.getActivePricingRule(),
     ]);
     const settingValues = new Map(settings.map((s) => [s.key, s.value]));
 
@@ -49,10 +49,9 @@ export class BusinessConfigService {
       let value = limits.defaultValue;
       if (definition.source === 'setting') {
         value = settingValues.get(definition.key) ?? value;
-      } else if (definition.source === 'pricing' && rule) {
-        value = Number(
-          rule[PRICING_FIELDS[definition.key as keyof typeof PRICING_FIELDS]],
-        );
+      } else if (definition.source === 'pricing') {
+        value =
+          rule[PRICING_FIELDS[definition.key as keyof typeof PRICING_FIELDS]];
       } else if (definition.source === 'parameter') {
         const raw = values.get(definition.key);
         if (raw !== undefined) {
@@ -83,6 +82,11 @@ export class BusinessConfigService {
       const definition = BUSINESS_CONFIG.find((d) => d.key === key);
       if (!definition) {
         throw new BadRequestException(`Không có mục cấu hình ${key}`);
+      }
+      if (definition.source === 'pricing') {
+        throw new BadRequestException(
+          'Hãy cập nhật giá gửi xe tại màn Biểu giá gửi xe.',
+        );
       }
       const { min, max } = this.limitsOf(definition);
       if (
@@ -127,20 +131,6 @@ export class BusinessConfigService {
           ]),
         ),
         actorId,
-      );
-    }
-
-    const pricingChanges = changes.filter(
-      ({ definition }) => definition.source === 'pricing',
-    );
-    if (pricingChanges.length > 0) {
-      await this.pricing.updatePrimaryRule(
-        Object.fromEntries(
-          pricingChanges.map(({ definition, value }) => [
-            PRICING_FIELDS[definition.key as keyof typeof PRICING_FIELDS],
-            value,
-          ]),
-        ),
       );
     }
 
