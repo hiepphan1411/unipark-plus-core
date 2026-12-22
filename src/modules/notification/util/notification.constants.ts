@@ -32,6 +32,8 @@ export enum NotificationType {
   LOST_VEHICLE_REPORT_UPDATED = 'LOST_VEHICLE_REPORT_UPDATED',
   /** Máy chủ: một thành phần ngừng, chậm hoặc hoạt động lại - chỉ gửi admin */
   SYSTEM_HEALTH_ALERT = 'SYSTEM_HEALTH_ALERT',
+  /** Lên lịch hoặc huỷ lịch đổi phí gửi xe - mở màn Ví, nơi có bảng phí */
+  PRICING_CHANGED = 'PRICING_CHANGED',
   SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
 }
 
