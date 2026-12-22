@@ -39,8 +39,8 @@ export class BusinessConfigItemDto {
 
 export class UpdateBusinessConfigDto {
   @ApiProperty({
-    example: { 'pricing.basePrice': 4000, REPUTATION_PENALTY_MINOR: -5 },
-    description: 'Chỉ gửi các key cần đổi. Boolean gửi 1/0.',
+    example: { 'parking.totalSlots': 100, REPUTATION_PENALTY_MINOR: -5 },
+    description: 'Chỉ gửi các key cần đổi ngoài biểu giá. Boolean gửi 1/0.',
   })
   @IsObject()
   values!: Record<string, number>;

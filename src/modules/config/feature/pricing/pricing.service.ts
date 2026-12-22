@@ -1,15 +1,22 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
-  NotFoundException,
+  OnModuleInit,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { isUniqueViolation } from '../../../../common/utils/db-error.util';
 import {
-  PRICING_VEHICLE_TYPE_UNIQUE_INDEX,
+  PRICING_EFFECTIVE_FROM_INDEX,
   PricingRuleEntity,
 } from '../../data-access/pricing-rule.entity';
+import {
+  CreatePricingRuleDto,
+  PricingRuleResponseDto,
+  PricingRuleStatus,
+} from './pricing-rule.dto';
 
 // Mốc "qua đêm" tính theo lịch Việt Nam - server có thể chạy UTC
 const PARKING_TIME_ZONE = 'Asia/Ho_Chi_Minh';
@@ -21,7 +28,7 @@ export interface ParkingCharge {
   overnightPenalty: number;
   isOvernight: boolean;
   total: number;
-  /** Dòng giá đã dùng để tính, null khi bảng giá trống (đang dùng giá mặc định). */
+  /** Biểu giá được lưu cùng phiên khi checkout. */
   pricingRuleId?: number | null;
 }
 
@@ -33,125 +40,126 @@ export function isOvernightStay(entryTime: Date, exitTime: Date): boolean {
 }
 
 @Injectable()
-export class PricingService {
+export class PricingService implements OnModuleInit {
   constructor(
     @InjectRepository(PricingRuleEntity)
     private readonly pricingRuleRepo: Repository<PricingRuleEntity>,
   ) {}
 
-  async getPricingRules(): Promise<PricingRuleEntity[]> {
-    // Nếu bảng rỗng, trả về demo data (để demo Frontend không bị gãy)
-    const count = await this.pricingRuleRepo.count();
-    if (count === 0) {
-      return [
-        {
-          id: 1,
-          vehicleType: 'motorcycle',
-          basePrice: '3000.00',
-          overnightPenalty: '15000.00',
-          maxHours: 4,
-          overtimeFee: '2000.00',
-          nightPrice: '7000.00',
-          nightStartHour: 22,
-          nightEndHour: 6,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-        {
-          id: 2,
-          vehicleType: 'car',
-          basePrice: '20000.00',
-          overnightPenalty: '15000.00',
-          maxHours: 4,
-          overtimeFee: '10000.00',
-          nightPrice: '25000.00',
-          nightStartHour: 22,
-          nightEndHour: 6,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-      ];
+  async onModuleInit(): Promise<void> {
+    // Dev dùng synchronize thay cho migration 46. Giữ dòng giá cũ có id nhỏ nhất.
+    const repo = this.pricingRuleRepo;
+    if (!repo.manager.connection.options.synchronize) return;
+    const now = new Date();
+    if (await repo.existsBy({ effectiveFrom: LessThanOrEqual(now) })) return;
+    const baseline = await repo.findOne({
+      where: { effectiveFrom: IsNull() },
+      order: { id: 'ASC' },
+    });
+    if (baseline) {
+      await repo.update(
+        { id: baseline.id, effectiveFrom: IsNull() },
+        { effectiveFrom: now },
+      );
+    } else {
+      await repo.insert({
+        name: 'Biểu giá mặc định',
+        vehicleType: 'motorcycle',
+        basePrice: '3000.00',
+        overnightPenalty: '15000.00',
+        effectiveFrom: now,
+      });
     }
-    return this.pricingRuleRepo.find();
+  }
+
+  async getPricingRules(): Promise<PricingRuleResponseDto[]> {
+    const now = new Date();
+    const rules = await this.pricingRuleRepo.find({
+      order: { effectiveFrom: { direction: 'DESC', nulls: 'LAST' }, id: 'ASC' },
+    });
+    const active = rules.find(
+      (rule) => rule.effectiveFrom && rule.effectiveFrom <= now,
+    );
+
+    return rules.map((rule) => {
+      if (rule.id === active?.id) {
+        return this.toResponse(rule, PricingRuleStatus.ACTIVE);
+      }
+      const status =
+        rule.effectiveFrom && rule.effectiveFrom > now
+          ? PricingRuleStatus.SCHEDULED
+          : PricingRuleStatus.SUPERSEDED;
+      return this.toResponse(rule, status);
+    });
   }
 
   async createPricingRule(
-    data: Partial<PricingRuleEntity>,
-  ): Promise<PricingRuleEntity> {
-    return this.saveRule(this.pricingRuleRepo.create(data));
-  }
-
-  async updatePricingRule(
-    id: number,
-    data: Partial<PricingRuleEntity>,
-  ): Promise<PricingRuleEntity> {
-    const rule = await this.pricingRuleRepo.findOne({ where: { id } });
-    if (!rule) {
-      throw new NotFoundException('Pricing rule not found');
+    data: CreatePricingRuleDto,
+  ): Promise<PricingRuleResponseDto> {
+    const effectiveFrom = new Date(data.effectiveFrom);
+    if (
+      !Number.isFinite(effectiveFrom.getTime()) ||
+      effectiveFrom.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException(
+        'Ngày/giờ áp dụng phải sau thời điểm hiện tại.',
+      );
     }
-    Object.assign(rule, data);
-    return this.saveRule(rule);
-  }
 
-  private async saveRule(rule: PricingRuleEntity): Promise<PricingRuleEntity> {
+    const rule = this.pricingRuleRepo.create({
+      name: data.name,
+      basePrice: data.basePrice.toFixed(2),
+      overnightPenalty: data.overnightPenalty.toFixed(2),
+      vehicleType: 'motorcycle',
+      effectiveFrom,
+    });
     try {
-      return await this.pricingRuleRepo.save(rule);
+      const saved = await this.pricingRuleRepo.save(rule);
+      return this.toResponse(saved, PricingRuleStatus.SCHEDULED);
     } catch (error) {
-      if (isUniqueViolation(error, PRICING_VEHICLE_TYPE_UNIQUE_INDEX)) {
-        throw new ConflictException(
-          'Loại xe này đã có dòng giá, hãy sửa dòng hiện có',
-        );
+      if (isUniqueViolation(error, PRICING_EFFECTIVE_FROM_INDEX)) {
+        throw new ConflictException('Đã có biểu giá tại ngày/giờ áp dụng này.');
       }
       throw error;
     }
   }
 
-  async getPrimaryRule(): Promise<PricingRuleEntity | null> {
-    const [rule] = await this.pricingRuleRepo.find({
-      order: { id: 'ASC' },
-      take: 1,
+  async getActivePricingRule(): Promise<PricingRuleResponseDto> {
+    const rule = await this.getActiveRule();
+    return this.toResponse(rule, PricingRuleStatus.ACTIVE);
+  }
+
+  private async getActiveRule(): Promise<PricingRuleEntity> {
+    const rule = await this.pricingRuleRepo.findOne({
+      where: { effectiveFrom: LessThanOrEqual(new Date()) },
+      order: { effectiveFrom: 'DESC' },
     });
-    return rule ?? null;
+    if (!rule) {
+      throw new ServiceUnavailableException('Chưa có biểu giá đang áp dụng.');
+    }
+    return rule;
   }
 
-  async updatePrimaryRule(data: {
-    basePrice?: number;
-    overnightPenalty?: number;
-  }): Promise<PricingRuleEntity> {
-    const rule =
-      (await this.getPrimaryRule()) ??
-      this.pricingRuleRepo.create({ vehicleType: 'motorcycle' });
-    if (data.basePrice !== undefined) {
-      rule.basePrice = data.basePrice.toFixed(2);
-    }
-    if (data.overnightPenalty !== undefined) {
-      rule.overnightPenalty = data.overnightPenalty.toFixed(2);
-    }
-    return this.pricingRuleRepo.save(rule);
+  private toResponse(
+    rule: PricingRuleEntity,
+    status: PricingRuleStatus,
+  ): PricingRuleResponseDto {
+    return {
+      id: rule.id,
+      name: rule.name,
+      basePrice: Number(rule.basePrice),
+      overnightPenalty: Number(rule.overnightPenalty),
+      effectiveFrom: rule.effectiveFrom,
+      status,
+    };
   }
 
-  /**
-   * Phí 1 lượt = phí phẳng basePrice; xe còn trong bãi lúc 0h thì cộng thêm overnightPenalty.
-   * Luôn lấy DÒNG ĐẦU TIÊN của bảng giá (AI chưa phân loại được loại xe thật - giới hạn tạm
-   * thời, không cố match vehicleType).
-   */
+  /** Dùng biểu giá tại giờ server. Giờ vào và giờ ra dùng để tính phạt qua đêm. */
   async calculateCharge(
     entryTime: Date,
     exitTime: Date,
   ): Promise<ParkingCharge> {
-    // Dùng đúng dòng mà màn cấu hình sửa (updatePrimaryRule), bảng trống thì lấy giá mặc định
-    const stored = await this.getPrimaryRule();
-    const rule = stored ?? (await this.getPricingRules())[0];
-    if (!rule) {
-      return {
-        baseFee: 0,
-        overnightPenalty: 0,
-        isOvernight: false,
-        total: 0,
-        pricingRuleId: null,
-      };
-    }
-
+    const rule = await this.getActiveRule();
     const baseFee = Number(rule.basePrice);
     const isOvernight = isOvernightStay(entryTime, exitTime);
     const overnightPenalty = isOvernight
@@ -162,7 +170,7 @@ export class PricingService {
       overnightPenalty,
       isOvernight,
       total: baseFee + overnightPenalty,
-      pricingRuleId: stored?.id ?? null,
+      pricingRuleId: rule.id,
     };
   }
 
