@@ -56,6 +56,16 @@ export class CreateCameraDto {
   streamUrl?: string;
 
   @ApiPropertyOptional({
+    example: 'esp32-E4A8F0',
+    description:
+      'Tên thiết bị khi bắt Mobile Hotspot của laptop, dùng để quét lại IP. Gửi chuỗi rỗng để xóa',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(63)
+  deviceName?: string;
+
+  @ApiPropertyOptional({
     example: 15,
     description: 'Ngưỡng góc lệch (độ) để coi là đậu lệch',
   })
@@ -92,6 +102,7 @@ export class AdminCameraDto {
   @ApiProperty({ type: String, nullable: true }) gateId!: string | null;
   @ApiProperty({ type: String, nullable: true }) ipCamera!: string | null;
   @ApiProperty({ type: String, nullable: true }) streamUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true }) deviceName!: string | null;
   @ApiProperty({ type: Number, nullable: true }) angleThreshold!: number | null;
   @ApiProperty({ description: 'Đa giác ROI chuẩn hóa 0-1, [] = chưa vẽ' })
   roi!: [number, number][];
@@ -99,4 +110,40 @@ export class AdminCameraDto {
   violationCount!: number;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
+}
+
+export enum CameraScanStatus {
+  UPDATED = 'UPDATED',
+  UNCHANGED = 'UNCHANGED',
+  NOT_FOUND = 'NOT_FOUND',
+}
+
+export class ScannedDeviceDto {
+  @ApiProperty({ example: 'esp32-E4A8F0' }) name!: string;
+  @ApiProperty({ example: '192.168.137.174' }) ip!: string;
+}
+
+export class CameraScanItemDto {
+  @ApiProperty() cameraId!: string;
+  @ApiProperty() cameraCode!: string;
+  @ApiProperty() deviceName!: string;
+  @ApiProperty({
+    enum: CameraScanStatus,
+    description: 'NOT_FOUND = thiết bị chưa bắt hotspot, giữ nguyên IP cũ',
+  })
+  status!: CameraScanStatus;
+  @ApiProperty({ type: String, nullable: true }) ip!: string | null;
+}
+
+export class CameraScanResultDto {
+  @ApiProperty({
+    type: [CameraScanItemDto],
+    description: 'Chỉ gồm camera đã khai tên thiết bị',
+  })
+  cameras!: CameraScanItemDto[];
+  @ApiProperty({
+    type: [ScannedDeviceDto],
+    description: 'Mọi board ESP đang bắt hotspot, kể cả chưa gán camera',
+  })
+  devices!: ScannedDeviceDto[];
 }
