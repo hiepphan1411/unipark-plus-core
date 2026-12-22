@@ -33,3 +33,26 @@ export function toReachableCameraUrl(
     : parsed.hostname;
   return `${proxyBase.replace(/\/+$/, '')}/${hostPort}${parsed.pathname}${parsed.search}`;
 }
+
+/**
+ * Thay IP trong URL camera, giữ port + path + query đã cấu hình. Chưa có URL (hoặc URL không trỏ
+ * tới IP LAN) thì dùng `fallbackPath`, vd `/capture` hay `:81/stream`.
+ */
+export function withCameraIp(
+  rawUrl: string | null | undefined,
+  ip: string,
+  fallbackPath: string,
+): string {
+  const fallback = `http://${ip}${fallbackPath}`;
+  if (!rawUrl) return fallback;
+  try {
+    const parsed = new URL(
+      /^https?:\/\//i.test(rawUrl) ? rawUrl : `http://${rawUrl}`,
+    );
+    if (!isPrivateIpv4(parsed.hostname)) return fallback;
+    parsed.hostname = ip;
+    return parsed.toString();
+  } catch {
+    return fallback;
+  }
+}

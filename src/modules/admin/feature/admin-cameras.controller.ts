@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -22,6 +23,7 @@ import {
 import { AdminCamerasService } from './admin-cameras.service';
 import {
   AdminCameraDto,
+  CameraScanResultDto,
   CreateCameraDto,
   UpdateCameraDto,
 } from '../dto/admin-cameras.dto';
@@ -60,6 +62,22 @@ export class AdminCamerasController {
     @CurrentUser() actor: RequestUser,
   ): Promise<AdminCameraDto> {
     return this.camerasService.create(dto, actor);
+  }
+
+  @Post('scan')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Quét lại IP camera theo tên thiết bị',
+    description:
+      'Hỏi camera gateway trên laptop các ESP32 đang bắt Mobile Hotspot, khớp theo deviceName rồi ' +
+      'cập nhật URL chụp và URL stream. Camera không tìm thấy giữ nguyên URL cũ. Ghi nhật ký.',
+  })
+  @ApiOkResponse({ type: CameraScanResultDto })
+  @ApiServiceUnavailableResponse({
+    description: 'Gateway không phản hồi hoặc Mobile Hotspot đang tắt.',
+  })
+  scan(@CurrentUser() actor: RequestUser): Promise<CameraScanResultDto> {
+    return this.camerasService.scan(actor);
   }
 
   @Patch(':id')
