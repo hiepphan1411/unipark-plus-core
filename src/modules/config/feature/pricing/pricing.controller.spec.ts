@@ -5,9 +5,12 @@ import { UserRole } from '../../../auth/util/auth.constants';
 import { PricingController } from './pricing.controller';
 import { CreatePricingRuleDto } from './pricing-rule.dto';
 import { PricingService } from './pricing.service';
+import { SystemService } from '../../../system/feature/system/system.service';
 
 describe('PricingController', () => {
   let controller: PricingController;
+  const createPricingRule = jest.fn();
+  const record = jest.fn();
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -18,9 +21,10 @@ describe('PricingController', () => {
           useValue: {
             getPricingRules: jest.fn(),
             getActivePricingRule: jest.fn(),
-            createPricingRule: jest.fn(),
+            createPricingRule,
           },
         },
+        { provide: SystemService, useValue: { record } },
       ],
     }).compile();
 
@@ -29,6 +33,32 @@ describe('PricingController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('ghi nhật ký ai lên lịch giá, mức giá và mốc áp dụng', async () => {
+    createPricingRule.mockResolvedValue({
+      id: 9,
+      name: 'QĐ 12',
+      basePrice: 5000,
+      overnightPenalty: 15000,
+    });
+    await controller.createPricingRule(
+      {
+        name: 'QĐ 12',
+        basePrice: 5000,
+        overnightPenalty: 15000,
+        effectiveFrom: '2027-01-01T08:00:00+07:00',
+      },
+      { userId: 3, role: UserRole.ADMIN } as never,
+    );
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 3,
+        message: expect.stringMatching(
+          /#9 "QĐ 12".*5000đ.*08:00.*2027/,
+        ) as string,
+      }),
+    );
   });
 
   it('chỉ admin được lên lịch và endpoint cũ trả 405', () => {

@@ -5,8 +5,8 @@ interface ExistingPricingRule {
   effectiveFrom: Date | null;
 }
 
-export class AddPricingRuleSchedule1770000000046 implements MigrationInterface {
-  name = 'AddPricingRuleSchedule1770000000046';
+export class AddPricingRuleSchedule1770000000047 implements MigrationInterface {
+  name = 'AddPricingRuleSchedule1770000000047';
 
   async up(runner: QueryRunner): Promise<void> {
     // Các migration trước đây chỉ thêm cột nếu bảng đã được TypeORM tạo.

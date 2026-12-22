@@ -47,7 +47,7 @@ export class PricingService implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    // Dev dùng synchronize thay cho migration 46. Giữ dòng giá cũ có id nhỏ nhất.
+    // Dev dùng synchronize thay cho migration 47. Giữ dòng giá cũ có id nhỏ nhất.
     const repo = this.pricingRuleRepo;
     if (!repo.manager.connection.options.synchronize) return;
     const now = new Date();
@@ -125,15 +125,28 @@ export class PricingService implements OnModuleInit {
   }
 
   async getActivePricingRule(): Promise<PricingRuleResponseDto> {
-    const rule = await this.getActiveRule();
+    const rule = await this.findRuleAt(new Date());
+    if (!rule) {
+      throw new ServiceUnavailableException('Chưa có biểu giá đang áp dụng.');
+    }
     return this.toResponse(rule, PricingRuleStatus.ACTIVE);
   }
 
-  private async getActiveRule(): Promise<PricingRuleEntity> {
-    const rule = await this.pricingRuleRepo.findOne({
-      where: { effectiveFrom: LessThanOrEqual(new Date()) },
+  private findRuleAt(moment: Date): Promise<PricingRuleEntity | null> {
+    return this.pricingRuleRepo.findOne({
+      where: { effectiveFrom: LessThanOrEqual(moment) },
       order: { effectiveFrom: 'DESC' },
     });
+  }
+
+  // Xe vào trước khi có lịch giá thì tính theo biểu giá sớm nhất
+  private async getRuleForEntry(entryTime: Date): Promise<PricingRuleEntity> {
+    const rule =
+      (await this.findRuleAt(entryTime)) ??
+      (await this.pricingRuleRepo.findOne({
+        where: { effectiveFrom: LessThanOrEqual(new Date()) },
+        order: { effectiveFrom: 'ASC' },
+      }));
     if (!rule) {
       throw new ServiceUnavailableException('Chưa có biểu giá đang áp dụng.');
     }
@@ -154,12 +167,15 @@ export class PricingService implements OnModuleInit {
     };
   }
 
-  /** Dùng biểu giá tại giờ server. Giờ vào và giờ ra dùng để tính phạt qua đêm. */
+  /**
+   * Tính theo biểu giá có hiệu lực lúc xe vào: đó là mức khách được niêm yết khi gửi, giá mới có
+   * hiệu lực trong lúc xe còn trong bãi không áp ngược cho lượt đang gửi.
+   */
   async calculateCharge(
     entryTime: Date,
     exitTime: Date,
   ): Promise<ParkingCharge> {
-    const rule = await this.getActiveRule();
+    const rule = await this.getRuleForEntry(entryTime);
     const baseFee = Number(rule.basePrice);
     const isOvernight = isOvernightStay(entryTime, exitTime);
     const overnightPenalty = isOvernight

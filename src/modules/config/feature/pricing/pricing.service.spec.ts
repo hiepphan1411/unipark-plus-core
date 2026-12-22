@@ -1,4 +1,4 @@
-import { IsNull, LessThanOrEqual, QueryFailedError } from 'typeorm';
+import { IsNull, QueryFailedError } from 'typeorm';
 import { PricingRuleStatus } from './pricing-rule.dto';
 import { PricingService } from './pricing.service';
 import {
@@ -50,7 +50,7 @@ describe('PricingService', () => {
       findOne: jest.fn(),
       find: jest.fn(),
       create: jest.fn(buildRule),
-      save: jest.fn(async (rule: PricingRuleEntity) => rule),
+      save: jest.fn((rule: PricingRuleEntity) => Promise.resolve(rule)),
     };
     service = new PricingService(repo as never);
   });
@@ -257,23 +257,54 @@ describe('PricingService', () => {
       ).rejects.toMatchObject({ status: 503 });
     });
 
-    it('dùng giờ server để chọn biểu giá ngay tại mốc đổi giá', async () => {
-      const effectiveFrom = new Date(newRule.effectiveFrom);
-      jest.setSystemTime(effectiveFrom);
-      repo.findOne.mockResolvedValue(
-        buildRule({ basePrice: '5000.00', effectiveFrom }),
-      );
+    describe('đổi giá khi xe còn trong bãi', () => {
+      const changeAt = at('2026-12-10T08:00:00');
+      const oldRule = buildRule({
+        id: 1,
+        basePrice: '3000.00',
+        effectiveFrom: at('2026-12-01T00:00:00'),
+      });
+      const raisedRule = buildRule({
+        id: 2,
+        basePrice: '5000.00',
+        effectiveFrom: changeAt,
+      });
 
-      // Giờ ra thử nghiệm khác giờ server và vẫn dùng để nhận diện qua đêm.
-      await expect(
-        service.calculateFee(
-          at('2026-12-09T20:00:00'),
-          at('2026-12-10T07:30:00'),
-        ),
-      ).resolves.toBe(20000);
-      expect(repo.findOne).toHaveBeenCalledWith({
-        where: { effectiveFrom: LessThanOrEqual(effectiveFrom) },
-        order: { effectiveFrom: 'DESC' },
+      beforeEach(() => {
+        jest.setSystemTime(at('2026-12-10T09:00:00'));
+        // Mô phỏng ORDER BY effectiveFrom + điều kiện <= mốc truyền vào
+        repo.findOne.mockImplementation(
+          ({
+            where,
+            order,
+          }: {
+            where: { effectiveFrom: { value: Date } };
+            order: { effectiveFrom: 'ASC' | 'DESC' };
+          }) => {
+            const matched = [oldRule, raisedRule].filter(
+              (rule) => rule.effectiveFrom! <= where.effectiveFrom.value,
+            );
+            const index =
+              order.effectiveFrom === 'DESC' ? matched.length - 1 : 0;
+            return Promise.resolve(matched[index] ?? null);
+          },
+        );
+      });
+
+      it.each([
+        ['vào trước mốc đổi giá: giá cũ', '2026-12-10T07:59:59', 3000, 1],
+        ['vào đúng mốc đổi giá: giá mới', '2026-12-10T08:00:00', 5000, 2],
+        ['vào sau mốc đổi giá: giá mới', '2026-12-10T08:30:00', 5000, 2],
+        [
+          'vào trước khi có lịch giá: giá sớm nhất',
+          '2026-11-30T09:00:00',
+          3000,
+          1,
+        ],
+      ])('%s', async (_name, entry, baseFee, pricingRuleId) => {
+        await expect(
+          service.calculateCharge(at(entry), at('2026-12-10T09:00:00')),
+        ).resolves.toMatchObject({ baseFee, pricingRuleId });
       });
     });
   });
