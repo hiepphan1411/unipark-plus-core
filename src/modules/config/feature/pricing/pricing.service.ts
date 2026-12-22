@@ -2,11 +2,18 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, LessThanOrEqual, Repository } from 'typeorm';
+import {
+  IsNull,
+  LessThan,
+  LessThanOrEqual,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 import { isUniqueViolation } from '../../../../common/utils/db-error.util';
 import {
   PRICING_EFFECTIVE_FROM_INDEX,
@@ -122,6 +129,32 @@ export class PricingService implements OnModuleInit {
       }
       throw error;
     }
+  }
+
+  /** Chỉ huỷ được lịch chưa tới giờ áp dụng, trả về biểu giá vừa huỷ để ghi nhật ký và báo tin. */
+  async cancelPricingRule(id: number): Promise<PricingRuleResponseDto> {
+    const rule = await this.pricingRuleRepo.findOne({ where: { id } });
+    if (!rule) {
+      throw new NotFoundException('Không tìm thấy biểu giá.');
+    }
+    // Điều kiện mốc nằm ngay trong lệnh xoá: giá vừa tới giờ áp dụng thì không bị xoá mất
+    const { affected } = await this.pricingRuleRepo.delete({
+      id,
+      effectiveFrom: MoreThan(new Date()),
+    });
+    if (!affected) {
+      throw new ConflictException('Biểu giá đã áp dụng, không thể huỷ.');
+    }
+    return this.toResponse(rule, PricingRuleStatus.SCHEDULED);
+  }
+
+  /** Biểu giá áp dụng ngay trước một mốc - để so giá cũ với giá mới. */
+  async getRuleBefore(moment: Date): Promise<PricingRuleResponseDto | null> {
+    const rule = await this.pricingRuleRepo.findOne({
+      where: { effectiveFrom: LessThan(moment) },
+      order: { effectiveFrom: 'DESC' },
+    });
+    return rule && this.toResponse(rule, PricingRuleStatus.ACTIVE);
   }
 
   async getActivePricingRule(): Promise<PricingRuleResponseDto> {

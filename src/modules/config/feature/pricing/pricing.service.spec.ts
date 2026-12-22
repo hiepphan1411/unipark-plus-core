@@ -1,4 +1,4 @@
-import { IsNull, QueryFailedError } from 'typeorm';
+import { IsNull, MoreThan, QueryFailedError } from 'typeorm';
 import { PricingRuleStatus } from './pricing-rule.dto';
 import { PricingService } from './pricing.service';
 import {
@@ -42,6 +42,7 @@ describe('PricingService', () => {
     find: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
+    delete: jest.Mock;
   };
 
   beforeEach(() => {
@@ -51,6 +52,7 @@ describe('PricingService', () => {
       find: jest.fn(),
       create: jest.fn(buildRule),
       save: jest.fn((rule: PricingRuleEntity) => Promise.resolve(rule)),
+      delete: jest.fn(),
     };
     service = new PricingService(repo as never);
   });
@@ -178,6 +180,38 @@ describe('PricingService', () => {
     );
     await expect(service.createPricingRule(newRule)).rejects.toMatchObject({
       status: 409,
+    });
+  });
+
+  describe('cancelPricingRule', () => {
+    it('chỉ xoá khi mốc áp dụng còn ở tương lai', async () => {
+      repo.findOne.mockResolvedValue(
+        buildRule({ id: 4, effectiveFrom: new Date(newRule.effectiveFrom) }),
+      );
+      repo.delete.mockResolvedValue({ affected: 1 });
+      await expect(service.cancelPricingRule(4)).resolves.toMatchObject({
+        id: 4,
+      });
+      expect(repo.delete).toHaveBeenCalledWith({
+        id: 4,
+        effectiveFrom: MoreThan(now),
+      });
+    });
+
+    it('trả 409 khi biểu giá đã áp dụng', async () => {
+      repo.findOne.mockResolvedValue(buildRule());
+      repo.delete.mockResolvedValue({ affected: 0 });
+      await expect(service.cancelPricingRule(1)).rejects.toMatchObject({
+        status: 409,
+      });
+    });
+
+    it('trả 404 khi không có biểu giá', async () => {
+      repo.findOne.mockResolvedValue(null);
+      await expect(service.cancelPricingRule(99)).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(repo.delete).not.toHaveBeenCalled();
     });
   });
 
