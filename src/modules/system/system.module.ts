@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule as PricingConfigModule } from '../config/config.module';
 import { BusinessConfigController } from './feature/business-config/business-config.controller';
 import { BusinessConfigService } from './feature/business-config/business-config.service';
@@ -23,7 +23,7 @@ import { SystemSettingRepository } from './data-access/system-setting.repository
       SystemSetting,
       SystemParameterEntity,
     ]),
-    PricingConfigModule,
+    forwardRef(() => PricingConfigModule),
   ],
   controllers: [
     SystemController,

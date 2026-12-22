@@ -1,20 +1,26 @@
 import {
   Entity,
   Column,
-  Index,
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  Index,
 } from 'typeorm';
 
-export const PRICING_VEHICLE_TYPE_UNIQUE_INDEX =
-  'UQ_pricing_rules_vehicle_type';
+export const PRICING_EFFECTIVE_FROM_INDEX = 'UQ_pricing_rules_effective_from';
 
 @Entity('pricing_rules')
-@Index(PRICING_VEHICLE_TYPE_UNIQUE_INDEX, ['vehicleType'], { unique: true })
+@Index(PRICING_EFFECTIVE_FROM_INDEX, ['effectiveFrom'], { unique: true })
 export class PricingRuleEntity {
   @PrimaryGeneratedColumn()
   id!: number;
+
+  @Column({ type: 'varchar', length: 100, default: 'Biểu giá ban đầu' })
+  name!: string;
+
+  // Giá cũ không có lịch sử hiệu lực có thể để trống mốc này.
+  @Column({ type: 'timestamptz', nullable: true })
+  effectiveFrom!: Date | null;
 
   @Column({ type: 'varchar', length: 50 })
   vehicleType!: string; // 'motorcycle' | 'car'
